@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Macro Tally</title>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#ffffff;--panel:#f7f8fa;--ink:#1d1a22;--mute:#5d5866;--rule:#e3e0ea;
+  --berry:#b0165f;--mint:#3ccf9a;--amber:#b8741a;--blue:#2b6cb0;--on-berry:#ffffff;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --paper:#16131b;--panel:#211d28;--ink:#f3eef7;--mute:#b6aebf;--rule:#3a3443;
+    --berry:#ff5a9e;--mint:#5fe0b2;--amber:#f0b35c;--blue:#8fb8ef;--on-berry:#16131b;
+  }
+}
+*{box-sizing:border-box}
+html{background:var(--paper)}
+body{margin:0;min-height:100vh;background:var(--paper);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;padding:16px}
+main{max-width:920px;margin:0 auto}
+header{padding:10px 0 4px}
+h1{font-size:clamp(1.9rem,6vw,2.6rem);line-height:1.05;font-weight:800;margin:0;letter-spacing:-.02em}
+h1 span{color:var(--berry)}
+.sub{color:var(--mute);margin:6px 0 0;max-width:60ch}
+h2{font-size:.82rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);margin:0 0 10px}
+section{margin-top:18px}
+.panel{background:var(--panel);border:1px solid var(--rule);border-radius:16px;padding:16px}
+.rings{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.ring{margin:0;text-align:center;background:var(--panel);border:1px solid var(--rule);border-radius:16px;padding:12px 8px}
+.ring svg{width:92px;height:92px;transform:rotate(-90deg);display:block;margin:0 auto}
+.ring .trk{fill:none;stroke:var(--rule);stroke-width:10}
+.ring .arc{fill:none;stroke-width:10;stroke-linecap:round;transition:stroke-dashoffset 300ms}
+.ring figcaption{margin-top:8px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.ring b{font-size:1.2rem;font-weight:800;line-height:1}
+.ring span{font-size:.72rem;color:var(--mute)}
+.ring small{font-size:.72rem;color:var(--mute)}
+.split{display:flex;height:14px;border-radius:999px;overflow:hidden;background:var(--rule);margin:8px 0 8px}
+.split i{display:block;height:100%}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:.85rem;color:var(--mute)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+@media (max-width:720px){.two{grid-template-columns:1fr}.rings{grid-template-columns:repeat(2,minmax(0,1fr))}}
+label{display:block;font-size:.85rem;font-weight:700;color:var(--mute);margin-bottom:4px}
+input,select{width:100%;min-height:44px;padding:8px 10px;font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--rule);border-radius:10px}
+button{font:inherit;font-weight:700;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--berry);background:var(--berry);color:var(--on-berry);cursor:pointer}
+button.ghost{background:transparent;color:var(--berry)}
+:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
+.search{display:grid;gap:10px}
+.foods{display:flex;flex-wrap:wrap;gap:8px;max-height:200px;overflow:auto;padding:2px}
+.food{min-height:40px;padding:0 12px;border-radius:999px;background:var(--paper);color:var(--ink);border:1px solid var(--rule);font-weight:600;font-size:.9rem}
+.food[aria-pressed="true"]{background:var(--mint);border-color:var(--mint);color:#16131b}
+.add{display:grid;grid-template-columns:minmax(0,1fr) 120px 110px;gap:10px;align-items:end}
+@media (max-width:640px){.add{grid-template-columns:1fr 1fr}.add button{grid-column:1/-1}}
+details.meal{background:var(--panel);border:1px solid var(--rule);border-radius:14px;padding:10px 14px;margin-bottom:10px}
+details.meal summary{cursor:pointer;font-weight:800;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;list-style:none}
+details.meal summary::-webkit-details-marker{display:none}
+details.meal summary span{font-weight:600;color:var(--mute);font-size:.9rem}
+details.meal ul{list-style:none;margin:8px 0 0;padding:0}
+details.meal li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--rule);flex-wrap:wrap}
+details.meal li small{color:var(--mute)}
+.none{color:var(--mute);font-size:.9rem;margin:6px 0 0}
+.del{min-height:36px;padding:0 10px;font-size:.85rem}
+#msg{min-height:1.5em;margin:10px 0 0;font-size:.92rem;color:var(--mute)}
+#msg.bad{color:var(--berry);font-weight:700}
+details.targets summary{cursor:pointer;font-weight:700;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Macro <span>Tally</span></h1>
+    <p class="sub">Today's calories and macros from the foods you add, against your targets. No account, nothing stored.</p>
+  </header>
+
+  <section aria-label="Today against targets">
+    <h2>Today</h2>
+    <div class="rings" id="rings" aria-live="polite"></div>
+    <div class="panel" style="margin-top:12px">
+      <h2 style="margin-bottom:6px">Energy split</h2>
+      <div class="split" id="split" role="img" aria-label="Energy split by macro"></div>
+      <div class="legend">
+        <span><i style="background:var(--mint)"></i>protein <b id="pp">0</b>%</span>
+        <span><i style="background:var(--berry)"></i>carbs <b id="cp">0</b>%</span>
+        <span><i style="background:var(--amber)"></i>fat <b id="fp">0</b>%</span>
+      </div>
+    </div>
+  </section>
+
+  <section aria-label="Add food">
+    <h2>Add food</h2>
+    <div class="panel search">
+      <div>
+        <label for="q">Search foods</label>
+        <input id="q" type="search" placeholder="e.g. oats, chicken, apple" autocomplete="off">
+      </div>
+      <div class="foods" id="foods" role="group" aria-label="Matching foods"></div>
+      <div class="add">
+        <div>
+          <label for="meal">Meal</label>
+          <select id="meal">
+            <option value="breakfast">Breakfast</option>
+            <option value="lunch">Lunch</option>
+            <option value="dinner">Dinner</option>
+            <option value="snacks">Snacks</option>
+          </select>
+        </div>
+        <div>
+          <label for="grams">Grams</label>
+          <input id="grams" type="number" min="1" max="5000" step="1" value="100">
+        </div>
+        <button id="add" type="button">Add to meal</button>
+      </div>
+      <p id="msg" role="status"></p>
+    </div>
+  </section>
+
+  <section aria-label="Meals">
+    <h2>Meals</h2>
+    <div id="meals"></div>
+  </section>
+
+  <section aria-label="Targets">
+    <details class="panel targets">
+      <summary>Daily targets</summary>
+      <div class="two" style="margin-top:12px">
+        <div><label for="t-kcal">Calories (kcal)</label><input id="t-kcal" type="number" min="1" step="1"></div>
+        <div><label for="t-protein">Protein (g)</label><input id="t-protein" type="number" min="1" step="1"></div>
+        <div><label for="t-carb">Carbs (g)</label><input id="t-carb" type="number" min="1" step="1"></div>
+        <div><label for="t-fat">Fat (g)</label><input id="t-fat" type="number" min="1" step="1"></div>
+      </div>
+      <p style="margin:12px 0 0"><button class="ghost" id="save-targets" type="button">Save targets</button></p>
+    </details>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const MEALS = ["breakfast", "lunch", "dinner", "snacks"];
+const LABEL = {breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", snacks: "Snacks"};
+const RING = {kcal: "var(--berry)", protein_g: "var(--mint)", carb_g: "var(--blue)", fat_g: "var(--amber)"};
+const NAME = {kcal: "kcal", protein_g: "protein g", carb_g: "carbs g", fat_g: "fat g"};
+const MACROS = ["kcal", "protein_g", "carb_g", "fat_g"];
+let picked = null;
+
+function say(text, bad) { const m = $("msg"); m.textContent = text; m.className = bad ? "bad" : ""; }
+
+function ring(key, p) {
+  const r = 46, c = 2 * Math.PI * r, pct = Math.max(0, Math.min(100, p.pct));
+  const left = p.remaining >= 0 ? `${p.remaining} left` : `${-p.remaining} over`;
+  return `<figure class="ring"><svg viewBox="0 0 120 120" role="img" aria-label="${NAME[key]}: ${p.eaten} of ${p.target}">`
+    + `<circle class="trk" cx="60" cy="60" r="${r}"/>`
+    + `<circle class="arc" cx="60" cy="60" r="${r}" style="stroke:${RING[key]};stroke-dasharray:${c};stroke-dashoffset:${c * (1 - pct / 100)}"/></svg>`
+    + `<figcaption><b>${p.eaten}</b><span>of ${p.target} ${NAME[key]}</span><small>${left}</small></figcaption></figure>`;
+}
+
+function renderDay(d) {
+  $("rings").innerHTML = MACROS.map(k => ring(k, d.progress[k])).join("");
+  const s = d.energy_split;
+  $("split").innerHTML = `<i style="width:${s.protein_pct}%;background:var(--mint)"></i>`
+    + `<i style="width:${s.carb_pct}%;background:var(--berry)"></i>`
+    + `<i style="width:${s.fat_pct}%;background:var(--amber)"></i>`;
+  $("pp").textContent = s.protein_pct; $("cp").textContent = s.carb_pct; $("fp").textContent = s.fat_pct;
+  $("meals").innerHTML = MEALS.map(m => {
+    const meal = d.meals[m], items = meal.items;
+    const body = items.length
+      ? `<ul>${items.map(i => `<li><span>${i.grams} g ${i.name} <small>${i.kcal} kcal · ${i.protein_g} g protein</small></span>`
+          + `<button class="ghost del" type="button" data-id="${i.id}" aria-label="Remove ${i.name}">remove</button></li>`).join("")}</ul>`
+      : `<p class="none">Nothing logged yet.</p>`;
+    return `<details class="meal" ${items.length ? "open" : ""}><summary>${LABEL[m]}`
+      + `<span>${meal.totals.kcal} kcal · ${meal.totals.protein_g} g protein · ${meal.totals.carb_g} g carbs · ${meal.totals.fat_g} g fat</span></summary>${body}</details>`;
+  }).join("");
+}
+
+async function loadDay() {
+  try {
+    const d = await (await fetch("/api/day")).json();
+    renderDay(d);
+    fillTargets(d.targets);
+  } catch (e) {
+    say("Could not load today's log. Refresh to try again.", true);
+  }
+}
+
+function fillTargets(t) {
+  $("t-kcal").value = t.kcal; $("t-protein").value = t.protein_g; $("t-carb").value = t.carb_g; $("t-fat").value = t.fat_g;
+}
+
+async function searchFoods() {
+  try {
+    const d = await (await fetch("/api/foods?q=" + encodeURIComponent($("q").value))).json();
+    $("foods").innerHTML = d.foods.map(f => `<button class="food" type="button" data-id="${f.id}" aria-pressed="${picked === f.id}">${f.name}</button>`).join("")
+      || `<p class="none">No matching food.</p>`;
+  } catch (e) {
+    say("Could not search foods. Try again.", true);
+  }
+}
+
+$("q").addEventListener("input", () => { searchFoods(); });
+$("foods").addEventListener("click", e => {
+  const b = e.target.closest("button.food"); if (!b) return;
+  picked = b.dataset.id;
+  document.querySelectorAll(".food").forEach(x => x.setAttribute("aria-pressed", x === b));
+});
+
+$("add").addEventListener("click", async () => {
+  if (!picked) { say("Pick a food first.", true); return; }
+  const body = {meal: $("meal").value, food_id: picked, grams: Number($("grams").value)};
+  try {
+    const r = await fetch("/api/day/items", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+    if (!r.ok) { say("Check the amount: it must be above 0 and at most 5000 g.", true); return; }
+    say("Added.");
+    await loadDay();
+  } catch (e) {
+    say("Could not add that food. Try again.", true);
+  }
+});
+
+$("meals").addEventListener("click", async e => {
+  const b = e.target.closest("button.del"); if (!b) return;
+  try {
+    await fetch("/api/day/items/" + b.dataset.id, {method: "DELETE"});
+    say("Removed.");
+    await loadDay();
+  } catch (err) {
+    say("Could not remove that item. Try again.", true);
+  }
+});
+
+$("save-targets").addEventListener("click", async () => {
+  const body = {kcal: Number($("t-kcal").value), protein_g: Number($("t-protein").value), carb_g: Number($("t-carb").value), fat_g: Number($("t-fat").value)};
+  try {
+    const r = await fetch("/api/targets", {method: "PUT", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+    if (!r.ok) { say("Targets must be above 0.", true); return; }
+    say("Targets saved.");
+    await loadDay();
+  } catch (e) {
+    say("Could not save targets. Try again.", true);
+  }
+});
+
+searchFoods();
+loadDay();
+</script>
+</body>
+</html>
