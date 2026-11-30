@@ -22,7 +22,7 @@ const X=p=>m+(p-x0)/(x1-x0)*(W-m-8),Y=u=>H-24-(u/y1)*(H-34);
 let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Demand curve for ${it.name}"><line x1="${m}" y1="${H-24}" x2="${W-8}" y2="${H-24}" stroke="var(--line)" stroke-width="2"/>`;
 s+=`<polyline fill="none" stroke="var(--pink)" stroke-width="3" points="${it.curve.map(p=>X(p.price)+","+Y(p.units)).join(" ")}"/>`;
 data.forEach(d=>s+=`<circle cx="${X(d.price)}" cy="${Y(d.units)}" r="3.5" fill="var(--choc)" opacity=".7"/>`);
-[[it.baseline_price,"var(--mute)","cost x2"],[it.best_price,"var(--mint)","best"]].forEach(([p,c,l],i)=>s+=`<line x1="${X(p)}" y1="8" x2="${X(p)}" y2="${H-24}" stroke="${c}" stroke-width="2.5" stroke-dasharray="${i?0:"5 4"}"/><text x="${X(p)+(i?4:-4)}" y="${i?20:34}" text-anchor="${i?"start":"end"}" font-size="12" font-weight="700" fill="${c}">${l} $${f(p)}</text>`);
+[[it.baseline_price,"var(--mute)","cost x2"],[it.best_price,"var(--mint)","best"]].forEach(([p,c,l],i)=>s+=`<line x1="${X(p)}" y1="8" x2="${X(p)}" y2="${H-24}" stroke="${c}" stroke-width="2.5" stroke-dasharray="${i?0:"5 4"}"/><text x="${X(p)+(i?4:-4)}" y="${i?20:12}" text-anchor="${i?"start":"end"}" font-size="12" font-weight="700" fill="${c}">${l} $${f(p)}</text>`);
 s+=`<text x="${m}" y="${H-6}" font-size="11" fill="var(--mute)">$${f(x0)}</text><text x="${W-8}" y="${H-6}" text-anchor="end" font-size="11" fill="var(--mute)">$${f(x1)} &middot; price</text></svg>`;return s}
 (async()=>{try{const d=await (await fetch("/sample")).json();const r=await (await fetch("/price",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(d)})).json();
 const tb=r.items.reduce((a,i)=>a+i.best_profit,0),tp=r.items.reduce((a,i)=>a+i.baseline_profit,0);
