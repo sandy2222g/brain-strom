@@ -64,7 +64,12 @@ def tracks(limit: int = 50) -> list[dict[str, Any]]:
 
 @app.post("/build")
 def build_playlist(body: BuildIn) -> dict[str, Any]:
-    points = body.points or ARCS.get(body.arc or "")
+    if body.points is not None:
+        if not body.points:
+            raise HTTPException(422, "points must not be empty")
+        points = body.points
+    else:
+        points = ARCS.get(body.arc or "")
     if points is None:
         raise HTTPException(422, f"unknown arc: {body.arc}")
     try:
