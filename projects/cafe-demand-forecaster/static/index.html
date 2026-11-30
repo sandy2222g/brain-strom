@@ -30,7 +30,7 @@ $('ch').innerHTML=`<rect x="${cut}" y="10" width="${880-cut}" height="230" fill=
 $('m').innerHTML=`Average miss on the 14 hidden days: Holt-Winters <b>${e.mae_holdw}</b> items vs <b>${e.mae_naive}</b> for "same as last week".`;
 const s=await (await fetch('/sample')).json();
 const p=await (await fetch('/plan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({last_day:s.last_day,sold:s.sold,days:7})})).json();
-$('days').innerHTML=p.days.map(d=>`<div class="day" role="listitem"><div class="wk">${d.weekday}</div><b>${d.bake}</b><small>bake · forecast</small><span class="fc">${d.forecast}</span></div>`).join('');
+$('days').innerHTML=p.days.map(d=>`<div class="day" role="listitem"><div class="wk">${d.weekday}</div><b>${Number(d.bake).toFixed(1)}</b><small>bake · forecast</small><span class="fc">${Number(d.forecast).toFixed(1)}</span></div>`).join('');
 }catch(err){$('err').textContent='Could not load the forecast. Refresh to try again.'}}
 main();
 </script></body></html>
