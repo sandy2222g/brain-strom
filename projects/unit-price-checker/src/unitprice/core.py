@@ -52,6 +52,8 @@ def rank(products: list[dict[str, Any]]) -> list[dict[str, Any]]:
         raise PriceError("cannot compare mass with volume")
     rows.sort(key=lambda r: (r["per_100"], r["name"]))
     best = rows[0]["per_100"]
+    if best <= 0:
+        raise PriceError("unit price rounds to zero; cannot compare")
     for r in rows:
         r["extra_pct"] = round((r["per_100"] / best - 1) * 100, 1)
     return rows
