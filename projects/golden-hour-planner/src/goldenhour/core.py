@@ -143,7 +143,7 @@ def rule_of_thumb(day: str, lat: float, lon: float, tz: float) -> dict[str, Any]
         return {"sunrise": "06:00", "sunset": "18:00", "sunrise_error_min": None, "sunset_error_min": None}
 
     def mins(s: str) -> int:
-        h, m = s.split(":")
+        h, m = s.split(" ")[0].split(":")
         return int(h) * 60 + int(m)
 
     return {
