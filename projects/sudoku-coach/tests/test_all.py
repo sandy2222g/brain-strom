@@ -27,11 +27,14 @@ def test_parse_accepts_dots_and_rejects_bad_input():
         parse("123")
     with pytest.raises(SudokuError):
         parse("55" + "0" * 79)  # two fives in one row
+    with pytest.raises(SudokuError):
+        parse("5" + "0" * 8 + "5" + "0" * 71)  # two fives in one column
 
 
 def test_solver_solves_the_classic_example_correctly():
     sol = solve(parse(KNOWN))
     assert sol is not None and 0 not in sol and consistent(sol)
+    assert all(len({sol[r * 9 + c] for r in range(9)}) == 9 for c in range(9))
     assert fmt(sol).startswith("534678912672195348198342567")
     assert all(a == b for a, b in zip(parse(KNOWN), sol, strict=True) if a)
 
@@ -114,3 +117,11 @@ def test_api_validation():
     assert c.post("/solve", json={"grid": "1" * 81}).status_code == 422
     assert c.post("/hint", json={"grid": "short"}).status_code == 422
     assert c.get("/puzzle", params={"clues": 5}).status_code == 422
+
+
+def test_index_contrast_and_error_guards():
+    html = c.get("/").text
+    assert "--red:#a93226" in html
+    assert "--hl:#453910" in html
+    assert "Could not reach the server" in html
+    assert 'type="button"' in html

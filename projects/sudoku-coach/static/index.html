@@ -1,8 +1,8 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sudoku Coach</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
-:root{--paper:#f3efe4;--ink:#1a1a1a;--pencil:#6e6a60;--red:#c0392b;--line:#1a1a1a;--thin:#b9b3a3;--hl:#ffe9a6;--ok:#2d7a46}
-@media(prefers-color-scheme:dark){:root{--paper:#1b1a17;--ink:#ece8dc;--pencil:#9a9588;--red:#ff6f5e;--line:#ece8dc;--thin:#4a4740;--hl:#5a4a14;--ok:#6fd28f}}
+:root{--paper:#f3efe4;--ink:#1a1a1a;--pencil:#6e6a60;--red:#a93226;--line:#1a1a1a;--thin:#b9b3a3;--hl:#ffe9a6;--ok:#2d7a46}
+@media(prefers-color-scheme:dark){:root{--paper:#1b1a17;--ink:#ece8dc;--pencil:#9a9588;--red:#ff8a7a;--line:#ece8dc;--thin:#4a4740;--hl:#453910;--ok:#6fd28f}}
 *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 "IBM Plex Mono",monospace}
 main{max-width:860px;margin:auto;padding:24px 16px 56px}h1{font:400 clamp(2.4rem,9vw,4.4rem)/1 "DM Serif Display";margin:0}.sub{color:var(--pencil);margin:6px 0 18px}
 .wrap{display:grid;grid-template-columns:minmax(0,520px) minmax(0,1fr);gap:24px;align-items:start}@media(max-width:760px){.wrap{grid-template-columns:1fr}}
@@ -17,24 +17,24 @@ main{max-width:860px;margin:auto;padding:24px 16px 56px}h1{font:400 clamp(2.4rem
 </style></head><body><main>
 <h1>Sudoku Coach</h1><p class="sub">Generated puzzles with one solution, rated by the technique they need, and hints that explain why.</p>
 <div class="wrap"><div><div id="g" role="grid" aria-label="Sudoku grid"></div><div class="pad" id="pad"></div></div>
-<div class="side"><button class="b" id="nw">New puzzle</button><button class="b" id="ht">Hint (explain it)</button><button class="b" id="ck">Check my grid</button><button class="b" id="sv">Show solution</button>
+<div class="side"><button type="button" class="b" id="nw">New puzzle</button><button type="button" class="b" id="ht">Hint (explain it)</button><button type="button" class="b" id="ck">Check my grid</button><button type="button" class="b" id="sv">Show solution</button>
 <div class="msg" id="m" aria-live="polite">Pick a cell, then a digit.</div><div class="meta" id="mt"></div></div></div></main>
 <script>
 const $=i=>document.getElementById(i);let given=[],cur=[],sel=-1,hint=-1,seed=Math.floor(Math.random()*1e6);
-const cells=[];for(let i=0;i<81;i++){const b=document.createElement("button");b.className="c";b.dataset.i=i;b.setAttribute("aria-label","row "+(Math.floor(i/9)+1)+" column "+(i%9+1));b.onclick=()=>{sel=i;draw()};$("g").appendChild(b);cells.push(b)}
-for(let d=1;d<=9;d++){const b=document.createElement("button");b.className="b";b.textContent=d;b.onclick=()=>put(d);$("pad").appendChild(b)}
-const e=document.createElement("button");e.className="b";e.textContent="⌫";e.setAttribute("aria-label","erase");e.onclick=()=>put(0);$("pad").appendChild(e);
+const cells=[];for(let i=0;i<81;i++){const b=document.createElement("button");b.type="button";b.className="c";b.dataset.i=i;b.setAttribute("aria-label","row "+(Math.floor(i/9)+1)+" column "+(i%9+1));b.onclick=()=>{sel=i;draw()};$("g").appendChild(b);cells.push(b)}
+for(let d=1;d<=9;d++){const b=document.createElement("button");b.type="button";b.className="b";b.textContent=d;b.onclick=()=>put(d);$("pad").appendChild(b)}
+const e=document.createElement("button");e.type="button";e.className="b";e.textContent="⌫";e.setAttribute("aria-label","erase");e.onclick=()=>put(0);$("pad").appendChild(e);
 function put(d){if(sel<0||given[sel])return;cur[sel]=d;hint=-1;draw()}
 document.addEventListener("keydown",ev=>{if(ev.key>="1"&&ev.key<="9")put(+ev.key);else if(ev.key==="Backspace"||ev.key==="Delete"||ev.key==="0")put(0);else if(ev.key.startsWith("Arrow")){const d={ArrowLeft:-1,ArrowRight:1,ArrowUp:-9,ArrowDown:9}[ev.key];sel=Math.max(0,Math.min(80,(sel<0?0:sel)+d));draw();ev.preventDefault()}});
 function draw(){cells.forEach((c,i)=>{c.textContent=cur[i]||"";c.classList.toggle("given",!!given[i]);c.classList.toggle("sel",i===sel);c.classList.toggle("hint",i===hint)})}
 function say(t,ok){$("m").textContent=t;$("m").className="msg"+(ok?" ok":"")}
 const gs=()=>cur.map(v=>v||0).join("");
-async function load(){const p=await (await fetch(`/puzzle?seed=${seed}&clues=34`)).json();given=[...p.grid].map(Number);cur=given.slice();sel=-1;hint=-1;$("mt").textContent=`Puzzle #${p.seed} · ${p.clues} clues · rated ${p.difficulty}`;say("Pick a cell, then a digit.");draw()}
+async function load(){try{const r=await fetch(`/puzzle?seed=${seed}&clues=34`);if(!r.ok)throw new Error(String(r.status));const p=await r.json();given=[...p.grid].map(Number);cur=given.slice();sel=-1;hint=-1;$("mt").textContent=`Puzzle #${p.seed} · ${p.clues} clues · rated ${p.difficulty}`;say("Pick a cell, then a digit.");draw()}catch{say("Could not reach the server. Try again.")}}
 $("nw").onclick=()=>{seed=Math.floor(Math.random()*1e6);load()};
-$("ht").onclick=async()=>{const r=await fetch("/hint",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({grid:gs()})});const d=await r.json();if(!r.ok){say("Something in your grid breaks the rules (a repeated digit).");return}
-if(d.done){say("The grid is full.",true);return}if(!d.hint){say(d.message);return}hint=d.hint.cell;sel=hint;draw();say(`${d.hint.technique}: ${d.hint.reason}. Put ${d.hint.digit} there.`,true)};
-$("ck").onclick=async()=>{const r=await fetch("/check",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({grid:gs()})});const d=await r.json();if(!r.ok){say("A digit repeats in a row, column or box.");return}
-say(d.complete?"Solved! Every digit is right.":d.solvable?"No clashes, and the grid can still be finished.":"No clashes yet, but this grid can no longer be solved: an earlier digit is wrong.",d.solvable)};
-$("sv").onclick=async()=>{const r=await fetch("/solve",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({grid:given.join("")})});const d=await r.json();if(d.solution){cur=[...d.solution].map(Number);draw();say("Solution shown.",true)}};
+$("ht").onclick=async()=>{try{const r=await fetch("/hint",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({grid:gs()})});const d=await r.json();if(!r.ok){say("Something in your grid breaks the rules (a repeated digit).");return}
+if(d.done){say("The grid is full.",true);return}if(!d.hint){say(d.message);return}hint=d.hint.cell;sel=hint;draw();say(`${d.hint.technique}: ${d.hint.reason}. Put ${d.hint.digit} there.`,true)}catch{say("Could not reach the server. Try again.")}};
+$("ck").onclick=async()=>{try{const r=await fetch("/check",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({grid:gs()})});const d=await r.json();if(!r.ok){say("A digit repeats in a row, column or box.");return}
+say(d.complete?"Solved! Every digit is right.":d.solvable?"No clashes, and the grid can still be finished.":"No clashes yet, but this grid can no longer be solved: an earlier digit is wrong.",d.solvable)}catch{say("Could not reach the server. Try again.")}};
+$("sv").onclick=async()=>{try{const r=await fetch("/solve",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({grid:given.join("")})});if(!r.ok){say("Could not reach the server. Try again.");return}const d=await r.json();if(d.solution){cur=[...d.solution].map(Number);draw();say("Solution shown.",true)}}catch{say("Could not reach the server. Try again.")}};
 load();
 </script></body></html>
