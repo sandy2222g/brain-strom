@@ -17,7 +17,7 @@
 }
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);
-  font:15px/1.5 Verdana,Geneva,sans-serif;padding:16px}
+  font:15px/1.5 "Gill Sans","Gill Sans MT",sans-serif;padding:16px}
 main{max-width:1040px;margin:0 auto}
 header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 16px;margin:4px 0 14px}
 h1{font-size:26px;margin:0;font-weight:700;letter-spacing:-.3px}
@@ -50,7 +50,7 @@ svg{width:100%;height:auto;display:block}
 .tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
 table{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
 th,td{padding:7px 8px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
-th:first-child,td:first-child{text-align:left;font-family:Verdana,Geneva,sans-serif;color:var(--mute)}
+th:first-child,td:first-child{text-align:left;font-family:"Gill Sans","Gill Sans MT",sans-serif;color:var(--mute)}
 th{font-weight:400;color:var(--mute)}
 td.hit{color:var(--acc);font-weight:700}
 td.x{color:var(--warn);font-style:italic}
@@ -150,7 +150,7 @@ async function go() {
     l += `<line x1="40" x2="760" y1="${yb}" y2="${yb}" style="stroke:var(--acc2)" stroke-dasharray="6 5"/>`
        + line(L.map((v, i) => [i, v]), px, py, r.diverged ? 'stroke:var(--warn);stroke-width:2.5' : 'stroke:var(--acc);stroke-width:2.5');
   }
-  if (r.diverged) l += `<text x="400" y="120" text-anchor="middle" style="fill:var(--warn);font:700 28px Verdana,sans-serif">DIVERGED</text>`;
+  if (r.diverged) l += `<text x="400" y="120" text-anchor="middle" style="fill:var(--warn);font:700 28px "Gill Sans",sans-serif">DIVERGED</text>`;
   $('ls').innerHTML = l;
 
   $('msg').className = r.diverged ? 'msg bad' : 'msg';

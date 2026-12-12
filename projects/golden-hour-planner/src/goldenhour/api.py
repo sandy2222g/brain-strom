@@ -38,8 +38,8 @@ def sample() -> dict[str, Any]:
 @app.post("/plan")
 def run(body: In) -> dict[str, Any]:
     try:
-        return {"plan": plan(body.date, body.lat, body.lon, body.tz),
-                "rule_of_thumb": rule_of_thumb(body.date, body.lat, body.lon, body.tz)}
+        p = plan(body.date, body.lat, body.lon, body.tz)
+        return {"plan": p, "rule_of_thumb": rule_of_thumb(body.date, body.lat, body.lon, body.tz, real=p)}
     except SunError as err:
         raise HTTPException(422, str(err)) from err
 

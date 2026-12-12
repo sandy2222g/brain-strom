@@ -21,7 +21,7 @@ class SunError(ValueError):
 
 
 def load() -> dict[str, Any]:
-    data: dict[str, Any] = json.loads(DATA.read_text())
+    data: dict[str, Any] = json.loads(DATA.read_text(encoding="utf-8"))
     return data
 
 
@@ -136,15 +136,15 @@ def plan(day: str, lat: float, lon: float, tz: float) -> dict[str, Any]:
     }
 
 
-def rule_of_thumb(day: str, lat: float, lon: float, tz: float) -> dict[str, Any]:
+def rule_of_thumb(day: str, lat: float, lon: float, tz: float, *, real: dict[str, Any] | None = None) -> dict[str, Any]:
     """Baseline: assume sunrise 06:00 and sunset 18:00 everywhere, and report the error against the real times."""
-    real = plan(day, lat, lon, tz)
+    real = real or plan(day, lat, lon, tz)
     if real["sunrise"] is None or real["sunset"] is None:
         return {"sunrise": "06:00", "sunset": "18:00", "sunrise_error_min": None, "sunset_error_min": None}
 
     def mins(s: str) -> int:
-        h, m = s.split(":")
-        return int(h) * 60 + int(m)
+        h, m = s.split(" ")[0].split(":")
+        return int(h) * 60 + int(m) + (1440 if "(+1)" in s else 0)
 
     return {
         "sunrise": "06:00",

@@ -1,5 +1,5 @@
 [project]
-name = "transit-pass-chooser"
+name = "playlist-fitter"
 version = "1.0.0"
 description = "Fill a trip length exactly with songs using a subset-sum DP"
 requires-python = ">=3.10"

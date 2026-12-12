@@ -37,6 +37,8 @@ def _minutes(hhmm: str) -> int:
         raise BookingError(f"bad time '{hhmm}'") from err
     if not 0 <= value <= 24 * 60:
         raise BookingError(f"bad time '{hhmm}'")
+    if not (0 <= int(h) <= 23 or (h == "24" and m == "00")) or not 0 <= int(m) <= 59:
+        raise BookingError(f"bad time '{hhmm}'")
     return value
 
 
