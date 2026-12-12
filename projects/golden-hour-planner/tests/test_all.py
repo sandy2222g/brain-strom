@@ -83,3 +83,21 @@ def test_api():
     assert r["plan"]["sunrise"] == "04:43" and r["rule_of_thumb"]["sunset_error_min"] == 202
     assert c.get("/").status_code == 200
     assert c.post("/plan", json={**body, "lat": 99}).status_code == 422
+
+
+def test_reykjavik_post_midnight_rule_of_thumb_and_api():
+    r = rule_of_thumb(DAY, 64.1466, -21.9426, 0)
+    assert r["sunset_error_min"] > 300
+    resp = c.post("/plan", json={"date": DAY, "lat": 64.1466, "lon": -21.9426, "tz": 0})
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["plan"]["sunset"] == "00:04 (+1)"
+    assert data["rule_of_thumb"]["sunset_error_min"] > 300
+
+
+def test_index_error_guards_and_svg_clamping():
+    html = c.get("/").text
+    assert "Sample places are unavailable" in html
+    assert "Could not reach the planner" in html
+    assert "id !== reqId" in html
+    assert "Math.min(1440" in html
