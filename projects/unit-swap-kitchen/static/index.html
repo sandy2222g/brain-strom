@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unit Swap Kitchen</title>
+<style>
+  :root {
+    --bg: #faf7f2;
+    --card: #ffffff;
+    --text: #2b2118;
+    --muted: #6b5d4f;
+    --accent: #a4502a;
+    --border: #d9cfc2;
+    --result-bg: #f3ece1;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #1c1915;
+      --card: #26221c;
+      --text: #f1e9dc;
+      --muted: #b3a593;
+      --accent: #e08a5e;
+      --border: #4a4238;
+      --result-bg: #302a22;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #1c1915;
+    --card: #26221c;
+    --text: #f1e9dc;
+    --muted: #b3a593;
+    --accent: #e08a5e;
+    --border: #4a4238;
+    --result-bg: #302a22;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 16px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, sans-serif;
+    line-height: 1.5;
+  }
+  main {
+    max-width: 480px;
+    margin: 0 auto;
+  }
+  h1, h2 {
+    font-family: Georgia, serif;
+    color: var(--accent);
+    margin: 0 0 12px;
+  }
+  h1 { font-size: 1.6rem; }
+  h2 { font-size: 1.15rem; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  label {
+    display: block;
+    font-size: 0.9rem;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .field { margin-bottom: 12px; }
+  .row {
+    display: flex;
+    gap: 8px;
+  }
+  .row > .field { flex: 1; min-width: 0; }
+  input, select {
+    width: 100%;
+    padding: 8px;
+    font: inherit;
+    color: var(--text);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+  .result {
+    background: var(--result-bg);
+    border-radius: 8px;
+    padding: 12px;
+    margin-top: 8px;
+  }
+  .result strong {
+    font-size: 1.25rem;
+    color: var(--accent);
+  }
+  .error {
+    color: var(--accent);
+    font-weight: 600;
+    min-height: 1.5em;
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Unit Swap Kitchen</h1>
+
+  <section class="card">
+    <h2>Ingredient</h2>
+    <div class="row">
+      <div class="field">
+        <label for="amount">Amount</label>
+        <input id="amount" type="number" min="0" step="any" value="250">
+      </div>
+      <div class="field">
+        <label for="unit">Unit</label>
+        <select id="unit">
+          <optgroup label="Mass">
+            <option value="g" selected>g</option>
+            <option value="kg">kg</option>
+            <option value="oz">oz</option>
+            <option value="lb">lb</option>
+          </optgroup>
+          <optgroup label="Volume">
+            <option value="ml">ml</option>
+            <option value="l">l</option>
+            <option value="cup">cup</option>
+            <option value="tbsp">tbsp</option>
+            <option value="tsp">tsp</option>
+          </optgroup>
+        </select>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Servings</h2>
+    <div class="row">
+      <div class="field">
+        <label for="from">From</label>
+        <input id="from" type="number" min="1" step="1" value="4">
+      </div>
+      <div class="field">
+        <label for="to">To</label>
+        <input id="to" type="number" min="1" step="1" value="6">
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Convert to</h2>
+    <div class="field">
+      <label for="target">Target unit</label>
+      <select id="target">
+        <optgroup label="Mass">
+          <option value="g">g</option>
+          <option value="kg">kg</option>
+          <option value="oz">oz</option>
+          <option value="lb">lb</option>
+        </optgroup>
+        <optgroup label="Volume">
+          <option value="ml">ml</option>
+          <option value="l">l</option>
+          <option value="cup">cup</option>
+          <option value="tbsp">tbsp</option>
+          <option value="tsp">tsp</option>
+        </optgroup>
+      </select>
+    </div>
+  </section>
+
+  <section class="card" aria-live="polite">
+    <h2>Results</h2>
+    <div class="error" id="error"></div>
+    <div class="result">
+      <div>Scaled amount</div>
+      <strong id="scaled">-</strong>
+    </div>
+    <div class="result">
+      <div>Converted amount</div>
+      <strong id="converted">-</strong>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  var MASS_G = { g: 1, kg: 1000, oz: 28.3495, lb: 453.592 };
+  var VOLUME_ML = { ml: 1, l: 1000, cup: 240, tbsp: 15, tsp: 5 };
+
+  function formatAmount(x) {
+    var text = (Math.round(x * 100) / 100).toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
+    return (text === "-0" || text === "") ? "0" : text;
+  }
+
+  function scale(amount, from, to) {
+    if (!isFinite(amount)) throw new Error("Enter a valid amount.");
+    if (!isFinite(from) || from < 1) throw new Error("Servings must be at least 1.");
+    if (!isFinite(to) || to < 1) throw new Error("Servings must be at least 1.");
+    return amount * to / from;
+  }
+
+  function convert(amount, fromUnit, toUnit) {
+    if (!isFinite(amount)) throw new Error("Enter a valid amount.");
+    if (fromUnit in MASS_G && toUnit in MASS_G) {
+      return amount * MASS_G[fromUnit] / MASS_G[toUnit];
+    }
+    if (fromUnit in VOLUME_ML && toUnit in VOLUME_ML) {
+      return amount * VOLUME_ML[fromUnit] / VOLUME_ML[toUnit];
+    }
+    throw new Error("Cannot convert between mass and volume.");
+  }
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  function update() {
+    var amount = parseFloat($("amount").value);
+    var from = parseFloat($("from").value);
+    var to = parseFloat($("to").value);
+    var unit = $("unit").value;
+    var target = $("target").value;
+    var errorEl = $("error");
+    try {
+      var scaled = scale(amount, from, to);
+      var converted = convert(scaled, unit, target);
+      $("scaled").textContent = formatAmount(scaled) + " " + unit;
+      $("converted").textContent = formatAmount(converted) + " " + target;
+      errorEl.textContent = "";
+    } catch (e) {
+      $("scaled").textContent = "-";
+      $("converted").textContent = "-";
+      errorEl.textContent = e.message;
+    }
+  }
+
+  ["amount", "from", "to", "unit", "target"].forEach(function (id) {
+    $(id).addEventListener("input", update);
+    $(id).addEventListener("change", update);
+  });
+  update();
+})();
+</script>
+</body>
+</html>
