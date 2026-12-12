@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Medication Dose Timer</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3f6fa;--card:#ffffff;--ink:#0f1b2a;--mute:#4f6378;--accent:#1f6fb2;--amber:#8a5a00;--amber-bg:#fdf3dc;--line:#d3dde9;--on-accent:#ffffff;color-scheme:light}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#0f1b2a;--card:#162840;--ink:#e8f1fb;--mute:#9fb4cc;--accent:#7cc4ff;--amber:#f5b83d;--amber-bg:#3a2d12;--line:#27405e;--on-accent:#0f1b2a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1b2a;--card:#162840;--ink:#e8f1fb;--mute:#9fb4cc;--accent:#7cc4ff;--amber:#f5b83d;--amber-bg:#3a2d12;--line:#27405e;--on-accent:#0f1b2a;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{background:var(--bg)}
+body{margin:0;color:var(--ink);font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif}
+main{max-width:720px;margin:0 auto;padding:22px 16px 48px}
+h1{margin:0;font-size:1.7rem;font-weight:700}
+.disclaimer{margin:6px 0 16px;color:var(--mute);font-size:.92rem}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.tabs button{background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:6px 14px;cursor:pointer;font:inherit}
+.tabs button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:14px}
+h2{margin:0 0 8px;font-size:.82rem;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--accent)}
+.big{font-size:2.4rem;font-weight:700;line-height:1.1}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.chip{border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:.88rem;color:var(--mute)}
+.timeline{position:relative;height:44px;margin-top:12px;border-radius:8px;background:var(--line);overflow:hidden}
+.dose{position:absolute;top:6px;bottom:6px;width:4px;margin-left:-2px;border-radius:2px;background:var(--accent)}
+.now{position:absolute;top:0;bottom:0;width:2px;background:var(--ink);right:0}
+.ticks{display:flex;justify-content:space-between;font-size:.75rem;color:var(--mute);margin-top:4px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
+button.action{background:var(--accent);color:var(--on-accent);border:0;border-radius:8px;padding:9px 16px;cursor:pointer;font:600 15px "IBM Plex Sans",system-ui,sans-serif}
+input{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+label{font-size:.85rem;color:var(--mute);display:grid;gap:4px}
+.warn{margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--amber-bg);color:var(--amber);border-left:4px solid var(--amber);font-size:.92rem;display:none}
+.warn.show{display:block}
+.warn.error{color:var(--ink)}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line);font-size:.95rem}
+.empty{color:var(--mute)}
+@media (max-width:520px){.big{font-size:2rem}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body><main>
+<h1>Dose timer</h1>
+<p class="disclaimer">Shows when the next dose is safe, from a minimum interval and a 24 h limit you set. Not medical advice: follow your prescriber's label.</p>
+<div class="tabs" id="tabs" role="group" aria-label="Medicines"></div>
+<section class="card" aria-live="polite">
+  <h2>Next safe dose</h2>
+  <div class="big" id="when">Loading…</div>
+  <div class="chips" id="chips"></div>
+  <div class="timeline" id="tl" aria-hidden="true"></div>
+  <div class="ticks"><span>24 h ago</span><span>now</span></div>
+</section>
+<section class="card">
+  <h2>Log a dose</h2>
+  <div class="row">
+    <button class="action" id="logNow" type="button">Log dose now</button>
+  </div>
+  <div class="row">
+    <label>or a past time<input type="datetime-local" id="past"></label>
+    <button class="action" id="logPast" type="button">Log past dose</button>
+  </div>
+  <div class="warn" id="warn" role="status"></div>
+</section>
+<section class="card">
+  <h2>Doses in the last 24 h</h2>
+  <ul id="doses"></ul>
+</section>
+<section class="card">
+  <h2>Add a medicine</h2>
+  <form id="addForm" class="row">
+    <label>Name<input id="name" maxlength="60" required></label>
+    <label>Min hours between doses<input id="interval" type="number" min="0.5" max="72" step="0.5" value="6" required></label>
+    <label>Max per 24 h<input id="cap" type="number" min="1" max="24" value="4" required></label>
+    <button class="action" type="submit">Add</button>
+  </form>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let meds=[],sel=null,timer=null;
+const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
+const t=d=>d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+const dur=s=>{const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?`${h} h ${m} min`:`${m} min`};
+function warn(msg,isError){const w=$('warn');w.textContent=msg;w.className='warn show'+(isError?' error':'')}
+function clearWarn(){$('warn').className='warn'}
+async function api(path,opts){const r=await fetch(path,opts);if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(typeof j.detail==='string'?j.detail:'Request failed')}return r.json()}
+function renderTabs(){const box=$('tabs');box.replaceChildren();for(const m of meds){const b=el('button',null,m.name);b.type='button';b.setAttribute('aria-pressed',String(m.id===sel));b.onclick=()=>{sel=m.id;renderTabs();loadStatus()};box.appendChild(b)}}
+async function loadMeds(){try{meds=await api('/api/medicines');if(!meds.some(m=>m.id===sel))sel=meds.length?meds[0].id:null;renderTabs();await loadStatus()}catch(e){warn('Could not load your medicines. Refresh to try again.',true)}}
+async function loadStatus(){
+  if(sel===null){$('when').textContent='Add a medicine to start';$('chips').replaceChildren();$('tl').replaceChildren();$('doses').replaceChildren(el('li','empty','No medicine yet.'));return}
+  try{
+    const now=new Date();
+    const s=await api(`/api/medicines/${sel}/status?now=${encodeURIComponent(now.toISOString())}`);
+    $('when').textContent=s.safe_now?'Now':`In ${dur(s.seconds_until_safe)}`;
+    if(!s.safe_now)$('when').appendChild(el('span','', ` (${t(new Date(s.next_safe_at))})`));
+    const chips=$('chips');chips.replaceChildren(el('span','chip',`${s.doses_24h} in the last 24 h`),el('span','chip',`${s.remaining_24h} left in the 24 h limit`));
+    const tl=$('tl');tl.replaceChildren();
+    const start=now.getTime()-24*3600e3;
+    for(const d of s.doses){const x=(new Date(d).getTime()-start)/(24*3600e3)*100;if(x<0||x>100)continue;const mk=el('div','dose');mk.style.left=x+'%';tl.appendChild(mk)}
+    tl.appendChild(el('div','now'));
+    const list=$('doses');list.replaceChildren();
+    if(!s.doses.length)list.appendChild(el('li','empty','No doses in the last 24 h.'));
+    for(const d of s.doses){const li=el('li');li.append(el('span',null,t(new Date(d))),el('span','empty',new Date(d).toLocaleDateString()));list.appendChild(li)}
+  }catch(e){warn('Could not load the status. Try again.',true)}
+}
+async function logDose(body){
+  if(sel===null)return;
+  try{const r=await api(`/api/medicines/${sel}/doses`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    if(r.warnings.length)warn(r.warnings.join(' '));else clearWarn();
+    await loadStatus()}catch(e){warn(e.message||'Could not log the dose. Try again.',true)}
+}
+$('logNow').onclick=()=>logDose({});
+$('logPast').onclick=()=>{const v=$('past').value;if(!v){warn('Pick a past date and time first.',true);return}logDose({at:new Date(v).toISOString()})};
+$('addForm').onsubmit=async e=>{e.preventDefault();
+  try{const m=await api('/api/medicines',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:$('name').value.trim(),min_interval_h:+$('interval').value,max_per_24h:+$('cap').value})});
+    sel=m.id;$('name').value='';clearWarn();await loadMeds()}catch(err){warn(err.message||'Could not add the medicine.',true)}};
+loadMeds();
+timer=setInterval(()=>{if(sel!==null)loadStatus()},30000);
+</script></body></html>

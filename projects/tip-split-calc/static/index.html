@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tip Split Calculator</title>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --card: #ffffff;
+    --text: #1d2330;
+    --muted: #5b6474;
+    --accent: #2b6cb0;
+    --border: #cfd6e0;
+    --error: #b42318;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #14171c;
+      --card: #1e232b;
+      --text: #e7ebf0;
+      --muted: #9aa4b2;
+      --accent: #63a4ff;
+      --border: #374151;
+      --error: #ff8a80;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #14171c;
+    --card: #1e232b;
+    --text: #e7ebf0;
+    --muted: #9aa4b2;
+    --accent: #63a4ff;
+    --border: #374151;
+    --error: #ff8a80;
+  }
+  body {
+    margin: 0;
+    padding: 16px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Trebuchet MS", sans-serif;
+  }
+  main {
+    max-width: 420px;
+    margin: 24px auto;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+  }
+  h1 { font-size: 1.3rem; margin: 0 0 16px; }
+  label { display: block; font-size: 0.9rem; color: var(--muted); margin-top: 12px; }
+  input {
+    width: 100%;
+    box-sizing: border-box;
+    margin-top: 4px;
+    padding: 10px;
+    font: inherit;
+    color: var(--text);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  #error { color: var(--error); min-height: 1.2em; margin-top: 10px; font-size: 0.9rem; }
+  #summary { margin-top: 12px; color: var(--muted); font-size: 0.9rem; }
+  #shares { list-style: none; padding: 0; margin: 8px 0 0; }
+  #shares li {
+    display: flex;
+    justify-content: space-between;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  #shares li:last-child { border-bottom: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Tip Split Calculator</h1>
+  <label for="bill">Bill amount
+    <input id="bill" type="text" inputmode="decimal" value="50.00" autocomplete="off">
+  </label>
+  <label for="people">Number of people
+    <input id="people" type="text" inputmode="numeric" value="3" autocomplete="off">
+  </label>
+  <label for="tip">Tip %
+    <input id="tip" type="text" inputmode="decimal" value="18" autocomplete="off">
+  </label>
+  <div id="error" role="alert"></div>
+  <div id="summary"></div>
+  <ol id="shares"></ol>
+</main>
+<script>
+  // All money is handled as integer cents (BigInt) to avoid float drift.
+  // Tip rounding is half-up: tip = floor((total * pctHundredths + 5000) / 10000).
+
+  function parseCents(text) {
+    const s = text.trim();
+    const m = /^(\d+)(?:\.(\d{1,2}))?$/.exec(s);
+    if (!m) return null;
+    const frac = (m[2] || "").padEnd(2, "0");
+    return BigInt(m[1]) * 100n + BigInt(frac || "0");
+  }
+
+  function parseTipHundredths(text) {
+    const s = text.trim();
+    const m = /^(\d+)(?:\.(\d{1,2}))?$/.exec(s);
+    if (!m) return null;
+    const frac = (m[2] || "").padEnd(2, "0");
+    return BigInt(m[1]) * 100n + BigInt(frac || "0");
+  }
+
+  function splitBill(totalCents, people, pctHundredths) {
+    const tip = (totalCents * pctHundredths + 5000n) / 10000n;
+    const grand = totalCents + tip;
+    const n = BigInt(people);
+    const base = grand / n;
+    const remainder = grand % n;
+    const shares = [];
+    for (let i = 0n; i < n; i++) {
+      shares.push(i === 0n ? base + remainder : base);
+    }
+    return { tip, grand, shares };
+  }
+
+  function formatCents(c) {
+    const whole = c / 100n;
+    const cents = (c % 100n).toString().padStart(2, "0");
+    return "$" + whole.toString() + "." + cents;
+  }
+
+  function update() {
+    const errorEl = document.getElementById("error");
+    const summaryEl = document.getElementById("summary");
+    const listEl = document.getElementById("shares");
+    listEl.innerHTML = "";
+    summaryEl.textContent = "";
+
+    const total = parseCents(document.getElementById("bill").value);
+    const peopleText = document.getElementById("people").value.trim();
+    const people = /^\d+$/.test(peopleText) ? parseInt(peopleText, 10) : NaN;
+    const pct = parseTipHundredths(document.getElementById("tip").value);
+
+    if (total === null) { errorEl.textContent = "Enter a bill amount such as 42.50."; return; }
+    if (!(people >= 1)) { errorEl.textContent = "Enter a whole number of people, 1 or more."; return; }
+    if (pct === null) { errorEl.textContent = "Enter a tip percentage such as 18 or 18.5."; return; }
+    errorEl.textContent = "";
+
+    const { tip, grand, shares } = splitBill(total, people, pct);
+    summaryEl.textContent = "Tip " + formatCents(tip) + " | Total " + formatCents(grand);
+    shares.forEach((share, i) => {
+      const li = document.createElement("li");
+      const name = document.createElement("span");
+      name.textContent = "Person " + (i + 1);
+      const amt = document.createElement("span");
+      amt.textContent = formatCents(share);
+      li.append(name, amt);
+      listEl.appendChild(li);
+    });
+  }
+
+  ["bill", "people", "tip"].forEach((id) =>
+    document.getElementById(id).addEventListener("input", update));
+  update();
+</script>
+</body>
+</html>
