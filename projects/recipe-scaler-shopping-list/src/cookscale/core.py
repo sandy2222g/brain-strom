@@ -39,7 +39,7 @@ class Line:
 
 
 def load(path: Path = DATA) -> tuple[dict[str, Pack], dict[str, Recipe]]:
-    raw = json.loads(path.read_text())
+    raw = json.loads(path.read_text(encoding="utf-8"))
     packs = {k: Pack(**v) for k, v in raw["packs"].items()}
     recipes = {r["name"]: Recipe(r["name"], r["serves"], r["items"]) for r in raw["recipes"]}
     return packs, recipes
@@ -65,6 +65,9 @@ def shopping_list(
 ) -> list[Line]:
     """Round each need up to whole packs after subtracting what is already in the cupboard."""
     on_hand = on_hand or {}
+    for k, v in on_hand.items():
+        if not math.isfinite(v) or v < 0:
+            raise CookError(f"on_hand amount for {k} must be a non-negative finite number")
     lines = []
     for item, need in sorted(needs.items()):
         if item not in packs:
