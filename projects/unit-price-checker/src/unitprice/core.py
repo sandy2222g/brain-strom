@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 from typing import Any
 
@@ -24,7 +25,7 @@ class PriceError(ValueError):
 
 
 def load() -> dict[str, Any]:
-    return json.loads(DATA.read_text())
+    return json.loads(DATA.read_text(encoding="utf-8"))
 
 
 def per_100(product: dict[str, Any]) -> tuple[str, float]:
@@ -33,7 +34,7 @@ def per_100(product: dict[str, Any]) -> tuple[str, float]:
     if unit not in UNITS:
         raise PriceError(f"unknown unit {unit!r}")
     price, qty = float(product["price"]), float(product["qty"])
-    if price <= 0 or qty <= 0:
+    if not (math.isfinite(price) and math.isfinite(qty)) or price <= 0 or qty <= 0:
         raise PriceError(f"price and quantity must be positive for {product['name']!r}")
     kind, factor = UNITS[unit]
     return kind, price / (qty * factor) * 100
@@ -52,10 +53,8 @@ def rank(products: list[dict[str, Any]]) -> list[dict[str, Any]]:
         raise PriceError("cannot compare mass with volume")
     rows.sort(key=lambda r: (r["per_100"], r["name"]))
     best = rows[0]["per_100"]
-    if best <= 0:
-        raise PriceError("unit price rounds to zero; cannot compare")
     for r in rows:
-        r["extra_pct"] = round((r["per_100"] / best - 1) * 100, 1)
+        r["extra_pct"] = round((r["per_100"] / best - 1) * 100, 1) if best > 0 else 0.0
     return rows
 
 
