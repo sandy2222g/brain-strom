@@ -77,3 +77,32 @@ def test_api():
 
 def test_api_validation():
     assert c.post("/book", json={"requests": []}).status_code == 422
+
+
+def test_validation_time_name_and_fee_edges():
+    for bad in (
+        {"name": "x", "start": "09:99", "end": "10:00", "fee": 10},
+        {"name": "x", "start": "10:-5", "end": "11:00", "fee": 10},
+        {"name": "x", "start": "23:00", "end": "24:01", "fee": 10},
+        {"name": "", "start": "09:00", "end": "10:00", "fee": 10},
+        {"name": "  ", "start": "09:00", "end": "10:00", "fee": 10},
+        {"name": "x", "start": "09:00", "end": "10:00", "fee": float("nan")},
+    ):
+        with pytest.raises(BookingError):
+            build([bad])
+    assert build([{"name": "late", "start": "22:00", "end": "24:00", "fee": 10}])[0].end == 1440
+
+
+def test_api_rejects_bad_minutes_and_blank_name():
+    bad_time = {"name": "x", "start": "09:99", "end": "10:00", "fee": 10}
+    bad_name = {"name": "  ", "start": "09:00", "end": "10:00", "fee": 10}
+    assert c.post("/book", json={"requests": [bad_time]}).status_code == 422
+    assert c.post("/book", json={"requests": [bad_name]}).status_code == 422
+
+
+def test_index_contrast_and_error_guards():
+    html = c.get("/").text
+    assert "--navy-ink:#0b1220" in html
+    assert "color:var(--navy-ink)" in html
+    assert "Could not load the hall schedule" in html
+    assert "r.ok" in html

@@ -7,12 +7,12 @@
 <style>
 :root{
   --bg:#e3e8ef;--panel:#f8fafc;--ink:#14233a;--mute:#55667c;--rule:#c5cfdc;
-  --navy:#1f3b63;--gold:#e9a21b;--decline:#b8c2d1;--gold-ink:#14233a;
+  --navy:#1f3b63;--navy-ink:#ffffff;--gold:#e9a21b;--decline:#b8c2d1;--gold-ink:#14233a;
 }
 @media (prefers-color-scheme: dark){
   :root{
     --bg:#0b1220;--panel:#131d2f;--ink:#e2e9f5;--mute:#97a6bb;--rule:#263450;
-    --navy:#6d93d1;--gold:#f5be4b;--decline:#33415a;--gold-ink:#0b1220;
+    --navy:#6d93d1;--navy-ink:#0b1220;--gold:#f5be4b;--decline:#33415a;--gold-ink:#0b1220;
   }
 }
 *{box-sizing:border-box}
@@ -36,8 +36,8 @@ h1{margin:0;font-size:clamp(1.9rem,6vw,2.6rem);font-weight:400;letter-spacing:.0
 .meta{font-size:.85rem;color:var(--mute)}
 .tl{position:relative;border-bottom:1px solid var(--rule);margin-top:6px}
 .bk{position:absolute;height:24px;border-radius:4px;font-size:.7rem;line-height:22px;padding:0 5px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;border:1px solid transparent}
-.bk.y{background:var(--navy);color:#fff}
-.bk.n{background:repeating-linear-gradient(135deg,var(--decline) 0 4px,transparent 4px 8px);color:var(--mute);border:1px dashed var(--decline)}
+.bk.y{background:var(--navy);color:var(--navy-ink)}
+.bk.n{background:repeating-linear-gradient(135deg,var(--decline) 0 4px,transparent 4px 8px);color:var(--ink);border:1px dashed var(--decline)}
 .ax{position:relative;height:16px;font-size:.68rem;color:var(--mute);margin-top:4px}
 .ax span{position:absolute;transform:translateX(-50%)}
 .ax span:first-child{transform:none}
@@ -63,37 +63,50 @@ const S = 9 * 60, E = 21 * 60;
 const mn = t => { const [h, m] = t.split(":"); return +h * 60 + +m; };
 const X = m => (m - S) / (E - S) * 100;
 
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function getJson(url, opts) {
+  const r = await fetch(url, opts);
+  if (!r.ok) throw new Error(String(r.status));
+  return r.json();
+}
+
 (async () => {
-  const d = await (await fetch("/sample")).json();
-  const r = await (await fetch("/book", {
-    method: "POST",
-    headers: {"Content-Type": "application/json"},
-    body: JSON.stringify(d),
-  })).json();
-  const L = [
-    ["first_come", "First come, first served"],
-    ["earliest_finish", "Most bookings (earliest finish)"],
-    ["best", "Best combination"],
-  ];
-  $("l").innerHTML = L.map(([k, t]) => {
-    const x = r[k], ok = new Set(x.accepted);
-    const rows = [];
-    const bars = d.requests.map(q => {
-      const a = mn(q.start), b = mn(q.end);
-      let row = 0;
-      while (rows[row] !== undefined && rows[row] > a) row++;
-      rows[row] = b;
-      return `<div class="bk ${ok.has(q.name) ? "y" : "n"}" style="left:${X(a)}%;width:${X(b) - X(a)}%;top:${row * 28 + 2}px" title="${q.name} $${q.fee}">${q.name}</div>`;
+  try {
+    const d = await getJson("/sample");
+    const r = await getJson("/book", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(d),
+    });
+    const sorted = [...d.requests].sort((a, b) => (mn(a.start) - mn(b.start)) || (mn(a.end) - mn(b.end)));
+    const L = [
+      ["first_come", "First come, first served"],
+      ["earliest_finish", "Most bookings (earliest finish)"],
+      ["best", "Best combination"],
+    ];
+    $("l").innerHTML = L.map(([k, t]) => {
+      const x = r[k], ok = new Set(x.accepted);
+      const rows = [];
+      const bars = sorted.map(q => {
+        const a = mn(q.start), b = mn(q.end);
+        let row = 0;
+        while (rows[row] !== undefined && rows[row] > a) row++;
+        rows[row] = b;
+        const nm = esc(q.name);
+        return `<div class="bk ${ok.has(q.name) ? "y" : "n"}" style="left:${X(a)}%;width:${X(b) - X(a)}%;top:${row * 28 + 2}px" title="${nm} $${q.fee}">${nm}</div>`;
+      }).join("");
+      const best = k === "best" ? ' best' : '';
+      const badge = k === "best" ? '<span class="badge">Highest fees</span><br>' : '';
+      return `<article class="card${best}">`
+        + `${badge}<h2>${t}</h2>`
+        + `<div class="nums"><span class="money">$${x.revenue}</span><span class="meta">${x.bookings} bookings · ${x.hours} h</span></div>`
+        + `<div class="tl" style="height:${Math.max(rows.length, 1) * 28 + 6}px">${bars}</div>`
+        + `<div class="ax">${[9, 12, 15, 18, 21].map(h => `<span style="left:${X(h * 60)}%">${h}:00</span>`).join("")}</div>`
+        + `</article>`;
     }).join("");
-    const best = k === "best" ? ' best' : '';
-    const badge = k === "best" ? '<span class="badge">Highest fees</span><br>' : '';
-    return `<article class="card${best}">`
-      + `${badge}<h2>${t}</h2>`
-      + `<div class="nums"><span class="money">$${x.revenue}</span><span class="meta">${x.bookings} bookings · ${x.hours} h</span></div>`
-      + `<div class="tl" style="height:${Math.max(rows.length, 1) * 28 + 6}px">${bars}</div>`
-      + `<div class="ax">${[9, 12, 15, 18, 21].map(h => `<span style="left:${X(h * 60)}%">${h}:00</span>`).join("")}</div>`
-      + `</article>`;
-  }).join("");
+  } catch (e) {
+    $("l").innerHTML = '<p class="meta">Could not load the hall schedule. Refresh to try again.</p>';
+  }
 })();
 </script>
 </body>

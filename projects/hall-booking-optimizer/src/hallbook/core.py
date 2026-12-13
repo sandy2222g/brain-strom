@@ -9,6 +9,7 @@ which maximises the NUMBER of bookings rather than the fees.
 from __future__ import annotations
 
 import json
+import math
 from bisect import bisect_right
 from dataclasses import dataclass
 from pathlib import Path
@@ -45,16 +46,18 @@ def _minutes(hhmm: str) -> int:
 def build(raw: list[dict]) -> list[Request]:  # type: ignore[type-arg]
     if not 1 <= len(raw) <= MAX_REQUESTS:
         raise BookingError(f"between 1 and {MAX_REQUESTS} requests")
-    out = [Request(r["name"], _minutes(r["start"]), _minutes(r["end"]), float(r["fee"])) for r in raw]
-    if any(r.start >= r.end or r.fee < 0 for r in out):
-        raise BookingError("each request needs start before end and a non-negative fee")
+    out = [Request(r["name"].strip(), _minutes(r["start"]), _minutes(r["end"]), float(r["fee"])) for r in raw]
+    if any(not r.name for r in out):
+        raise BookingError("request name must not be empty")
+    if any(r.start >= r.end or not math.isfinite(r.fee) or r.fee < 0 for r in out):
+        raise BookingError("each request needs start before end and a non-negative finite fee")
     if len({r.name for r in out}) != len(out):
         raise BookingError("request names must be unique")
     return out
 
 
 def load(path: Path = DATA) -> list[Request]:
-    return build(json.loads(path.read_text())["requests"])
+    return build(json.loads(path.read_text(encoding="utf-8"))["requests"])
 
 
 def overlaps(a: Request, b: Request) -> bool:
