@@ -26,7 +26,15 @@ class Song:
 def build(songs: list[dict], target_minutes: int) -> tuple[list[Song], int]:  # type: ignore[type-arg]
     if not 1 <= len(songs) <= MAX_SONGS or not 1 <= target_minutes <= 600:
         raise PlaylistError("1-200 songs and a target of 1-600 minutes")
-    out = [Song(str(s["title"]), int(s["seconds"])) for s in songs]
+    out: list[Song] = []
+    for s in songs:
+        title = s.get("title")
+        sec = s.get("seconds")
+        if not isinstance(title, str) or not title.strip():
+            raise PlaylistError("song title must be a non-empty string")
+        if not isinstance(sec, int) or isinstance(sec, bool):
+            raise PlaylistError("song length must be an integer")
+        out.append(Song(title, sec))
     if any(not 30 <= s.seconds <= 1800 for s in out):
         raise PlaylistError("song lengths must be 30-1800 seconds")
     return out, target_minutes * 60
@@ -65,4 +73,4 @@ def total(songs: list[Song]) -> int:
 
 
 def load(path: Path = DATA) -> dict:  # type: ignore[type-arg]
-    return json.loads(path.read_text())
+    return json.loads(path.read_text(encoding="utf-8"))

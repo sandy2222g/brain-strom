@@ -75,3 +75,24 @@ def test_api():
     assert c.post("/fit", json={"target_minutes": 0, "songs": []}).status_code == 422
     page = c.get("/").text
     assert "Could not fit the playlist" in page and 'id="out" aria-live="polite"' in page
+
+
+def test_validation_title_and_seconds_types():
+    bad_songs = (
+        {"title": "", "seconds": 60},
+        {"title": "  ", "seconds": 60},
+        {"title": "a", "seconds": True},
+        {"title": "a", "seconds": 120.5},
+    )
+    for bad in bad_songs:
+        with pytest.raises(PlaylistError):
+            build([bad], 10)
+    assert c.post("/fit", json={"target_minutes": 10, "songs": [{"title": "  ", "seconds": 60}]}).status_code == 422
+
+
+def test_index_responsive_focus_and_fetch_guards():
+    html = c.get("/").text
+    assert "minmax(min(100%,300px),1fr)" in html
+    assert "focus-visible" in html
+    assert "r.ok" in html
+    assert "id!==reqId" in html
