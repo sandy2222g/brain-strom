@@ -14,8 +14,8 @@ main{max-width:920px;margin:0 auto;padding:24px 16px 40px}
 h1{margin:0;font-size:clamp(1.8rem,6vw,2.4rem);line-height:1.1;font-weight:800}
 #sub{margin:8px 0 0;color:var(--mute)}
 .cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px}
-.col{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px 14px 10px}
-.col h3{margin:0 0 10px;font-size:.82rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--accent-ink)}
+.col{min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px 14px 10px}
+.col h3{margin:0 0 10px;font-size:.82rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--accent-ink);overflow-wrap:anywhere}
 .col div{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
 .col div::before{content:"";flex:0 0 auto;width:9px;height:9px;border-radius:50%;background:var(--accent)}
 .col div.gap{color:var(--mute);font-style:italic}
@@ -24,13 +24,14 @@ h1{margin:0;font-size:clamp(1.8rem,6vw,2.4rem);line-height:1.1;font-weight:800}
 </style></head><body><main>
 <header class="hero"><p class="eyebrow">Potluck planner</p><h1>Who brings what?</h1><p id="sub"></p></header>
 <section class="cols" id="cols" aria-live="polite"></section>
-<section class="cmp" id="cmp"></section>
+<section class="cmp" id="cmp" role="status" aria-live="polite"></section>
 </main>
 <script>
+async function getJson(u,o){const r=await fetch(u,o);if(!r.ok)throw new Error(String(r.status));return r.json();}
 (async()=>{
   try{
-  const s=await (await fetch("/sample")).json();
-  const r=await (await fetch("/match",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({needs:s.needs,guests:s.guests})})).json();
+  const s=await getJson("/sample");
+  const r=await getJson("/match",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({needs:s.needs,guests:s.guests})});
   document.getElementById("sub").textContent=`${s.guests.length} guests, ${r.best.slots} dishes needed.`;
   const cols=document.getElementById("cols");
   for(const [c,n] of Object.entries(r.best.assignment)){

@@ -13,14 +13,19 @@ class PotluckError(ValueError):
     """Raised for invalid guests or needs."""
 
 
+MAX_SLOTS = 500
+
+
 def load() -> dict[str, Any]:
-    return json.loads(DATA.read_text())
+    return json.loads(DATA.read_text(encoding="utf-8"))
 
 
 def _slots(needs: dict[str, int]) -> list[str]:
-    if not needs or any(int(n) < 1 for n in needs.values()):
+    if not needs or any(isinstance(n, bool) or not isinstance(n, int) or n < 1 for n in needs.values()):
         raise PotluckError("every dish category needs at least one slot")
-    return [f"{cat}#{i + 1}" for cat in sorted(needs) for i in range(int(needs[cat]))]
+    if sum(needs.values()) > MAX_SLOTS:
+        raise PotluckError(f"total dish slots must be at most {MAX_SLOTS}")
+    return [f"{cat}#{i + 1}" for cat in sorted(needs) for i in range(needs[cat])]
 
 
 def _check(guests: list[dict[str, Any]], needs: dict[str, int]) -> None:
@@ -30,6 +35,10 @@ def _check(guests: list[dict[str, Any]], needs: dict[str, int]) -> None:
     if len(set(names)) != len(names):
         raise PotluckError("guest names must be unique")
     for g in guests:
+        if not isinstance(g.get("name"), str) or not g["name"].strip():
+            raise PotluckError("guest name must be a non-empty string")
+        if not isinstance(g.get("can"), list) or not all(isinstance(c, str) for c in g["can"]):
+            raise PotluckError("guest dish preferences must be a list of category names")
         unknown = [c for c in g["can"] if c not in needs]
         if unknown:
             raise PotluckError(f"{g['name']!r} offers unknown dish type(s) {unknown}")
@@ -44,7 +53,7 @@ def match(guests: list[dict[str, Any]], needs: dict[str, int]) -> dict[str, Any]
     def try_guest(name: str, seen: set[str]) -> bool:
         guest = next(g for g in guests if g["name"] == name)
         for slot in slots:
-            if slot.split("#")[0] in guest["can"] and slot not in seen:
+            if slot.rsplit("#", 1)[0] in guest["can"] and slot not in seen:
                 seen.add(slot)
                 if slot not in owner or try_guest(owner[slot], seen):
                     owner[slot] = name
@@ -73,7 +82,7 @@ def first_come(guests: list[dict[str, Any]], needs: dict[str, int]) -> dict[str,
 def _report(slots: list[str], owner: dict[str, str], guests: list[dict[str, Any]]) -> dict[str, Any]:
     by_cat: dict[str, list[str]] = {}
     for s in slots:
-        by_cat.setdefault(s.split("#")[0], []).append(owner.get(s, ""))
+        by_cat.setdefault(s.rsplit("#", 1)[0], []).append(owner.get(s, ""))
     assigned = set(owner.values())
     return {
         "assignment": by_cat,

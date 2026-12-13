@@ -82,3 +82,25 @@ def test_api():
     assert c.get("/").status_code == 200
     assert c.post("/match", json={"needs": N, "guests": []}).status_code == 422
     assert "Could not match the guests and dishes" in c.get("/").text
+
+
+def test_validation_bounds_and_types():
+    with pytest.raises(PotluckError):
+        match([{"name": "Ana", "can": ["Main"]}], {"Main": 501})
+    with pytest.raises(PotluckError):
+        match([{"name": "  ", "can": ["Main"]}], {"Main": 1})
+    with pytest.raises(PotluckError):
+        match([{"name": "Ana", "can": "Main"}], {"Main": 1})
+    res = match([{"name": "Ana", "can": ["Dish#A"]}], {"Dish#A": 1})
+    assert res["filled"] == 1
+
+
+def test_api_rejects_excessive_slots():
+    assert c.post("/match", json={"needs": {"Main": 501}, "guests": G}).status_code == 422
+
+
+def test_index_a11y_and_fetch_guards():
+    html = c.get("/").text
+    assert 'role="status"' in html
+    assert "min-width:0" in html
+    assert "r.ok" in html
