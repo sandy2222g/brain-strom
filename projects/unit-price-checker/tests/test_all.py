@@ -61,3 +61,22 @@ def test_api():
     assert r["best"] == "Rice 2 lb pack" and r["largest"] == "Rice 5 kg sack"
     assert c.get("/").status_code == 200
     assert c.post("/compare", json={"products": []}).status_code == 422
+
+
+def test_non_finite_and_tiny_unit_price():
+    with pytest.raises(PriceError):
+        per_100({"name": "x", "price": float("nan"), "qty": 1, "unit": "g"})
+    with pytest.raises(PriceError):
+        per_100({"name": "x", "price": 1, "qty": float("inf"), "unit": "g"})
+    rows = rank([{"name": "tiny", "price": 0.0001, "qty": 100, "unit": "kg"}])
+    assert rows[0]["extra_pct"] == 0.0
+
+
+def test_index_contrast_dark_mode_and_guards():
+    html = c.get("/").text
+    assert "prefers-color-scheme:dark" in html
+    assert "--mute:#3f3f3f" in html
+    assert "--best:#9be564" in html
+    assert "Could not compare unit prices" in html
+    assert 'role="status"' in html
+    assert "r.ok" in html
