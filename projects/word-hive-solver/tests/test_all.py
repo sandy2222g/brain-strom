@@ -66,3 +66,18 @@ def test_api():
     assert r["count"] == 51 and r["ranks"]["half"] in {"Great", "Good"}
     assert c.get("/").status_code == 200
     assert c.post("/solve", json={"letters": "dealing", "center": "z"}).status_code == 422
+
+
+def test_api_sample_and_custom_words():
+    s = c.get("/sample").json()
+    assert len(s["letters"]) == 7 and s["center"] in s["letters"]
+    r = c.post("/solve", json={"letters": "dealing", "center": "e", "words": ["deal", "dealing", "lead"]}).json()
+    assert r["count"] == 3
+
+
+def test_index_contrast_dark_mode_and_guards():
+    html = c.get("/").text
+    assert "--mute:#63552d" in html
+    assert "prefers-color-scheme: dark" in html
+    assert 'role="status" aria-live="polite"' in html
+    assert "Could not load the word hive. Refresh to try again." in html
