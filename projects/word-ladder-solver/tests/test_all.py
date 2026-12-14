@@ -66,3 +66,16 @@ def test_api():
     assert r["found"] and r["steps"] == 4 and r["explored"] < r["plain_explored"]
     assert c.get("/ladder", params={"a": "cat", "z": "zzz"}).status_code == 422
     assert len(c.get("/examples").json()["examples"]) == 5 and c.get("/").status_code == 200
+
+
+def test_api_same_word_and_case_insensitive():
+    r = c.get("/ladder", params={"a": "COLD", "z": "cold"}).json()
+    assert r["found"] and r["steps"] == 0 and r["path"] == ["cold"]
+
+
+def test_index_a11y_and_error_guards():
+    html = c.get("/").text
+    assert 'aria-label="Start word"' in html and 'aria-label="Target word"' in html
+    assert 'role="status" aria-live="polite"' in html
+    assert 'type="button"' in html
+    assert "Could not solve the word ladder. Try again." in html

@@ -19,7 +19,7 @@ class Result:
 
 
 def load_words(path: Path = DATA) -> set[str]:
-    return {w.strip().lower() for w in path.read_text().split() if w.strip().isalpha()}
+    return {w.strip().lower() for w in path.read_text(encoding="utf-8").split() if w.strip().isalpha()}
 
 
 def buckets(words: set[str]) -> dict[str, list[str]]:
@@ -59,10 +59,10 @@ def _walk(parent: dict[str, str | None], end: str) -> list[str]:
     return out[::-1]
 
 
-def bfs(a: str, z: str, words: set[str]) -> Result | None:
+def bfs(a: str, z: str, words: set[str], index: dict[str, list[str]] | None = None) -> Result | None:
     """Plain breadth-first search from a until z is reached."""
     a, z = check(a, z, words)
-    b = buckets(words)
+    b = index if index is not None else buckets(words)
     parent: dict[str, str | None] = {a: None}
     q = deque([a])
     explored = 0
@@ -78,12 +78,12 @@ def bfs(a: str, z: str, words: set[str]) -> Result | None:
     return None
 
 
-def bidirectional(a: str, z: str, words: set[str]) -> Result | None:
+def bidirectional(a: str, z: str, words: set[str], index: dict[str, list[str]] | None = None) -> Result | None:
     """Search from both ends, always growing the smaller frontier, until they meet."""
     a, z = check(a, z, words)
     if a == z:
         return Result([a], 1)
-    b = buckets(words)
+    b = index if index is not None else buckets(words)
     pa: dict[str, str | None] = {a: None}
     pz: dict[str, str | None] = {z: None}
     fa, fz = [a], [z]

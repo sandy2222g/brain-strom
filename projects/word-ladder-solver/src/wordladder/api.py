@@ -5,10 +5,11 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 
-from .core import LadderError, bfs, bidirectional, examples, load_words
+from .core import LadderError, bfs, bidirectional, buckets, examples, load_words
 
 app = FastAPI(title="Word Ladder Solver")
 WORDS = load_words()
+BUCKETS = buckets(WORDS)
 STATIC = Path(__file__).resolve().parents[2] / "static"
 
 
@@ -25,8 +26,8 @@ def get_examples() -> dict[str, object]:
 @app.get("/ladder")
 def ladder(a: str, z: str) -> dict[str, object]:
     try:
-        fast = bidirectional(a, z, WORDS)
-        plain = bfs(a, z, WORDS)
+        fast = bidirectional(a, z, WORDS, index=BUCKETS)
+        plain = bfs(a, z, WORDS, index=BUCKETS)
     except LadderError as e:
         raise HTTPException(422, str(e)) from e
     if fast is None or plain is None:
