@@ -87,3 +87,11 @@ def test_api():
     assert c.get("/move", params={"board": "XXXOO...."}).json()["done"] is True
     assert c.get("/move", params={"board": "OOOOOOOOO"}).status_code == 422
     assert c.get("/stats").json()["plain"] == 549946 and c.get("/").status_code == 200
+
+
+def test_index_a11y_and_error_guards():
+    html = c.get("/").text
+    assert 'role="status" aria-live="polite"' in html
+    assert 'type="button"' in html
+    assert "busy=false" in html
+    assert "Could not reach the server. Try again." in html
