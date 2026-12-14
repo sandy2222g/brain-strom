@@ -42,6 +42,8 @@ def test_validation():
             parse(bad)
     with pytest.raises(SleepError):
         bedtimes("07:00", latency=-1)
+    with pytest.raises(SleepError):
+        fixed_hours_check("22:45", "06:45", 8.0, cycle=0)
 
 
 def test_api():
@@ -49,4 +51,13 @@ def test_api():
     r = c.post("/plan", json={"wake": "06:45"}).json()
     assert r["options"][1]["in_bed"] == "23:00" and r["eight_hour_bed"] == "22:45"
     assert c.post("/plan", json={"wake": "99:00"}).status_code == 422
+    assert c.get("/sample").status_code == 200
     assert c.get("/").status_code == 200
+
+
+def test_index_contrast_dark_mode_and_guards():
+    html = c.get("/").text
+    assert "--mute:#6c4f3d" in html
+    assert "prefers-color-scheme: dark" in html
+    assert "Could not calculate bedtimes" in html
+    assert 'type="button"' in html
