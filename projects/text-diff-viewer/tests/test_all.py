@@ -67,3 +67,19 @@ def test_api():
     assert r["edits"] == 3 and r["added"] == 2 and r["deleted"] == 1
     assert c.post("/diff", json={"a": "x\n" * 4001, "b": ""}).status_code == 422
     assert "Pancake" in c.get("/sample").json()["a"] and c.get("/").status_code == 200
+
+
+def test_identical_diff_api_and_unequal_block_pairing():
+    r = c.post("/diff", json={"a": "same\nline", "b": "same\nline"}).json()
+    assert r["edits"] == 0 and r["added"] == 0 and r["deleted"] == 0
+    u = c.post("/diff", json={"a": "old1\nold2", "b": "new1"}).json()
+    assert [row["kind"] for row in u["rows"]] == ["chg", "del"]
+
+
+def test_index_contrast_dark_mode_and_guards():
+    html = c.get("/").text
+    assert "--mut:#635c51" in html
+    assert "prefers-color-scheme: dark" in html
+    assert 'for="a"' in html and 'for="b"' in html
+    assert 'role="status" aria-live="polite"' in html
+    assert "Could not compute the diff. Try again." in html
