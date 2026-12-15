@@ -85,3 +85,19 @@ def test_api():
     assert co["weak_keys"][0]["key"] == "r" and len(co["drill"]) == 8 and co["net_wpm"][-1] == 30.8
     assert c.get("/evaluation").json()["aligned_gap"] == 0.0
     assert len(c.get("/sample").json()["sessions"]) == 5 and c.get("/").status_code == 200
+
+
+def test_validation_non_finite_and_length():
+    with pytest.raises(TypingError):
+        analyse("x", "x", float("nan"))
+    with pytest.raises(TypingError):
+        analyse("x" * 2001, "x", 5)
+    assert c.post("/analyse", json={"target": "x" * 2001, "typed": "x", "seconds": 5}).status_code == 422
+
+
+def test_index_contrast_dark_mode_and_guards():
+    html = c.get("/").text
+    assert "--mut:#5f547a" in html and "--bad:#b51d33" in html
+    assert "prefers-color-scheme: dark" in html
+    assert 'role="img" aria-label="Net WPM over 5 sessions"' in html
+    assert "Could not load typing analysis. Refresh to try again." in html
