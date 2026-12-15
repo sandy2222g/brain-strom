@@ -12,6 +12,7 @@ The cheapest option wins; ties go to the simpler option in the order listed abov
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -45,12 +46,14 @@ def build(fares: dict[str, float], riders: list[dict]) -> tuple[Fares, list[Ride
         f = Fares(**{k: float(fares[k]) for k in ("single", "day_pass", "week_pass", "month_pass", "weekly_cap")})
     except (KeyError, TypeError) as err:
         raise FareError("fares need single, day_pass, week_pass, month_pass and weekly_cap") from err
-    if min(f.single, f.day_pass, f.week_pass, f.month_pass, f.weekly_cap) <= 0:
-        raise FareError("fares must be positive")
+    if any(not math.isfinite(v) or v <= 0 for v in (f.single, f.day_pass, f.week_pass, f.month_pass, f.weekly_cap)):
+        raise FareError("fares must be positive finite numbers")
     if not 1 <= len(riders) <= MAX_RIDERS:
         raise FareError(f"between 1 and {MAX_RIDERS} riders")
     out = []
     for r in riders:
+        if not isinstance(r.get("name"), str) or not r["name"].strip():
+            raise FareError("rider name must not be empty")
         weeks = tuple(tuple(int(x) for x in w) for w in r["weeks"])
         if len(weeks) != WEEKS or any(len(w) != 7 or min(w) < 0 or max(w) > 50 for w in weeks):
             raise FareError(f"{r['name']}: need {WEEKS} weeks of 7 non-negative daily ride counts")
@@ -61,7 +64,7 @@ def build(fares: dict[str, float], riders: list[dict]) -> tuple[Fares, list[Ride
 
 
 def load(path: Path = DATA) -> tuple[Fares, list[Rider]]:
-    raw = json.loads(path.read_text())
+    raw = json.loads(path.read_text(encoding="utf-8"))
     return build(raw["fares"], raw["riders"])
 
 
