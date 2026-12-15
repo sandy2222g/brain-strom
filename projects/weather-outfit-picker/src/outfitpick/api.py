@@ -31,9 +31,14 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+@lru_cache(maxsize=1)
+def _eval() -> dict[str, object]:
+    return core.evaluate()
+
+
 @app.get("/evaluation")
 def evaluation() -> dict[str, object]:
-    return core.evaluate()
+    return _eval()
 
 
 @app.post("/recommend")
