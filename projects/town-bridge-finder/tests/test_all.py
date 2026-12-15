@@ -75,3 +75,36 @@ def test_api():
     assert r["split"] and sorted(len(p) for p in r["pieces"]) == [1, 14]
     assert c.get("/close", params={"a": "Market", "b": "Library"}).json()["split"] is False
     assert c.get("/close", params={"a": "x", "b": "y"}).status_code == 404 and c.get("/").status_code == 200
+
+
+def test_load_town_errors(tmp_path):
+    from pathlib import Path
+
+    from townbridge.core import load_town
+
+    bad = tmp_path / "bad.json"
+    bad.write_text("{not json", encoding="utf-8")
+    with pytest.raises(TownError):
+        load_town(bad)
+    with pytest.raises(TownError):
+        load_town(Path(tmp_path / "missing.json"))
+
+
+def test_town_validation_and_edge_cases():
+    from townbridge.core import Town
+
+    with pytest.raises(TownError):
+        Town({"A": (float("nan"), 0.0), "B": (1.0, 1.0)}, [("A", "B")])
+    with pytest.raises(TownError):
+        Town({"A": (0.0, 0.0), "B": (1.0, 1.0)}, [("A", "B"), ("B", "A")])
+
+
+def test_best_new_roads_edge_cases():
+    assert best_new_roads(T, top=0) == []
+
+
+def test_api_edge_cases():
+    assert c.get("/close", params={"a": " ", "b": "Market"}).status_code == 400
+    assert c.get("/close", params={"a": "Market", "b": "Market"}).status_code == 400
+    d = c.get("/town").json()
+    assert d["bridge_count"] == 6 and d["component_count"] == 1

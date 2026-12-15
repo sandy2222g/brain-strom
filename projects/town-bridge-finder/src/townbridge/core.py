@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TypedDict
 
 DATA = Path(__file__).resolve().parents[2] / "data" / "town.json"
 Edge = tuple[str, str]
@@ -18,6 +20,19 @@ class Town:
     places: dict[str, tuple[float, float]]
     roads: list[Edge]
 
+    def __post_init__(self) -> None:
+        for name, (x, y) in self.places.items():
+            if not math.isfinite(x) or not math.isfinite(y):
+                raise TownError(f"bad coordinates for {name}")
+        seen: set[frozenset[str]] = set()
+        for a, b in self.roads:
+            if a not in self.places or b not in self.places or a == b:
+                raise TownError(f"bad road {a}-{b}")
+            key = frozenset((a, b))
+            if key in seen:
+                raise TownError(f"duplicate road {a}-{b}")
+            seen.add(key)
+
     def adjacency(self, skip: Edge | None = None) -> dict[str, list[str]]:
         adj: dict[str, list[str]] = {p: [] for p in self.places}
         for a, b in self.roads:
@@ -29,12 +44,12 @@ class Town:
 
 
 def load_town(path: Path = DATA) -> Town:
-    raw = json.loads(path.read_text())
-    places = {k: (float(v[0]), float(v[1])) for k, v in raw["places"].items()}
-    roads = [(a, b) for a, b in raw["roads"]]
-    for a, b in roads:
-        if a not in places or b not in places or a == b:
-            raise TownError(f"bad road {a}-{b}")
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        places = {k: (float(v[0]), float(v[1])) for k, v in raw["places"].items()}
+        roads = [(a, b) for a, b in raw["roads"]]
+    except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError) as e:
+        raise TownError(f"invalid town data: {e}") from e
     return Town(places, roads)
 
 
@@ -94,13 +109,13 @@ def tarjan(adj: dict[str, list[str]]) -> tuple[list[Edge], list[str]]:
                         cut.add(p)
         if children > 1:
             cut.add(root)
-    return sorted(tuple(sorted(e)) for e in bridges), sorted(cut)  # type: ignore[misc]
+    return sorted((min(a, b), max(a, b)) for a, b in bridges), sorted(cut)
 
 
 def brute_bridges(town: Town) -> list[Edge]:
     """Slow check: remove each road in turn and see whether the number of pieces grows."""
     base = len(components(town.adjacency()))
-    return sorted(tuple(sorted(r)) for r in town.roads if len(components(town.adjacency(r))) > base)  # type: ignore[misc]
+    return sorted((min(a, b), max(a, b)) for a, b in town.roads if len(components(town.adjacency((a, b)))) > base)
 
 
 def closure(town: Town, road: Edge) -> list[list[str]]:
@@ -109,18 +124,29 @@ def closure(town: Town, road: Edge) -> list[list[str]]:
     return components(town.adjacency(road))
 
 
-def best_new_roads(town: Town, top: int = 3) -> list[dict[str, object]]:
+class RoadSuggestion(TypedDict):
+    road: list[str]
+    bridges_left: int
+    components_left: int
+    fixed: int
+
+
+def best_new_roads(town: Town, top: int = 3) -> list[RoadSuggestion]:
     """Try every missing road; report the ones that remove the most weak links."""
+    if top <= 0:
+        return []
     have = {frozenset(r) for r in town.roads}
     names = sorted(town.places)
     before = len(tarjan(town.adjacency())[0])
-    out = []
+    out: list[RoadSuggestion] = []
     for i, a in enumerate(names):
         for b in names[i + 1:]:
             if frozenset((a, b)) in have:
                 continue
             t2 = Town(town.places, town.roads + [(a, b)])
-            left = len(tarjan(t2.adjacency())[0])
-            out.append({"road": [a, b], "bridges_left": left, "fixed": before - left})
-    out.sort(key=lambda r: (r["bridges_left"], r["road"]))  # type: ignore[arg-type, return-value]
+            adj2 = t2.adjacency()
+            left = len(tarjan(adj2)[0])
+            comp_left = len(components(adj2))
+            out.append({"road": [a, b], "bridges_left": left, "components_left": comp_left, "fixed": before - left})
+    out.sort(key=lambda r: (r["components_left"], r["bridges_left"], r["road"]))
     return out[:top]
