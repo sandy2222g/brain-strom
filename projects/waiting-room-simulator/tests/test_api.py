@@ -26,6 +26,12 @@ def test_overload_flag_and_validation() -> None:
         assert c.post("/simulate", json={"config": {"hourly_profile": [1.0]}}).status_code == 422
         assert c.post("/simulate", json={"replications": 0}).status_code == 422
         assert c.get("/erlang", params={"arrivals_per_hour": 0, "mean_service_min": 5, "servers": 1}).status_code == 422
+        for bad in (
+            {"arrivals_per_hour": 10, "mean_service_min": 5, "servers": 1, "target_min": 0},
+            {"arrivals_per_hour": 10, "mean_service_min": 5, "servers": 101},
+            {"arrivals_per_hour": "nan", "mean_service_min": 5, "servers": 1},
+        ):
+            assert c.get("/erlang", params=bad).status_code == 422
 
 
 def test_trace_is_consistent() -> None:
@@ -40,3 +46,11 @@ def test_trace_is_consistent() -> None:
         for spans in by_server.values():  # a server never serves two patients at once
             spans.sort()
             assert all(a[1] <= b[0] + 1e-6 for a, b in zip(spans, spans[1:], strict=False))
+
+
+def test_index_error_guards() -> None:
+    with TestClient(app) as c:
+        html = c.get("/").text
+        assert "AbortController" in html
+        assert "Could not run the simulation. Try again." in html
+        assert "Math.max(0.01, cur.end - cur.start)" in html

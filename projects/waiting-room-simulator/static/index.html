@@ -99,10 +99,13 @@ const body = () => ({ config: cfg(), replications: 25, seed: 1, target_min: +$("
 function labels() { $("o-rate").textContent = $("rate").value; $("o-svc").textContent = $("svc").value + " min"; $("o-srv").textContent = $("srv").value; $("o-urg").textContent = $("urg").value + "%";
   $("o-pat").textContent = +$("pat").value === 0 ? "never" : $("pat").value + " min"; $("o-tgt").textContent = $("tgt").value + " min"; $("o-lvl").textContent = $("lvl").value + "%"; }
 const hhmm = (m) => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(Math.floor(m % 60)).padStart(2, "0");
-const post = async (p, b) => (await fetch(p, { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify(b) })).json();
+let reqId = 0, ac = null;
+const post = async (p, b, signal) => { const r = await fetch(p, { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify(b), signal }); if (!r.ok) throw new Error(String(r.status)); return r.json(); };
 function draw() {
-  const cv = $("cv"), dpr = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight; cv.width = w * dpr; cv.height = h * dpr;
-  const g = cv.getContext("2d"); g.scale(dpr, dpr); g.clearRect(0, 0, w, h); if (!trace) return;
+  const cv = $("cv"), dpr = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  if (!w || !h || !trace) return;
+  cv.width = w * dpr; cv.height = h * dpr;
+  const g = cv.getContext("2d"); g.scale(dpr, dpr); g.clearRect(0, 0, w, h);
   const split = Math.min(w * 0.42, 260), lanes = trace.servers, laneH = Math.min(36, (h - 30) / lanes);
   g.font = "11px " + css("--mono"); g.fillStyle = css("--muted"); g.fillText("WAITING", 12, 16); g.fillText("STAFF", split + 16, 16);
   const waiting = trace.patients.filter((p) => p.arrive <= t && p.start > t).sort((a, b) => (b.urgent - a.urgent) || (a.arrive - b.arrive));
@@ -114,14 +117,14 @@ function draw() {
     const y = 30 + s * laneH; g.fillStyle = css("--card"); g.fillRect(split + 12, y, w - split - 24, laneH - 6);
     const cur = trace.patients.find((p) => p.server === s && p.start <= t && p.end > t);
     g.fillStyle = css("--muted"); g.fillText("#" + (s + 1), split + 18, y + laneH / 2 + 1);
-    if (cur) { const frac = (t - cur.start) / (cur.end - cur.start), bw = w - split - 70; g.fillStyle = css("--ok"); g.fillRect(split + 48, y + 6, bw * frac, laneH - 18); g.fillStyle = cur.urgent ? css("--urgent") : css("--routine"); g.beginPath(); g.arc(split + 48 + bw * frac, y + laneH / 2 - 3, 6, 0, 7); g.fill(); }
+    if (cur) { const denom = Math.max(0.01, cur.end - cur.start), frac = Math.min(1, Math.max(0, (t - cur.start) / denom)), bw = w - split - 70; g.fillStyle = css("--ok"); g.fillRect(split + 48, y + 6, bw * frac, laneH - 18); g.fillStyle = cur.urgent ? css("--urgent") : css("--routine"); g.beginPath(); g.arc(split + 48 + bw * frac, y + laneH / 2 - 3, 6, 0, 7); g.fill(); }
   }
   $("clock").textContent = hhmm(t);
 }
 function setT(v) { t = v; $("scrub").value = String(Math.round(((t - trace.open) / (trace.close - trace.open)) * 1000)); draw(); }
-function tick() { if (!playing) return; const nt = t + 2; if (nt >= trace.close + 60) { playing = false; $("play").textContent = "Play"; return; } setT(nt); timer = setTimeout(tick, 33); }
-$("play").addEventListener("click", () => { if (!trace) return; playing = !playing; $("play").textContent = playing ? "Pause" : "Play"; if (playing) { if (t >= trace.close) setT(trace.open); tick(); } });
-$("scrub").addEventListener("input", () => { playing = false; $("play").textContent = "Play"; if (trace) { t = trace.open + (+$("scrub").value / 1000) * (trace.close - trace.open); draw(); } });
+function tick() { clearTimeout(timer); if (!playing) return; const nt = t + 2; if (nt >= trace.close + 60) { playing = false; $("play").textContent = "Play"; return; } setT(nt); timer = setTimeout(tick, 33); }
+$("play").addEventListener("click", () => { clearTimeout(timer); if (!trace) return; playing = !playing; $("play").textContent = playing ? "Pause" : "Play"; if (playing) { if (t >= trace.close) setT(trace.open); tick(); } });
+$("scrub").addEventListener("input", () => { clearTimeout(timer); playing = false; $("play").textContent = "Play"; if (trace) { t = trace.open + (+$("scrub").value / 1000) * (trace.close - trace.open); draw(); } });
 function tone(v, good, bad) { return v <= good ? "ok" : v <= bad ? "warn" : "bad"; }
 function show(sim, rec) {
   const s = sim.summary, level = +$("lvl").value / 100, tgt = +$("tgt").value;
@@ -140,8 +143,20 @@ function show(sim, rec) {
 }
 async function refresh() {
   labels(); const b = body();
-  const [sim, rec, tr] = await Promise.all([post("/simulate", b), post("/recommend", b), post("/trace", b)]);
-  trace = tr; show(sim, rec); setT(Math.min(Math.max(t, tr.open), tr.close)); if (t === 480 && !playing) setT(tr.open + (tr.close - tr.open) * 0.3);
+  if (ac) ac.abort();
+  ac = new AbortController();
+  const id = ++reqId;
+  try {
+    const [sim, rec, tr] = await Promise.all([post("/simulate", b, ac.signal), post("/recommend", b, ac.signal), post("/trace", b, ac.signal)]);
+    if (id !== reqId) return;
+    trace = tr; show(sim, rec); setT(Math.min(Math.max(t, tr.open), tr.close)); if (t === 480 && !playing) setT(tr.open + (tr.close - tr.open) * 0.3);
+  } catch (err) {
+    if (err && err.name === "AbortError") return;
+    if (id === reqId) {
+      $("verdict").textContent = "Could not run the simulation. Try again.";
+      $("kpis").textContent = ""; $("rec").textContent = ""; $("hours").textContent = "";
+    }
+  }
 }
 document.querySelectorAll(".panel input[type=range]").forEach((i) => { if (i.id !== "scrub") i.addEventListener("input", () => { labels(); clearTimeout(debounce); debounce = setTimeout(refresh, 250); }); });
 addEventListener("resize", draw); refresh();
