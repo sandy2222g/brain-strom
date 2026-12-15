@@ -15,7 +15,7 @@ class MenuError(ValueError):
 
 
 def load() -> dict[str, Any]:
-    return json.loads(DATA.read_text())
+    return json.loads(DATA.read_text(encoding="utf-8"))
 
 
 def _allowed(dish: dict[str, Any], day: str, used: list[dict[str, Any]], weeknight_max: int) -> bool:
@@ -35,6 +35,8 @@ def plan(dishes: list[dict[str, Any]], days: list[str], weeknight_max: int = 30)
         raise MenuError("need at least one day")
     if len(dishes) < len(days):
         raise MenuError("not enough dishes for the days")
+    if len({d["name"] for d in dishes}) != len(dishes):
+        raise MenuError("dish names must be unique")
     ordered = sorted(dishes, key=lambda d: d["name"])
     chosen: list[dict[str, Any]] = []
 

@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class PlanIn(BaseModel):
-    dishes: list[dict[str, Any]]
+    dishes: list[dict[str, Any]] = Field(min_length=1, max_length=100)
     days: list[str] = Field(min_length=1, max_length=7)
     weeknight_max_min: int = Field(default=30, ge=5, le=240)
 
