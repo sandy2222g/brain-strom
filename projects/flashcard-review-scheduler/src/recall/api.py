@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class CardIn(BaseModel):
-    name: str = Field(max_length=60)
+    name: str = Field(min_length=1, max_length=60)
     hardness: float = Field(ge=0.5, le=3)
 
 
@@ -37,7 +37,11 @@ def health() -> dict[str, str]:
 
 @app.get("/sample")
 def sample() -> dict[str, Any]:
-    return json.loads(DATA.read_text())
+    try:
+        data: dict[str, Any] = json.loads(DATA.read_text(encoding="utf-8"))
+        return data
+    except (OSError, json.JSONDecodeError) as err:
+        raise HTTPException(500, f"failed to load sample: {err}") from err
 
 
 @app.post("/compare")
@@ -51,7 +55,10 @@ def compare_schedules(body: CompareIn) -> dict[str, Any]:
 
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(ROOT / "static" / "index.html")
+    index_path = ROOT / "static" / "index.html"
+    if not index_path.is_file():
+        raise HTTPException(404, detail="UI not found")
+    return FileResponse(index_path)
 
 
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")

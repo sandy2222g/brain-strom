@@ -68,3 +68,18 @@ def test_api_validation():
 
 def test_index_has_compare_error_text():
     assert "Could not compare the schedules" in c.get("/").text
+
+
+def test_rejects_blank_names_bool_and_invalid_seeds():
+    with pytest.raises(DeckError):
+        build([Card("  ", 1.5)], 30)
+    with pytest.raises(DeckError):
+        build([Card("A", True)], 30)
+    with pytest.raises(DeckError):
+        compare([Card("A", 1.5)], 30, seeds=0)
+
+
+def test_index_res_ok_and_contrast():
+    html = c.get("/").text
+    assert "--margin:#b4232c" in html
+    assert "AbortController" in html and "if(!cr.ok)" in html

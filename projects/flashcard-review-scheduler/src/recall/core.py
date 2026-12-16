@@ -37,18 +37,24 @@ class Card:
 def build(cards: list[Card], days: int) -> tuple[list[Card], int]:
     if not 1 <= len(cards) <= MAX_CARDS:
         raise DeckError(f"between 1 and {MAX_CARDS} cards")
-    if not 7 <= days <= 365:
+    if isinstance(days, bool) or not isinstance(days, int) or not 7 <= days <= 365:
         raise DeckError("days must be between 7 and 365")
+    for c in cards:
+        if not isinstance(c.name, str) or not c.name.strip():
+            raise DeckError("card name must not be empty")
+        if isinstance(c.hardness, bool) or not math.isfinite(c.hardness) or not 0.5 <= c.hardness <= 3:
+            raise DeckError("hardness must be between 0.5 and 3")
     if len({c.name for c in cards}) != len(cards):
         raise DeckError("card names must be unique")
-    if any(not 0.5 <= c.hardness <= 3 for c in cards):
-        raise DeckError("hardness must be between 0.5 and 3")
     return cards, days
 
 
 def load(path: Path = DATA) -> tuple[list[Card], int]:
-    raw = json.loads(path.read_text())
-    return build([Card(c["name"], c["hardness"]) for c in raw["cards"]], raw["days"])
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        return build([Card(c["name"], c["hardness"]) for c in raw["cards"]], raw["days"])
+    except (OSError, json.JSONDecodeError, KeyError, TypeError) as err:
+        raise DeckError(f"failed to load deck: {err}") from err
 
 
 @dataclass
@@ -105,6 +111,8 @@ def _simulate(strategy: str, cards: list[Card], days: int, seed: int) -> tuple[i
 
 def compare(cards: list[Card], days: int, seeds: int = 40) -> dict[str, dict[str, float]]:
     """Average reviews and final-day expected recall for every strategy over `seeds` simulated learners."""
+    if isinstance(seeds, bool) or not isinstance(seeds, int) or seeds < 1:
+        raise DeckError("seeds must be at least 1")
     out: dict[str, dict[str, float]] = {}
     for s in STRATEGIES:
         runs = [_simulate(s, cards, days, seed) for seed in range(seeds)]
