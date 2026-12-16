@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Audio DSP Synth Rack</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #4ade80;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+    h1 { margin: 0; font-size: 1.25rem; }
+    .tabs { display: flex; gap: 8px; }
+    button {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    button.active { background: var(--accent); color: #0f172a; font-weight: 600; border-color: var(--accent); }
+    button.primary { background: var(--green); color: #0f172a; font-weight: 600; border-color: var(--green); }
+    .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+    select {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 6px;
+    }
+    .view { display: none; }
+    .view.active { display: block; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      overflow: auto;
+    }
+    .node-card {
+      display: inline-block;
+      padding: 8px 12px;
+      margin: 6px;
+      border: 1px solid var(--accent);
+      border-radius: 6px;
+      background: #0b1120;
+      font-family: ui-monospace, monospace;
+      font-size: 0.82rem;
+    }
+    canvas { background: #020617; border: 1px solid var(--border); border-radius: 6px; display: block; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Audio DSP Synth Rack</h1>
+    <div class="tabs">
+      <button class="tab-btn active" data-view="view-patch">1. Modular Patch Graph</button>
+      <button class="tab-btn" data-view="view-wave">2. Waveform &amp; ADSR</button>
+      <button class="tab-btn" data-view="view-bode">3. Biquad Bode Plot</button>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <label>Preset:</label>
+    <select id="preset-select"></select>
+    <button id="btn-render" class="primary">Render Patch</button>
+    <span id="dsp-stats" style="font-family: ui-monospace, monospace; font-size: 0.82rem; color: var(--accent);"></span>
+  </div>
+
+  <section id="view-patch" class="view active">
+    <div class="panel">
+      <div id="patch-nodes"></div>
+      <pre id="patch-edges" style="margin-top:10px; font-family: ui-monospace, monospace; font-size: 0.82rem; color: var(--muted);"></pre>
+    </div>
+  </section>
+
+  <section id="view-wave" class="view">
+    <div class="panel">
+      <p style="margin-top:0; color:var(--muted); font-size:0.85rem;">Blue = Waveform, Green = ADSR Envelope</p>
+      <canvas id="wave-canvas" width="640" height="280"></canvas>
+    </div>
+  </section>
+
+  <section id="view-bode" class="view">
+    <div class="panel">
+      <p style="margin-top:0; color:var(--muted); font-size:0.85rem;">Magnitude (dB) across 20Hz - 4kHz</p>
+      <canvas id="bode-canvas" width="640" height="280"></canvas>
+    </div>
+  </section>
+
+  <script>
+    let presets = {};
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.view).classList.add('active');
+      });
+    });
+
+    function drawWave(wave, env) {
+      const canvas = document.getElementById('wave-canvas');
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width, H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+      const plot = (arr, color, scale) => {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        arr.forEach((v, i) => {
+          const x = (i / Math.max(1, arr.length - 1)) * W;
+          const y = H / 2 - v * scale;
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      };
+      plot(wave, '#38bdf8', H * 0.4);
+      plot(env, '#4ade80', H * 0.4);
+    }
+
+    function drawBode(resp) {
+      const canvas = document.getElementById('bode-canvas');
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width, H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+      if (!resp || !resp.length) return;
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      resp.forEach((pt, i) => {
+        const x = (i / Math.max(1, resp.length - 1)) * (W - 20) + 10;
+        const clamped = Math.max(-40, Math.min(10, pt.mag_db));
+        const y = H - 15 - ((clamped + 40) / 50) * (H - 30);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+
+    async function renderPatch() {
+      const p = presets[document.getElementById('preset-select').value];
+      document.getElementById('patch-nodes').innerHTML = p.nodes
+        .map(n => `<div class="node-card"><strong>${n.id}</strong> (${n.type})<br/>${JSON.stringify(n.params)}</div>`)
+        .join('');
+      document.getElementById('patch-edges').textContent = p.edges.map(e => `${e.from} -> ${e.to}`).join('\n');
+
+      const res = await fetch('/api/render', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nodes: p.nodes, edges: p.edges, sample_rate: 8000, duration: 0.25 })
+      });
+      const data = await res.json();
+      document.getElementById('dsp-stats').textContent =
+        `Samples: ${data.stats.samples} | Peak Amp: ${data.stats.peak_amp}`;
+      drawWave(data.waveform, data.envelope);
+      drawBode(data.freq_response);
+    }
+
+    document.getElementById('btn-render').addEventListener('click', renderPatch);
+
+    async function init() {
+      const res = await fetch('/api/presets');
+      const data = await res.json();
+      presets = data.presets;
+      const sel = document.getElementById('preset-select');
+      for (const [k, v] of Object.entries(presets)) {
+        const opt = document.createElement('option');
+        opt.value = k;
+        opt.textContent = v.title;
+        sel.appendChild(opt);
+      }
+      sel.addEventListener('change', renderPatch);
+      await renderPatch();
+    }
+    init();
+  </script>
+</body>
+</html>
