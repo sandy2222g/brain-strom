@@ -71,3 +71,23 @@ def test_api():
     assert r["needed"]["B"]["needed"] == 65.05 and r["naive_mean"] == 78.08
     assert c.get("/").status_code == 200
     assert c.post("/analyse", json={"bands": BANDS, "categories": [cat("a", 50, [1])]}).status_code == 422
+
+
+def test_rejects_nan_inf_bool_and_blank_names():
+    with pytest.raises(GradeError):
+        analyse([cat("  ", 100, [90])], BANDS)
+    with pytest.raises(GradeError):
+        analyse([cat("a", True, [90])], BANDS)
+    with pytest.raises(GradeError):
+        analyse([cat("a", 100, [float("nan")])], BANDS)
+
+
+def test_all_ungraded_standing_and_naive_mean_none():
+    r = c.post("/analyse", json={"bands": BANDS, "categories": [cat("Exam", 100, [])]}).json()
+    assert r["standing"] is None and r["naive_mean"] is None
+
+
+def test_index_safety_and_error_handling():
+    html = c.get("/").text
+    assert "--margin:#b4232c" in html and "AbortController" in html
+    assert 'role="alert"' in html and "createElement" in html

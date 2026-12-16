@@ -1,29 +1,32 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Final Grade Needed</title>
 <style>
-:root{--paper:#fffdf0;--line:#bcd7ee;--margin:#e4575f;--ink:#23304d;--pen:#1e4fbf}
-*{box-sizing:border-box}body{margin:0;background:#d9d4c3;padding:26px;font:17px/28px "Segoe Print","Bradley Hand","Comic Sans MS",cursive;color:var(--ink)}
+:root{--paper:#fffdf0;--line:#bcd7ee;--margin:#b4232c;--ink:#23304d;--pen:#1e4fbf;--mut:#46557a;--bg:#d9d4c3;--card:#fffdf0e0}
+@media(prefers-color-scheme:dark){:root{--paper:#181b22;--line:#2a3242;--margin:#ff6b72;--ink:#e8edf5;--pen:#7da2ff;--mut:#a3b0cc;--bg:#101217;--card:#202530}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);padding:26px;font:17px/28px "Segoe Print","Bradley Hand","Comic Sans MS",cursive;color:var(--ink)}
 main{max-width:900px;margin:auto;background:var(--paper) repeating-linear-gradient(transparent 0 27px,var(--line) 27px 28px);border-left:4px double var(--margin);padding:20px 26px 30px 70px;box-shadow:0 6px 20px #0004;position:relative}
+@media(max-width:600px){main{padding:16px 14px 24px 20px}}
 h1{font-size:34px;line-height:44px;margin:0;color:var(--pen)}p.s{margin:0 0 14px}
-table{width:100%;border-collapse:collapse}td,th{height:28px;padding:0 6px;text-align:left}th{font-weight:400;color:#6a7aa8;font-size:14px}
+table{width:100%;border-collapse:collapse}td,th{height:28px;padding:0 6px;text-align:left}th{font-weight:400;color:var(--mut);font-size:14px}
 input{font:inherit;color:var(--pen);background:transparent;border:0;border-bottom:1px dashed var(--pen);width:100%}
 .w{width:60px}button{font:inherit;background:var(--pen);color:#fff;border:0;border-radius:4px;padding:2px 16px;cursor:pointer;margin-top:8px}
-.res{display:flex;gap:14px;margin-top:14px;flex-wrap:wrap}.g{border:2px solid var(--ink);border-radius:6px;padding:0 14px;background:#fffdf0e0;min-width:150px}
+:focus-visible{outline:2px solid var(--pen);outline-offset:2px}
+.res{display:flex;gap:14px;margin-top:14px;flex-wrap:wrap}.g{border:2px solid var(--ink);border-radius:6px;padding:0 14px;background:var(--card);min-width:150px}
 .g b{font-size:30px;display:block;line-height:40px}.possible b{color:var(--pen)}.secured b{color:#2b8a3e}.impossible b{color:var(--margin);text-decoration:line-through}
-.note{color:#6a7aa8;font-size:14px;margin-top:8px;line-height:20px}#err{color:var(--margin)}
+.note{color:var(--mut);font-size:14px;margin-top:8px;line-height:20px}#err{color:var(--margin)}
 </style></head><body><main>
 <h1>Final Grade Needed</h1><p class="s">What do I have to score on the exam to land each grade?</p>
-<table><thead><tr><th>Category</th><th>Weight %</th><th>Drop lowest</th><th>Scores (comma separated)</th></tr></thead><tbody id="tb"></tbody></table>
-<button id="go">Work it out</button> <span id="err"></span>
+<div style="overflow-x:auto"><table><thead><tr><th>Category</th><th>Weight %</th><th>Drop lowest</th><th>Scores (comma separated)</th></tr></thead><tbody id="tb"></tbody></table></div>
+<button id="go">Work it out</button> <span id="err" role="alert" aria-live="polite"></span>
 <p id="stand"></p><div class="res" id="res"></div><p class="note" id="note"></p></main>
 <script>
-let D;const $=i=>document.getElementById(i);
-function rows(){return[...document.querySelectorAll('#tb tr')].map(tr=>{const v=tr.querySelectorAll('input');return{name:v[0].value,weight:+v[1].value,drop_lowest:+v[2].value,scores:v[3].value.split(',').map(x=>x.trim()).filter(Boolean).map(Number)}})}
-async function run(){$('err').textContent='';const r=await fetch('/analyse',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({bands:D.bands,categories:rows()})});
-const j=await r.json();if(!r.ok){$('err').textContent=j.detail;return}
-$('stand').textContent=`Standing on finished work: ${j.standing}% (${j.weight_done}% of the grade graded)`;
-$('res').innerHTML=Object.entries(j.needed).map(([b,x])=>`<div class="g ${x.status}">Grade ${b}<b>${x.needed===null?'—':x.needed+'%'}</b>${x.status}</div>`).join('');
-$('note').textContent=`A plain average of every score would say ${j.naive_mean}% — it ignores the weights and the dropped scores.`}
-fetch('/sample').then(r=>r.json()).then(d=>{D=d;$('tb').innerHTML=d.categories.map(c=>`<tr><td><input value="${c.name}"></td><td><input class="w" type="number" value="${c.weight}"></td><td><input class="w" type="number" value="${c.drop_lowest}"></td><td><input value="${c.scores.join(', ')}"></td></tr>`).join('');run()});
+let D,ac=null;const $=i=>document.getElementById(i);
+function rows(){return[...document.querySelectorAll('#tb tr')].map(tr=>{const v=tr.querySelectorAll('input');const raw=v[3].value.split(',').map(x=>x.trim()).filter(Boolean);const scores=raw.map(Number);if(scores.some(n=>!Number.isFinite(n)))throw new Error('Scores must be valid numbers.');return{name:v[0].value,weight:+v[1].value,drop_lowest:+v[2].value,scores}})}
+async function run(){if(!D)return;$('err').textContent='';if(ac)ac.abort();ac=new AbortController();try{const r=await fetch('/analyse',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({bands:D.bands,categories:rows()}),signal:ac.signal});
+const j=await r.json();if(!r.ok){const msg=Array.isArray(j.detail)?j.detail.map(e=>e.msg).join('; '):j.detail;$('err').textContent=msg||'Check your inputs.';return}
+$('stand').textContent=j.standing===null?'No finished work yet.':`Standing on finished work: ${j.standing}% (${j.weight_done}% of the grade graded)`;
+const res=$('res');res.textContent='';Object.entries(j.needed).forEach(([b,x])=>{const d=document.createElement('div');d.className='g '+x.status;d.append(document.createTextNode('Grade '+b));const s=document.createElement('b');s.textContent=x.needed===null?'—':x.needed+'%';d.append(s,document.createTextNode(x.status));res.append(d)});
+$('note').textContent=j.naive_mean===null?'':'A plain average of every score would say '+j.naive_mean+'% — it ignores the weights and the dropped scores.'}catch(e){if(e.name!=='AbortError')$('err').textContent=e.message||'Could not analyse grades.'}}
+fetch('/sample').then(r=>{if(!r.ok)throw new Error(String(r.status));return r.json()}).then(d=>{D=d;const tb=$('tb');tb.textContent='';d.categories.forEach(c=>{const tr=document.createElement('tr');const mk=(val,cls,lbl,tp)=>{const td=document.createElement('td'),inp=document.createElement('input');if(cls)inp.className=cls;if(tp)inp.type=tp;inp.value=val;inp.setAttribute('aria-label',lbl);td.append(inp);return td};tr.append(mk(c.name,'','Category name'),mk(c.weight,'w','Weight %','number'),mk(c.drop_lowest,'w','Drop lowest','number'),mk(c.scores.join(', '),'','Scores'));tb.append(tr)});run()}).catch(()=>{$('err').textContent='Could not load sample categories.'});
 $('go').onclick=run;
 </script></body></html>

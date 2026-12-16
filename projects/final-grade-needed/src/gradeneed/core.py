@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 from typing import Any
 
@@ -14,8 +15,11 @@ class GradeError(ValueError):
 
 
 def load() -> dict[str, Any]:
-    data: dict[str, Any] = json.loads(DATA.read_text())
-    return data
+    try:
+        data: dict[str, Any] = json.loads(DATA.read_text(encoding="utf-8"))
+        return data
+    except (OSError, json.JSONDecodeError) as err:
+        raise GradeError(f"failed to load sample grades: {err}") from err
 
 
 def category_average(scores: list[float], drop_lowest: int) -> float | None:
@@ -30,15 +34,27 @@ def category_average(scores: list[float], drop_lowest: int) -> float | None:
 def _validate(cats: list[dict[str, Any]], bands: dict[str, float]) -> None:
     if not cats:
         raise GradeError("no categories")
+    for c in cats:
+        name = c.get("name")
+        if not isinstance(name, str) or not name.strip():
+            raise GradeError("category name must not be empty")
+        w, dl = c.get("weight"), c.get("drop_lowest")
+        if isinstance(w, bool) or not isinstance(w, int | float) or not math.isfinite(w) or w <= 0:
+            raise GradeError(f"bad weight in {name}")
+        if isinstance(dl, bool) or not isinstance(dl, int) or dl < 0:
+            raise GradeError(f"bad drop count in {name}")
+        for s in c["scores"]:
+            if isinstance(s, bool) or not isinstance(s, int | float) or not math.isfinite(s) or not 0 <= s <= 100:
+                raise GradeError(f"scores in {name} must be 0-100")
     if abs(sum(c["weight"] for c in cats) - 100) > 1e-9:
         raise GradeError("weights must add up to 100")
-    for c in cats:
-        if c["weight"] <= 0 or c["drop_lowest"] < 0:
-            raise GradeError(f"bad weight or drop count in {c['name']}")
-        if any(not 0 <= s <= 100 for s in c["scores"]):
-            raise GradeError(f"scores in {c['name']} must be 0-100")
     if not bands:
         raise GradeError("no grade bands")
+    for k, v in bands.items():
+        if not isinstance(k, str) or not k.strip():
+            raise GradeError("band name must not be empty")
+        if isinstance(v, bool) or not isinstance(v, int | float) or not math.isfinite(v):
+            raise GradeError(f"bad band cutoff for {k}")
 
 
 def analyse(cats: list[dict[str, Any]], bands: dict[str, float]) -> dict[str, Any]:
