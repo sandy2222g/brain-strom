@@ -123,3 +123,21 @@ def test_index_has_plan_error_text():
     page = c.get("/").text
     assert "Could not build the day plan" in page
     assert 'id="planerr"' in page
+
+
+def test_duplicate_titles_and_negative_buffer():
+    with pytest.raises(PlanError):
+        validate([Task("Dup", 10, 3), Task("Dup", 20, 4)])
+    with pytest.raises(PlanError):
+        place(TASKS[:1], [(9.0, 12.0)], -1)
+
+
+def test_api_empty_title_rejected():
+    bad = {"tasks": [{"title": "", "minutes": 10, "priority": 3}]}
+    assert c.post("/plan", json=bad).status_code == 422
+
+
+def test_index_contrast_dynamic_hours_and_safety():
+    html = c.get("/").text
+    assert "--red:#b52f22" in html and "--p4:#6c92e0" in html
+    assert "s.day_start" in html and "esc(e.title)" in html
