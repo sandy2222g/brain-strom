@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Regex NFA Visualizer</title>
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--ink:#f1f5f9;--mut:#94a3b8;--acc:#f59e0b;--ok:#10b981;--bad:#ef4444;--line:#334155}
+@media(prefers-color-scheme:light){:root{--bg:#f8fafc;--card:#ffffff;--ink:#0f172a;--mut:#475569;--acc:#d97706;--ok:#059669;--bad:#dc2626;--line:#cbd5e1}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 ui-monospace,Consolas,monospace}
+main{max-width:1060px;margin:0 auto;padding:24px 16px 56px}
+h1{margin:0 0 6px;font-size:26px}h1 span{color:var(--acc)}.sub{color:var(--mut);margin:0 0 18px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;align-items:center}
+input,select,button{font:inherit;padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
+input{flex:1;min-width:180px}button{cursor:pointer}.tab[aria-selected=true],#go{background:var(--acc);color:#fff;border-color:var(--acc)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;overflow-x:auto}
+.badge{display:inline-block;padding:4px 10px;border-radius:999px;font-weight:700;margin-bottom:10px}
+.badge.ok{background:var(--ok);color:#fff}.badge.bad{background:var(--bad);color:#fff}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left}
+</style></head><body><main>
+<h1>Regex NFA <span>Visualizer</span></h1>
+<p class="sub">Thompson NFA compiler, step-by-step state trace, and transition table.</p>
+<div class="row">
+  <select id="presets" aria-label="Preset"></select>
+  <input id="pat" aria-label="Regex pattern" placeholder="Pattern (e.g. a(b|c)*d)">
+  <input id="txt" aria-label="Test string" placeholder="Test string">
+  <button id="go">Trace</button>
+</div>
+<div class="row">
+  <button class="tab" data-v="trace" aria-selected="true">1. Step Trace</button>
+  <button class="tab" data-v="graph" aria-selected="false">2. NFA States</button>
+</div>
+<div class="panel" id="view" role="status" aria-live="polite"></div>
+</main><script>
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let PRESETS=[],view='trace';
+async function run(){
+  const box=$('view');
+  try{
+    const r=await fetch('/match',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pattern:$('pat').value,text:$('txt').value})});
+    const j=await r.json();if(!r.ok)throw new Error(j.detail||String(r.status));
+    const badge=`<span class="badge ${j.matched?'ok':'bad'}">${j.matched?'MATCHED':'NO MATCH'}</span>`;
+    if(view==='trace'){
+      box.innerHTML=badge+`<table><thead><tr><th>Step</th><th>Char</th><th>Active NFA States</th></tr></thead><tbody>${j.steps.map(s=>`<tr><td>${s.index}</td><td>${esc(s.char||'ε')}</td><td>{${s.states.join(', ')}}</td></tr>`).join('')}</tbody></table>`;
+    }else{
+      box.innerHTML=badge+`<p>Start: <b>q${j.nfa.start}</b> &middot; Accept: <b>q${j.nfa.accept}</b> (${j.nfa.states.length} states)</p><table><thead><tr><th>State</th><th>Symbol Transitions</th><th>ε-Transitions</th></tr></thead><tbody>${j.nfa.states.map(s=>`<tr><td>q${s.id}</td><td>${esc(JSON.stringify(s.transitions))}</td><td>${s.epsilon.map(e=>'q'+e).join(', ')||'—'}</td></tr>`).join('')}</tbody></table>`;
+    }
+  }catch(e){box.textContent='Error: '+e.message}
+}
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{view=b.dataset.v;document.querySelectorAll('.tab').forEach(x=>x.setAttribute('aria-selected',String(x===b)));run()});
+$('go').onclick=run;
+$('presets').onchange=()=>{const p=PRESETS[$('presets').value];$('pat').value=p.pattern;$('txt').value=p.text;run()};
+fetch('/presets').then(r=>r.json()).then(d=>{PRESETS=d.presets;$('presets').innerHTML=PRESETS.map((p,i)=>`<option value="${i}">${esc(p.label)}</option>`).join('');$('pat').value=PRESETS[0].pattern;$('txt').value=PRESETS[0].text;run()});
+</script></body></html>

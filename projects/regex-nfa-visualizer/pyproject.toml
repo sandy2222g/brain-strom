@@ -1,0 +1,9 @@
+[project]
+name = "regex-nfa-visualizer"
+version = "1.0.0"
+description = "Interactive regex-to-NFA compiler, state-machine visualizer, and step-by-step matcher"
+requires-python = ">=3.10"
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+]
