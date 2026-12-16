@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import random
 from pathlib import Path
 from typing import Any
@@ -19,8 +20,11 @@ class ChaseError(ValueError):
 
 
 def load() -> dict[str, Any]:
-    data: dict[str, Any] = json.loads(DATA.read_text())
-    return data
+    try:
+        data: dict[str, Any] = json.loads(DATA.read_text(encoding="utf-8"))
+        return data
+    except (OSError, json.JSONDecodeError) as err:
+        raise ChaseError(f"failed to load presets: {err}") from err
 
 
 def check_probs(p: dict[str, float]) -> None:
@@ -76,6 +80,9 @@ def simulate(
 ) -> float:
     """Monte Carlo estimate of the same probability, used to cross-check the DP."""
     check_probs(p)
+    _need(target, runs, wickets, balls_left)
+    if n < 1:
+        raise ChaseError("n must be at least 1")
     rng = random.Random(seed)
     labels = [*RUNS, "wicket", "extra"]
     weights = [p[k] for k in labels]
@@ -113,8 +120,12 @@ def analyse(
         raise ChaseError(f"unknown preset: {preset}")
     prob = win_probability(presets[preset], target, runs, wickets, balls_left)
     faced = max(total_balls - balls_left, 0)
+    baseline = dict(run_rate_baseline(target, runs, balls_left, faced))
+    req_rate = baseline.get("required_rate")
+    if isinstance(req_rate, float) and not math.isfinite(req_rate):
+        baseline["required_rate"] = None
     return {
         "win_probability": round(prob, 4),
-        "baseline": run_rate_baseline(target, runs, balls_left, faced),
+        "baseline": baseline,
         "by_preset": {k: round(win_probability(v, target, runs, wickets, balls_left), 4) for k, v in presets.items()},
     }

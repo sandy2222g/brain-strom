@@ -80,6 +80,25 @@ def test_index_has_run_error_text():
     assert "Could not work out the odds" in c.get("/").text
 
 
+def test_simulate_validation():
+    with pytest.raises(ChaseError):
+        simulate(P, 100, 0, 0, 10, 0)
+    with pytest.raises(ChaseError):
+        simulate(P, 100, 0, 11, 10, 10)
+
+
+def test_api_zero_balls_left_no_inf_crash():
+    r = c.post("/estimate", json={**S, "balls_left": 0})
+    assert r.status_code == 200
+    assert r.json()["baseline"]["required_rate"] is None
+
+
+def test_index_labels_and_abort_guard():
+    html = c.get("/").text
+    assert 'for="t"' in html and 'for="p"' in html
+    assert "AbortController" in html and "b.required_rate??'—'" in html
+
+
 def test_index_has_sample_error_text():
     assert "Could not load the sample scenario" in c.get("/").text
 
