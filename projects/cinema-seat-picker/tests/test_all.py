@@ -80,3 +80,20 @@ def test_caption_is_live():
 
 def test_index_has_dark_scheme():
     assert "prefers-color-scheme: dark" in c.get("/").text
+
+
+def test_load_and_mark_validation():
+    with pytest.raises(SeatError):
+        mark([".."], {"row": 5, "start": 0, "size": 1})
+
+
+def test_api_empty_rows_and_no_block():
+    assert c.post("/pick", json={"rows": [], "party": 1}).status_code == 422
+    r = c.post("/pick", json={"rows": ["X.X"], "party": 2})
+    assert r.status_code == 200 and r.json()["best"] is None
+
+
+def test_index_dark_bg_and_null_guard():
+    html = c.get("/").text
+    assert "--bg-top:#1a1a24" in html
+    assert "No block of" in html and "if(!sr.ok)" in html
