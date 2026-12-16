@@ -1,5 +1,5 @@
 [project]
-name = "transit-pass-chooser"
+name = "coin-change-maker"
 version = "1.0.0"
 description = "Fewest-coin change from a limited-stock till using bounded DP"
 requires-python = ">=3.10"

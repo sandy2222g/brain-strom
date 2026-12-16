@@ -85,3 +85,19 @@ def test_index_has_error_text_and_live_region():
 
 def test_index_has_dark_scheme():
     assert "prefers-color-scheme: dark" in TestClient(app).get("/").text
+
+
+def test_large_stock_capped_and_load_error(tmp_path):
+    from changemaker.core import load
+
+    assert fewest_coins({1: 10**9, 5: 2}, 10) == {5: 2}
+    bad = tmp_path / "bad.json"
+    bad.write_text("{bad", encoding="utf-8")
+    with pytest.raises(ChangeError):
+        load(bad)
+
+
+def test_index_contrast_and_impossible_handling():
+    html = TestClient(app).get("/").text
+    assert "--accent:#006e62" in html
+    assert '"impossible"' in html and "AbortController" in html

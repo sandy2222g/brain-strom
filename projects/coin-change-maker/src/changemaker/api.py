@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -28,9 +29,17 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+@lru_cache(maxsize=1)
+def _sample_cache() -> dict[str, Any]:
+    return load()
+
+
 @app.get("/sample")
 def sample() -> dict[str, Any]:
-    return load()
+    try:
+        return _sample_cache()
+    except ChangeError as err:
+        raise HTTPException(500, str(err)) from err
 
 
 def _fmt(plan: dict[int, int] | None) -> dict[str, Any]:
@@ -57,7 +66,10 @@ def change(body: ChangeIn) -> dict[str, Any]:
 
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(ROOT / "static" / "index.html")
+    index_path = ROOT / "static" / "index.html"
+    if not index_path.is_file():
+        raise HTTPException(404, "index.html not found")
+    return FileResponse(index_path)
 
 
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
