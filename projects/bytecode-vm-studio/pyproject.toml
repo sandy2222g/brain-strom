@@ -1,0 +1,9 @@
+[project]
+name = "bytecode-vm-studio"
+version = "1.0.0"
+description = "Interactive lexer, recursive-descent parser, bytecode compiler, and step-capable stack VM debugger"
+requires-python = ">=3.10"
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+]

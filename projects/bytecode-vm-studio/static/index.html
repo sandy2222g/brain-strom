@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bytecode VM Studio</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #4ade80;
+      --red: #f87171;
+      --amber: #fbbf24;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+    h1 { margin: 0; font-size: 1.25rem; }
+    .tabs { display: flex; gap: 8px; }
+    button {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.875rem;
+    }
+    button:hover { border-color: var(--accent); }
+    button.active { background: var(--accent); color: #0f172a; font-weight: 600; border-color: var(--accent); }
+    button.primary { background: var(--green); color: #0f172a; font-weight: 600; border-color: var(--green); }
+    .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+    select {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 6px;
+    }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      overflow: auto;
+      max-height: 70vh;
+    }
+    .panel h3 { margin: 0 0 8px 0; font-size: 0.95rem; color: var(--accent); }
+    textarea {
+      width: 100%;
+      height: 360px;
+      background: #0b1120;
+      color: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.875rem;
+      resize: vertical;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; font-family: ui-monospace, monospace; }
+    th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); }
+    tr.active-ip { background: rgba(56, 189, 248, 0.2); outline: 1px solid var(--accent); }
+    .view { display: none; }
+    .view.active { display: block; }
+    .diag { color: var(--red); font-family: ui-monospace, monospace; font-size: 0.85rem; margin-top: 6px; }
+    details { margin-left: 12px; font-family: ui-monospace, monospace; font-size: 0.82rem; }
+    summary { cursor: pointer; padding: 2px 0; }
+    .badge {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: #0b1120;
+      border: 1px solid var(--border);
+      font-family: ui-monospace, monospace;
+      font-size: 0.8rem;
+      margin: 2px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Bytecode VM Studio</h1>
+    <div class="tabs">
+      <button class="tab-btn active" data-view="view-ast">1. Code &amp; AST</button>
+      <button class="tab-btn" data-view="view-bytecode">2. Bytecode Disassembly</button>
+      <button class="tab-btn" data-view="view-vm">3. VM Debugger</button>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <label for="preset-select">Preset:</label>
+    <select id="preset-select"></select>
+    <button id="btn-compile" class="primary">Compile</button>
+    <span id="status-msg" style="color: var(--muted); font-size: 0.85rem;"></span>
+  </div>
+
+  <!-- View 1: Code & AST -->
+  <section id="view-ast" class="view active">
+    <div class="grid-2">
+      <div class="panel">
+        <h3>Source Code</h3>
+        <textarea id="source-editor"></textarea>
+        <div id="compile-diag" class="diag"></div>
+      </div>
+      <div class="panel">
+        <h3>AST Tree</h3>
+        <div id="ast-tree"></div>
+        <h3 style="margin-top: 14px;">Tokens</h3>
+        <table>
+          <thead><tr><th>Kind</th><th>Value</th><th>Line:Col</th></tr></thead>
+          <tbody id="tokens-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- View 2: Bytecode Disassembly -->
+  <section id="view-bytecode" class="view">
+    <div class="panel">
+      <h3>Bytecode Instructions</h3>
+      <table>
+        <thead><tr><th>IP</th><th>Opcode</th><th>Arg</th><th>Line</th></tr></thead>
+        <tbody id="bytecode-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- View 3: VM Debugger -->
+  <section id="view-vm" class="view">
+    <div class="toolbar">
+      <button id="btn-step">Step</button>
+      <button id="btn-run" class="primary">Run</button>
+      <button id="btn-reset">Reset</button>
+      <span id="vm-meta" style="font-family: ui-monospace, monospace; font-size: 0.85rem;"></span>
+    </div>
+    <div class="grid-3">
+      <div class="panel">
+        <h3>Operand Stack</h3>
+        <div id="vm-stack"></div>
+        <h3 style="margin-top: 14px;">Call Frames</h3>
+        <div id="vm-frames"></div>
+      </div>
+      <div class="panel">
+        <h3>Globals</h3>
+        <div id="vm-globals"></div>
+      </div>
+      <div class="panel">
+        <h3>Stdout Console</h3>
+        <pre id="vm-stdout" style="margin:0; font-family: ui-monospace, monospace; color: var(--green);"></pre>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    let currentStep = 0;
+    let lastBytecode = [];
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.view).classList.add('active');
+      });
+    });
+
+    function renderAstNode(node) {
+      if (node === null || node === undefined) return document.createTextNode('null');
+      if (typeof node !== 'object') return document.createTextNode(String(node));
+      if (Array.isArray(node)) {
+        const frag = document.createDocumentFragment();
+        node.forEach(item => frag.appendChild(renderAstNode(item)));
+        return frag;
+      }
+      const details = document.createElement('details');
+      details.open = true;
+      const summary = document.createElement('summary');
+      summary.textContent = node.type || 'Node';
+      details.appendChild(summary);
+      for (const [k, v] of Object.entries(node)) {
+        if (k === 'type') continue;
+        const row = document.createElement('div');
+        row.style.marginLeft = '12px';
+        if (typeof v === 'object' && v !== null) {
+          const lbl = document.createElement('span');
+          lbl.style.color = '#94a3b8';
+          lbl.textContent = k + ': ';
+          row.appendChild(lbl);
+          row.appendChild(renderAstNode(v));
+        } else {
+          row.textContent = `${k}: ${v}`;
+        }
+        details.appendChild(row);
+      }
+      return details;
+    }
+
+    function renderBytecode(activeIp = -1) {
+      const tbody = document.getElementById('bytecode-body');
+      tbody.innerHTML = '';
+      lastBytecode.forEach(ins => {
+        const tr = document.createElement('tr');
+        if (ins.ip === activeIp) tr.classList.add('active-ip');
+        const argStr = ins.arg === null || ins.arg === undefined ? '' : (typeof ins.arg === 'object' ? JSON.stringify(ins.arg) : String(ins.arg));
+        tr.innerHTML = `<td>${ins.ip}</td><td>${ins.op}</td><td>${argStr}</td><td>${ins.line}</td>`;
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function compileCode() {
+      const source = document.getElementById('source-editor').value;
+      const res = await fetch('/api/compile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ source })
+      });
+      const data = await res.json();
+      const diagEl = document.getElementById('compile-diag');
+      if (data.diagnostics && data.diagnostics.length > 0) {
+        diagEl.textContent = data.diagnostics.map(d => `Line ${d.line}:${d.col} - ${d.message}`).join('\n');
+        document.getElementById('ast-tree').innerHTML = '';
+        document.getElementById('tokens-body').innerHTML = '';
+        lastBytecode = [];
+        renderBytecode(-1);
+        return false;
+      }
+      diagEl.textContent = '';
+      const astEl = document.getElementById('ast-tree');
+      astEl.innerHTML = '';
+      astEl.appendChild(renderAstNode(data.ast));
+
+      const tokBody = document.getElementById('tokens-body');
+      tokBody.innerHTML = '';
+      data.tokens.forEach(t => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${t.kind}</td><td>${t.value}</td><td>${t.line}:${t.col}</td>`;
+        tokBody.appendChild(tr);
+      });
+
+      lastBytecode = data.bytecode;
+      renderBytecode(0);
+      document.getElementById('status-msg').textContent = `Compiled ${data.bytecode.length} instructions.`;
+      return true;
+    }
+
+    function renderSnapshot(data) {
+      const snap = data.snapshot;
+      document.getElementById('vm-meta').textContent = `Steps: ${data.steps_executed} | IP: ${snap.ip} (${snap.opcode}) | Halted: ${data.halted}`;
+      document.getElementById('vm-stack').innerHTML = snap.operand_stack.length
+        ? snap.operand_stack.map(v => `<span class="badge">${v}</span>`).join('')
+        : '<span style="color:var(--muted)">empty</span>';
+      document.getElementById('vm-frames').innerHTML = snap.frames.length
+        ? snap.frames.map(f => `<div class="badge">${f.fn} (ret=${f.return_ip}) locals=${JSON.stringify(f.locals)}</div>`).join('')
+        : '<span style="color:var(--muted)">top-level</span>';
+      document.getElementById('vm-globals').innerHTML = Object.keys(snap.globals).length
+        ? Object.entries(snap.globals).map(([k, v]) => `<div class="badge">${k} = ${v}</div>`).join('')
+        : '<span style="color:var(--muted)">none</span>';
+      document.getElementById('vm-stdout').textContent = snap.stdout.join('\n');
+      renderBytecode(snap.ip);
+    }
+
+    async function vmStep(targetStep) {
+      const source = document.getElementById('source-editor').value;
+      const res = await fetch('/api/step', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ source, max_steps: 2000, step_index: targetStep })
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        document.getElementById('compile-diag').textContent = err.detail || 'VM Error';
+        return;
+      }
+      const data = await res.json();
+      currentStep = data.steps_executed;
+      renderSnapshot(data);
+    }
+
+    async function vmRun() {
+      const source = document.getElementById('source-editor').value;
+      const res = await fetch('/api/run', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ source, max_steps: 2000 })
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        document.getElementById('compile-diag').textContent = err.detail || 'VM Error';
+        return;
+      }
+      const data = await res.json();
+      currentStep = data.steps_executed;
+      renderSnapshot(data);
+    }
+
+    document.getElementById('btn-compile').addEventListener('click', () => { currentStep = 0; compileCode(); });
+    document.getElementById('btn-step').addEventListener('click', () => vmStep(currentStep + 1));
+    document.getElementById('btn-run').addEventListener('click', vmRun);
+    document.getElementById('btn-reset').addEventListener('click', () => { currentStep = 0; vmStep(0); });
+
+    async function init() {
+      const res = await fetch('/api/presets');
+      const data = await res.json();
+      const sel = document.getElementById('preset-select');
+      for (const [key, val] of Object.entries(data.presets)) {
+        const opt = document.createElement('option');
+        opt.value = key;
+        opt.textContent = val.title;
+        sel.appendChild(opt);
+      }
+      sel.addEventListener('change', () => {
+        document.getElementById('source-editor').value = data.presets[sel.value].source;
+        currentStep = 0;
+        compileCode().then(() => vmStep(0));
+      });
+      document.getElementById('source-editor').value = data.presets.factorial.source;
+      await compileCode();
+      await vmStep(0);
+    }
+    init();
+  </script>
+</body>
+</html>
