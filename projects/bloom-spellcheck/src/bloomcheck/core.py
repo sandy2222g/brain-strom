@@ -59,7 +59,7 @@ class Bloom:
 
 
 def load_words(path: Path = DATA) -> set[str]:
-    return {w.strip().lower() for w in path.read_text().split() if w.strip()}
+    return {w.strip().lower() for w in path.read_text(encoding="utf-8").split() if w.strip()}
 
 
 def build(words: set[str], p: float) -> Bloom:
@@ -110,7 +110,8 @@ def check_text(text: str, b: Bloom, strict: Bloom | None = None) -> list[Finding
         if not w or w in b or w in seen:
             continue
         seen.add(w)
-        out.append(Finding(w, sorted(c for c in edits1(w) if c in pick)[:5]))
+        suggestions = sorted(c for c in edits1(w) if c in pick)[:5] if len(w) <= 32 else []
+        out.append(Finding(w, suggestions))
     return out
 
 
@@ -122,6 +123,11 @@ def cached(p: float) -> tuple[Bloom, float]:
 
 
 STRICT_P = 0.0001
+
+
+@lru_cache(maxsize=1)
+def strict_filter() -> Bloom:
+    return build(load_words(), STRICT_P)
 
 
 def set_bytes(words: set[str]) -> int:
