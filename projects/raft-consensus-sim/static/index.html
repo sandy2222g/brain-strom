@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Raft Consensus Simulator</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #4ade80;
+      --red: #f87171;
+      --amber: #fbbf24;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+    h1 { margin: 0; font-size: 1.25rem; }
+    .tabs { display: flex; gap: 8px; }
+    button {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    button:hover { border-color: var(--accent); }
+    button.active { background: var(--accent); color: #0f172a; font-weight: 600; border-color: var(--accent); }
+    button.primary { background: var(--green); color: #0f172a; font-weight: 600; border-color: var(--green); }
+    button.danger { background: var(--red); color: #0f172a; font-weight: 600; border-color: var(--red); }
+    .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+    select, input {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 6px;
+    }
+    .view { display: none; }
+    .view.active { display: block; }
+    .nodes-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 14px; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .card.leader { border-color: var(--green); }
+    .card.candidate { border-color: var(--amber); }
+    .card.crashed { opacity: 0.55; border-color: var(--red); }
+    .role-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .role-leader { background: var(--green); color: #0f172a; }
+    .role-candidate { background: var(--amber); color: #0f172a; }
+    .role-follower { background: #334155; color: var(--text); }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      overflow: auto;
+      max-height: 60vh;
+    }
+    table { width: 100%; border-collapse: collapse; font-family: ui-monospace, monospace; font-size: 0.82rem; }
+    th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); }
+    .log-entry {
+      display: inline-block;
+      padding: 3px 6px;
+      margin: 2px;
+      border-radius: 4px;
+      font-family: ui-monospace, monospace;
+      font-size: 0.78rem;
+      border: 1px solid var(--border);
+    }
+    .log-committed { background: rgba(74, 222, 128, 0.2); border-color: var(--green); }
+    .log-uncommitted { background: rgba(251, 191, 36, 0.15); border-color: var(--amber); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Raft Consensus Simulator</h1>
+    <div class="tabs">
+      <button class="tab-btn active" data-view="view-topology">1. Cluster Topology &amp; RPC Bus</button>
+      <button class="tab-btn" data-view="view-logs">2. Replicated Log Matrix</button>
+      <button class="tab-btn" data-view="view-console">3. Fault &amp; Timeline Console</button>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <label>Nodes:</label>
+    <select id="node-count">
+      <option value="3">3</option>
+      <option value="5" selected>5</option>
+      <option value="7">7</option>
+    </select>
+    <button id="btn-init">Reset Cluster</button>
+    <button id="btn-tick1" class="primary">Tick +1</button>
+    <button id="btn-tick5">Tick +5</button>
+    <button id="btn-autorun">Auto-Run</button>
+    <span id="cluster-meta" style="font-family: ui-monospace, monospace; font-size: 0.85rem; color: var(--accent);"></span>
+  </div>
+
+  <!-- View 1: Cluster Topology & RPC Bus -->
+  <section id="view-topology" class="view active">
+    <div id="nodes-grid" class="nodes-grid"></div>
+    <div class="panel">
+      <h3 style="margin-top:0;">In-Flight RPCs</h3>
+      <table>
+        <thead><tr><th>Type</th><th>From</th><th>To</th><th>Term</th><th>Details</th></tr></thead>
+        <tbody id="rpc-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- View 2: Replicated Log Matrix -->
+  <section id="view-logs" class="view">
+    <div class="panel">
+      <h3 style="margin-top:0;">Replicated Log Matrix (Green = Committed, Amber = Uncommitted)</h3>
+      <table>
+        <thead><tr><th>Node</th><th>Role</th><th>Term</th><th>Commit / Applied</th><th>Log Entries</th></tr></thead>
+        <tbody id="log-matrix-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- View 3: Fault & Timeline Console -->
+  <section id="view-console" class="view">
+    <div class="toolbar">
+      <input id="cmd-input" type="text" placeholder="Client command (e.g. SET x=1)" value="SET x=1" />
+      <button id="btn-cmd" class="primary">Submit Command</button>
+      <label style="margin-left: 12px;">Target Node:</label>
+      <select id="fault-target"></select>
+      <button id="btn-crash" class="danger">Crash</button>
+      <button id="btn-recover">Recover</button>
+      <button id="btn-partition" class="danger">Partition</button>
+      <button id="btn-heal">Heal</button>
+    </div>
+    <div class="panel">
+      <h3 style="margin-top:0;">Event Timeline</h3>
+      <pre id="event-log" style="margin:0; font-family: ui-monospace, monospace; font-size: 0.82rem;"></pre>
+    </div>
+  </section>
+
+  <script>
+    let clusterState = null;
+    let autoTimer = null;
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.view).classList.add('active');
+      });
+    });
+
+    function render() {
+      if (!clusterState) return;
+      document.getElementById('cluster-meta').textContent =
+        `Tick: ${clusterState.tick} | In-flight RPCs: ${clusterState.rpcs.length} | Blocked Links: ${clusterState.blocked_links.length}`;
+
+      const grid = document.getElementById('nodes-grid');
+      grid.innerHTML = '';
+      clusterState.nodes.forEach(n => {
+        const div = document.createElement('div');
+        div.className = `card ${n.role} ${n.crashed ? 'crashed' : ''}`;
+        const partitioned = clusterState.blocked_links.some(l => l.includes(n.id));
+        div.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <strong>Node ${n.id}</strong>
+            <span class="role-badge role-${n.role}">${n.crashed ? 'CRASHED' : n.role}</span>
+          </div>
+          <div style="font-size:0.82rem; color:var(--muted);">
+            Term: ${n.current_term} | Voted: ${n.voted_for ?? '-'}<br/>
+            Commit: ${n.commit_index} | Applied: ${n.last_applied}<br/>
+            Timer: ${n.election_timer} | Log: ${n.log.length} ${partitioned ? '| <span style="color:var(--red)">PARTITIONED</span>' : ''}
+          </div>
+        `;
+        grid.appendChild(div);
+      });
+
+      const rpcBody = document.getElementById('rpc-body');
+      rpcBody.innerHTML = '';
+      clusterState.rpcs.forEach(r => {
+        const tr = document.createElement('tr');
+        const detail = r.type === 'AppendEntries' ? `entries=${r.entries.length}, commit=${r.leader_commit}` :
+                       r.type === 'RequestVoteResp' ? `granted=${r.vote_granted}` :
+                       r.type === 'AppendEntriesResp' ? `ok=${r.success}, match=${r.match_index}` :
+                       `lastLog=(${r.last_log_index},${r.last_log_term})`;
+        tr.innerHTML = `<td>${r.type}</td><td>Node ${r.src}</td><td>Node ${r.dst}</td><td>${r.term}</td><td>${detail}</td>`;
+        rpcBody.appendChild(tr);
+      });
+
+      const logBody = document.getElementById('log-matrix-body');
+      logBody.innerHTML = '';
+      clusterState.nodes.forEach(n => {
+        const tr = document.createElement('tr');
+        const entriesHtml = n.log.map(e => {
+          const cls = e.index <= n.commit_index ? 'log-committed' : 'log-uncommitted';
+          return `<span class="log-entry ${cls}">#${e.index} (T${e.term}): ${e.command}</span>`;
+        }).join('');
+        tr.innerHTML = `<td>Node ${n.id}</td><td>${n.role}</td><td>${n.current_term}</td><td>${n.commit_index}/${n.last_applied}</td><td>${entriesHtml || '<span style="color:var(--muted)">empty</span>'}</td>`;
+        logBody.appendChild(tr);
+      });
+
+      document.getElementById('event-log').textContent = [...clusterState.events].reverse().join('\n');
+    }
+
+    async function initCluster() {
+      const nodeCount = parseInt(document.getElementById('node-count').value, 10);
+      const res = await fetch('/api/cluster/init', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ node_count: nodeCount, seed: 42 })
+      });
+      const data = await res.json();
+      clusterState = data.state;
+      const sel = document.getElementById('fault-target');
+      sel.innerHTML = '';
+      clusterState.nodes.forEach(n => {
+        const opt = document.createElement('option');
+        opt.value = n.id;
+        opt.textContent = `Node ${n.id}`;
+        sel.appendChild(opt);
+      });
+      render();
+    }
+
+    async function tick(n) {
+      const res = await fetch('/api/cluster/tick', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ state: clusterState, ticks: n })
+      });
+      const data = await res.json();
+      clusterState = data.state;
+      render();
+    }
+
+    async function sendCommand() {
+      const command = document.getElementById('cmd-input').value.trim();
+      if (!command) return;
+      const res = await fetch('/api/cluster/command', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ state: clusterState, command })
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        alert(err.detail);
+        return;
+      }
+      const data = await res.json();
+      clusterState = data.state;
+      render();
+    }
+
+    async function sendFault(action) {
+      const target = parseInt(document.getElementById('fault-target').value, 10);
+      const res = await fetch('/api/cluster/fault', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ state: clusterState, action, target })
+      });
+      const data = await res.json();
+      clusterState = data.state;
+      render();
+    }
+
+    document.getElementById('btn-init').addEventListener('click', initCluster);
+    document.getElementById('btn-tick1').addEventListener('click', () => tick(1));
+    document.getElementById('btn-tick5').addEventListener('click', () => tick(5));
+    document.getElementById('btn-autorun').addEventListener('click', (e) => {
+      if (autoTimer) {
+        clearInterval(autoTimer);
+        autoTimer = null;
+        e.target.textContent = 'Auto-Run';
+      } else {
+        autoTimer = setInterval(() => tick(1), 400);
+        e.target.textContent = 'Stop';
+      }
+    });
+    document.getElementById('btn-cmd').addEventListener('click', sendCommand);
+    document.getElementById('btn-crash').addEventListener('click', () => sendFault('crash'));
+    document.getElementById('btn-recover').addEventListener('click', () => sendFault('recover'));
+    document.getElementById('btn-partition').addEventListener('click', () => sendFault('partition'));
+    document.getElementById('btn-heal').addEventListener('click', () => sendFault('heal'));
+
+    initCluster();
+  </script>
+</body>
+</html>

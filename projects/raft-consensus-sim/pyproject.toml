@@ -1,0 +1,9 @@
+[project]
+name = "raft-consensus-sim"
+version = "1.0.0"
+description = "Discrete-tick Raft consensus cluster simulator with leader election, log replication, and fault injection"
+requires-python = ">=3.10"
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+]
