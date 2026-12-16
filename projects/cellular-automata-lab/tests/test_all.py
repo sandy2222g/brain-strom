@@ -88,6 +88,25 @@ def test_api():
     assert c.get("/rule", params={"rule": 999}).status_code == 422
     top = c.get("/rules/top").json()["top"]
     assert top[0]["rule"] == 30
+
+
+def test_complexity_and_classify_validation():
+    with pytest.raises(AutomataError):
+        complexity([])
+    with pytest.raises(AutomataError):
+        classify("glider", max_gens=-1)
+
+
+def test_api_bounds():
+    assert c.get("/rules/top", params={"n": 0}).status_code == 422
+    assert c.get("/life", params={"pattern": "glider", "gens": -1}).status_code == 422
+
+
+def test_index_accessibility_and_contrast():
+    html = c.get("/").text
+    assert "--pk:#b52452" in html
+    assert 'aria-label="Elementary rule number (0 to 255)"' in html
+    assert "AbortController" in html and 'aria-pressed="false"' in html
     g = c.get("/life", params={"pattern": "glider", "gens": 8}).json()
     assert len(g["frames"]) == 9 and g["info"]["kind"] == "spaceship"
     assert c.get("/life", params={"pattern": "x"}).status_code == 422

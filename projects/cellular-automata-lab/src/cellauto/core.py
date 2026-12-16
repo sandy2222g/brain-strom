@@ -41,6 +41,8 @@ def run_rule(rule: int, steps: int, width: int = 101) -> list[list[int]]:
 def complexity(rows: list[list[int]]) -> float:
     """How well the picture compresses: near 0 for dull patterns, higher for rich or random ones."""
     data = bytes(v for r in rows for v in r)
+    if not data:
+        raise AutomataError("rows must not be empty")
     return round(len(zlib.compress(data, 9)) / len(data), 4)
 
 
@@ -74,6 +76,8 @@ def normalise(cells: set[Cell]) -> frozenset[Cell]:
 
 def classify(name: str, max_gens: int = 60) -> dict[str, object]:
     """Run a pattern until its shape repeats: still life, oscillator (period) or spaceship (period and move)."""
+    if max_gens < 0:
+        raise AutomataError("max_gens must be non-negative")
     if name not in PATTERNS:
         raise AutomataError(f"pattern must be one of {', '.join(PATTERNS)}")
     cells = set(PATTERNS[name])
