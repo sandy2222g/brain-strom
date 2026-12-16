@@ -66,9 +66,14 @@ class Problem(BaseModel):
         if len(set(kinds)) != len(kinds):
             raise ValueError("each shift kind may appear only once in templates")
         for s in self.staff:
+            if not s.id.strip() or not s.name.strip():
+                raise ValueError("staff id and name must not be empty")
             for d in [*s.leave, *s.days_off_requests]:
                 if not 0 <= d < self.days:
                     raise ValueError(f"{s.id}: day {d} is outside the {self.days}-day period")
+        for t in self.templates:
+            if any(v < 0 for v in t.required_skills.values()):
+                raise ValueError(f"template {t.kind}: required_skills counts must be non-negative")
         for o in self.overrides:
             if o.day >= self.days:
                 raise ValueError(f"override day {o.day} is outside the {self.days}-day period")
@@ -188,7 +193,7 @@ def assignments_to_grid(inst: Instance, assignments: list[Assignment]) -> tuple[
     for a in assignments:
         if a.staff_id not in inst.staff_index:
             raise ValueError(f"unknown staff id {a.staff_id}")
-        if a.day >= inst.D:
+        if a.day < 0 or a.day >= inst.D:
             raise ValueError(f"day {a.day} is outside the period")
         if a.kind not in inst.kinds:
             raise ValueError(f"no template for {a.kind}")

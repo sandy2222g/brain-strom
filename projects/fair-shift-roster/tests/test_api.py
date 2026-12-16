@@ -121,3 +121,20 @@ def test_index_page_is_served():
 
 def test_index_explains_failed_swap_check():
     assert "Could not check this swap" in client.get("/").text
+
+
+def test_empty_cell_id_and_negative_skill_rejected():
+    from roster.model import Problem
+
+    bad_swap = {"assignments": [], "a": {"staff_id": "", "day": 0}, "b": {"staff_id": "bram", "day": 0}}
+    assert client.post("/swap-check", json=bad_swap).status_code == 422
+    sample = client.get("/sample").json()
+    sample["templates"][0]["required_skills"] = {"icu": -1}
+    with pytest.raises(ValueError, match="non-negative"):
+        Problem.model_validate(sample)
+
+
+def test_index_abort_and_csv_safety():
+    html = client.get("/").text
+    assert "AbortController" in html and "CSS.escape" in html
+    assert "safeCsv" in html
