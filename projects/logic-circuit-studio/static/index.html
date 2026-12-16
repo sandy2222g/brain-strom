@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Logic Circuit Studio</title>
+<style>
+:root{--bg:#0f1419;--card:#19222c;--ink:#e6edf3;--mut:#8b9bb0;--acc:#38bdf8;--hi:#34d399;--lo:#475569;--line:#2b3948}
+@media(prefers-color-scheme:light){:root{--bg:#f4f7fa;--card:#ffffff;--ink:#0f172a;--mut:#475569;--acc:#0284c7;--hi:#059669;--lo:#cbd5e1;--line:#cbd5e1}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 ui-monospace,Consolas,monospace}
+main{max-width:1060px;margin:0 auto;padding:24px 16px 56px}
+h1{margin:0 0 6px;font-size:26px}h1 span{color:var(--acc)}.sub{color:var(--mut);margin:0 0 18px}
+.nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px;align-items:center}
+.tab,select,button{font:inherit;padding:7px 14px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);cursor:pointer}
+.tab[aria-selected=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;overflow-x:auto}
+.pins{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.pin{padding:6px 12px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.pin.on{background:var(--hi);color:#fff;border-color:var(--hi)}
+.gates{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.gate{border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--bg)}
+.gate.on{border-color:var(--hi)}
+.val{float:right;font-weight:700;color:var(--acc)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left}
+svg{width:100%;height:auto;display:block}
+</style></head><body><main>
+<h1>Logic Circuit <span>Studio</span></h1>
+<p class="sub">Interactive gate simulator, truth-table generator, and timing waveform workbench.</p>
+<div class="nav">
+  <select id="preset" aria-label="Circuit preset"></select>
+  <button class="tab" data-v="sim" aria-selected="true">1. Simulator</button>
+  <button class="tab" data-v="truth" aria-selected="false">2. Truth Table</button>
+  <button class="tab" data-v="timing" aria-selected="false">3. Timing Diagram</button>
+</div>
+<div class="panel" id="view" role="status" aria-live="polite"></div>
+</main><script>
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let PRESETS={},curKey='half-adder',view='sim',inputs={};
+function current(){return PRESETS[curKey]}
+async function post(url,body){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw new Error(String(r.status));return r.json()}
+async function render(){
+  const p=current();if(!p)return;
+  const box=$('view');
+  if(view==='sim'){
+    const res=await post('/simulate',{gates:p.gates,inputs});
+    const ins=p.gates.filter(g=>g.kind==='INPUT');
+    box.innerHTML=`<div class="pins">${ins.map(g=>`<button class="pin ${inputs[g.id]?'on':''}" data-in="${esc(g.id)}">${esc(g.id)}: ${inputs[g.id]?1:0}</button>`).join('')}</div><div class="gates">${p.gates.map(g=>`<div class="gate ${res.values[g.id]?'on':''}"><b>${esc(g.id)}</b> <span class="val">${res.values[g.id]}</span><div><small>${esc(g.kind)} ${g.inputs.length?'('+g.inputs.map(esc).join(', ')+')':''}</small></div></div>`).join('')}</div>`;
+    box.querySelectorAll('[data-in]').forEach(b=>b.onclick=()=>{inputs[b.dataset.in]=inputs[b.dataset.in]?0:1;render()});
+  }else if(view==='truth'){
+    const tt=await post('/truth-table',{gates:p.gates,output_id:p.output_id});
+    box.innerHTML=`<p><b>SoP (${esc(tt.output_id)}):</b> <code>${esc(tt.sop)}</code></p><table><thead><tr>${tt.inputs.map(i=>`<th>${esc(i)}</th>`).join('')}<th>${esc(tt.output_id)}</th></tr></thead><tbody>${tt.rows.map(r=>`<tr>${tt.inputs.map(i=>`<td>${r.inputs[i]}</td>`).join('')}<td><b>${r.output}</b></td></tr>`).join('')}</tbody></table>`;
+  }else{
+    const ins=p.gates.filter(g=>g.kind==='INPUT').map(g=>g.id);
+    const trace=Array.from({length:8},(_,t)=>Object.fromEntries(ins.map((id,i)=>[id,(t>>i)&1])));
+    const tm=await post('/timing',{gates:p.gates,trace});
+    const names=Object.keys(tm.signals),W=700,H=names.length*36+20;
+    const svg=names.map((n,idx)=>{const y0=idx*36+28,ys=tm.signals[n].map((v,t)=>`${60+t*75},${y0-v*18} ${60+(t+1)*75},${y0-v*18}`).join(' ');return `<text x="6" y="${y0-4}" fill="currentColor" font-size="12">${esc(n)}</text><polyline fill="none" stroke="var(--acc)" stroke-width="2" points="${ys}"/>`}).join('');
+    box.innerHTML=`<svg viewBox="0 0 ${W} ${H}">${svg}</svg>`;
+  }
+}
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{view=b.dataset.v;document.querySelectorAll('.tab').forEach(x=>x.setAttribute('aria-selected',String(x===b)));render()});
+$('preset').onchange=()=>{curKey=$('preset').value;inputs={};render()};
+fetch('/presets').then(r=>r.json()).then(d=>{PRESETS=d.presets;$('preset').innerHTML=Object.entries(PRESETS).map(([k,v])=>`<option value="${esc(k)}">${esc(v.name)}</option>`).join('');render()});
+</script></body></html>
