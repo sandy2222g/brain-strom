@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
@@ -15,15 +16,15 @@ STATIC = Path(__file__).resolve().parents[2] / "static" / "index.html"
 
 
 class Trip(BaseModel):
-    time_s: int
+    time_s: int = Field(ge=0, le=86400)
     origin: int
     dest: int
 
 
 class Scenario(BaseModel):
-    trips: list[Trip] | None = None
-    floors: int = 12
-    capacity: int = 8
+    trips: list[Trip] | None = Field(default=None, max_length=2000)
+    floors: int = Field(default=12, ge=2, le=40)
+    capacity: int = Field(default=8, ge=1, le=20)
 
 
 @app.get("/health")
@@ -31,9 +32,17 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+@lru_cache(maxsize=1)
+def _sample_cache() -> dict[str, object]:
+    return {"trips": [{"time_s": p.t, "origin": p.origin, "dest": p.dest} for p in core.load()]}
+
+
 @app.get("/sample")
 def sample() -> dict[str, object]:
-    return {"trips": [{"time_s": p.t, "origin": p.origin, "dest": p.dest} for p in core.load()]}
+    try:
+        return _sample_cache()
+    except core.LiftError as err:
+        raise HTTPException(500, str(err)) from err
 
 
 @app.post("/compare")
@@ -47,4 +56,6 @@ def compare(s: Scenario) -> dict[str, object]:
 
 @app.get("/")
 def index() -> FileResponse:
+    if not STATIC.is_file():
+        raise HTTPException(404, "index.html not found")
     return FileResponse(STATIC)
