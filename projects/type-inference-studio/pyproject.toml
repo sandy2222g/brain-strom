@@ -1,0 +1,9 @@
+[project]
+name = "type-inference-studio"
+version = "1.0.0"
+description = "Hindley-Milner Algorithm W type inference studio with mini-ML parser, unification trace, and let-polymorphism"
+requires-python = ">=3.10"
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+]
