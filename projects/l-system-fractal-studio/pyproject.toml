@@ -1,0 +1,9 @@
+[project]
+name = "l-system-fractal-studio"
+version = "1.0.0"
+description = "L-System string rewriter and 2D turtle graphics fractal & botanical studio"
+requires-python = ">=3.10"
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+]
