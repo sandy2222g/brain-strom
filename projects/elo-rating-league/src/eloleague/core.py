@@ -5,7 +5,9 @@ from __future__ import annotations
 import csv
 import json
 from collections import defaultdict
+import math
 from pathlib import Path
+from typing import TypedDict, cast
 
 DATA = Path(__file__).resolve().parents[2] / "data"
 START, K = 1000.0, 24.0
@@ -17,12 +19,18 @@ class LeagueError(ValueError):
 
 
 def load_matches(path: Path = DATA / "matches.csv") -> list[Match]:
-    with path.open() as fh:
-        return [(r["winner"], r["loser"]) for r in csv.DictReader(fh)]
+    try:
+        with path.open(encoding="utf-8") as fh:
+            return [(r["winner"], r["loser"]) for r in csv.DictReader(fh)]
+    except (OSError, csv.Error, KeyError, ValueError) as err:
+        raise LeagueError(f"failed to load matches: {err}") from err
 
 
 def load_truth(path: Path = DATA / "truth.json") -> dict[str, float]:
-    return json.loads(path.read_text())  # type: ignore[no-any-return]
+    try:
+        return cast(dict[str, float], json.loads(path.read_text(encoding="utf-8")))
+    except (OSError, json.JSONDecodeError) as err:
+        raise LeagueError(f"failed to load truth ratings: {err}") from err
 
 
 def expected(ra: float, rb: float) -> float:
@@ -34,9 +42,13 @@ def rate(matches: list[Match], k: float = K) -> tuple[dict[str, float], dict[str
     """Process matches in order; returns final ratings and each player's rating history."""
     if not matches:
         raise LeagueError("need at least one match")
+    if not math.isfinite(k) or k <= 0:
+        raise LeagueError("k must be positive and finite")
     ratings: dict[str, float] = defaultdict(lambda: START)
     history: dict[str, list[float]] = defaultdict(lambda: [START])
     for w, lo in matches:
+        if not w.strip() or not lo.strip():
+            raise LeagueError("player names must not be empty")
         if w == lo:
             raise LeagueError("a player cannot play themselves")
         e = expected(ratings[w], ratings[lo])
@@ -72,6 +84,8 @@ def ranks(xs: list[float]) -> list[float]:
 
 
 def spearman(xs: list[float], ys: list[float]) -> float:
+    if not xs or len(xs) != len(ys):
+        raise LeagueError("xs and ys must be non-empty and of equal length")
     rx, ry = ranks(xs), ranks(ys)
     n = len(xs)
     mx, my = sum(rx) / n, sum(ry) / n
@@ -83,6 +97,8 @@ def spearman(xs: list[float], ys: list[float]) -> float:
 
 def evaluate(holdout: int = 60) -> dict[str, object]:
     ms = load_matches()
+    if not 1 <= holdout < len(ms):
+        raise LeagueError("holdout must be between 1 and len(matches) - 1")
     truth = load_truth()
     train, test = ms[:-holdout], ms[-holdout:]
     elo, _ = rate(train)
@@ -103,7 +119,15 @@ def evaluate(holdout: int = 60) -> dict[str, object]:
             "acc_elo": round(elo_ok / n, 3), "acc_winrate": round(wr_ok / n, 3), "brier_elo": round(brier / n, 3)}
 
 
-def leaderboard() -> list[dict[str, object]]:
+class PlayerRow(TypedDict):
+    player: str
+    rating: float
+    win_rate: float
+    games: int
+    history: list[float]
+
+
+def leaderboard() -> list[PlayerRow]:
     ms = load_matches()
     elo, hist = rate(ms)
     wr = win_rates(ms)
@@ -111,9 +135,17 @@ def leaderboard() -> list[dict[str, object]]:
     for w, lo in ms:
         games[w] += 1
         games[lo] += 1
-    rows = [{"player": p, "rating": round(r, 1), "win_rate": round(wr[p], 3), "games": games[p],
-             "history": [round(h, 1) for h in hist[p]]} for p, r in elo.items()]
-    return sorted(rows, key=lambda r: (-r["rating"], r["player"]))  # type: ignore[operator]
+    rows: list[PlayerRow] = [
+        {
+            "player": p,
+            "rating": round(r, 1),
+            "win_rate": round(wr[p], 3),
+            "games": games[p],
+            "history": [round(h, 1) for h in hist[p]],
+        }
+        for p, r in elo.items()
+    ]
+    return sorted(rows, key=lambda r: (-r["rating"], r["player"]))
 
 
 def predict(a: str, b: str) -> dict[str, object]:
