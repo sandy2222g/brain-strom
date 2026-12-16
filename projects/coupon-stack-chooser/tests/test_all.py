@@ -107,5 +107,5 @@ def test_index_contrast_labels_and_overflow():
     assert "color:#1a1a1a" in html and "overflow-x:auto" in html
     assert '<label for="s">' in html and "AbortController" in html
     assert "Could not load the sample cart" in html
-    assert 'id="r" role="status"' in page
+    assert 'id="r" role="status"' in html
     assert "prefers-color-scheme: dark" in page
