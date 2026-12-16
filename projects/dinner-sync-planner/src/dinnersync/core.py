@@ -37,16 +37,24 @@ class Slot:
 
 
 def load(path: Path = DATA) -> tuple[dict[str, int], list[list[Step]]]:
-    raw = json.loads(path.read_text())
-    dishes = [[Step(d["name"], s["step"], s["minutes"], s["resource"]) for s in d["steps"]] for d in raw["dishes"]]
-    return raw["capacity"], dishes
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        dishes = [[Step(d["name"], s["step"], s["minutes"], s["resource"]) for s in d["steps"]] for d in raw["dishes"]]
+        return raw["capacity"], dishes
+    except (OSError, json.JSONDecodeError, KeyError, TypeError) as err:
+        raise MealError(f"failed to load meal data: {err}") from err
 
 
 def validate(capacity: dict[str, int], dishes: list[list[Step]]) -> None:
     if not dishes or any(not d for d in dishes):
         raise MealError("every dish needs at least one step")
+    dish_names = [d[0].dish for d in dishes]
+    if len({n.strip() for n in dish_names}) != len(dish_names) or any(not n.strip() for n in dish_names):
+        raise MealError("dish names must be non-empty and unique")
     for d in dishes:
         for s in d:
+            if not isinstance(s.step, str) or not s.step.strip():
+                raise MealError(f"{s.dish}: step name must not be empty")
             if s.minutes <= 0:
                 raise MealError(f"{s.dish}: '{s.step}' needs a positive duration")
             if capacity.get(s.resource, 0) < 1:
@@ -60,6 +68,8 @@ def _free(usage: dict[str, list[int]], cap: int, res: str, start: int, end: int)
 
 def sync_schedule(capacity: dict[str, int], dishes: list[list[Step]], horizon: int = 600) -> list[Slot]:
     """Latest-start schedule: all dishes finish together at serving time when resources allow."""
+    if horizon < 1:
+        raise MealError("horizon must be at least 1")
     validate(capacity, dishes)
     usage = {r: [0] * horizon for r in capacity}
     slots: list[Slot] = []
@@ -92,6 +102,8 @@ def sequential_schedule(capacity: dict[str, int], dishes: list[list[Step]], hori
 
     Returns slots in 'minutes since cooking began' converted so that the *last* dish to finish defines serving.
     """
+    if horizon < 1:
+        raise MealError("horizon must be at least 1")
     validate(capacity, dishes)
     free_at: dict[str, list[int]] = {r: [0] * c for r, c in capacity.items()}
     raw: list[tuple[Step, int, int]] = []
@@ -135,7 +147,7 @@ def waiting_minutes(slots: list[Slot]) -> int:
 
 
 def span(slots: list[Slot]) -> int:
-    return max(s.start for s in slots)
+    return max((s.start for s in slots), default=0)
 
 
 def peak_usage(slots: list[Slot], resource: str) -> int:
