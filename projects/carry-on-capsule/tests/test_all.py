@@ -86,3 +86,25 @@ def test_index_has_error_text():
 
 def test_weight_bar_is_a_meter():
     assert 'role="meter"' in c.get("/").text
+
+
+def test_validate_empty_name_and_load_error(tmp_path):
+    from capsule.core import load
+
+    with pytest.raises(CapsuleError):
+        validate(1000, [Garment("   ", "top", "smart", 10)])
+    bad = tmp_path / "bad.json"
+    bad.write_text("{not json", encoding="utf-8")
+    with pytest.raises(CapsuleError):
+        load(bad)
+
+
+def test_api_empty_garment_name():
+    bad = {"limit_g": 1000, "items": [{"name": "", "kind": "top", "style": "smart", "g": 100}]}
+    assert c.post("/capsule", json=bad).status_code == 422
+
+
+def test_index_contrast_and_safety():
+    html = c.get("/").text
+    assert "--mute:#545047" in html
+    assert "esc(n)" in html and "if(!sr.ok)" in html

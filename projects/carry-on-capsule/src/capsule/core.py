@@ -31,8 +31,11 @@ class Garment:
 
 
 def load(path: Path = DATA) -> tuple[int, list[Garment]]:
-    raw = json.loads(path.read_text())
-    return raw["limit_g"], [Garment(i["name"], i["kind"], i["style"], i["g"]) for i in raw["items"]]
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        return raw["limit_g"], [Garment(i["name"], i["kind"], i["style"], i["g"]) for i in raw["items"]]
+    except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError) as err:
+        raise CapsuleError(f"failed to load wardrobe: {err}") from err
 
 
 def validate(limit_g: int, items: list[Garment]) -> None:
@@ -45,6 +48,8 @@ def validate(limit_g: int, items: list[Garment]) -> None:
     if len({i.name for i in items}) != len(items):
         raise CapsuleError("item names must be unique")
     for i in items:
+        if not isinstance(i.name, str) or not i.name.strip():
+            raise CapsuleError("item name must not be empty")
         if i.kind not in KINDS or i.style not in STYLES or i.g <= 0:
             raise CapsuleError(f"invalid item '{i.name}'")
 
@@ -87,10 +92,10 @@ def best_capsule(limit_g: int, items: list[Garment]) -> list[Garment]:
     n = len(items)
     best: tuple[int, int, int] = (-1, 0, 0)
     for mask in range(1 << n):
-        chosen = [items[k] for k in range(n) if mask >> k & 1]
-        w = weight(chosen)
+        w = sum(items[k].g for k in range(n) if mask >> k & 1)
         if w > limit_g:
             continue
+        chosen = [items[k] for k in range(n) if mask >> k & 1]
         o = outfits(chosen)
         if (o, -w) > (best[0], -best[1]):
             best = (o, w, mask)
