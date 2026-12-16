@@ -1,0 +1,9 @@
+[project]
+name = "git-dag-playground"
+version = "1.0.0"
+description = "In-memory Git DAG simulator with commit, branch, checkout, 3-way merge, conflict markers, and rebase"
+requires-python = ">=3.10"
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+]
