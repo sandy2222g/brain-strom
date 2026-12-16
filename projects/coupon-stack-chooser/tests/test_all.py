@@ -98,7 +98,8 @@ def test_non_finite_and_empty_code_rejected():
 
 
 def test_api_coupon_validation():
-    bad = {"subtotal": 10, "shipping": 0, "coupons": [{"code": "", "kind": "fixed", "value": 1, "min_spend": 0, "group": "a"}]}
+    cp_row = {"code": "", "kind": "fixed", "value": 1, "min_spend": 0, "group": "a"}
+    bad = {"subtotal": 10, "shipping": 0, "coupons": [cp_row]}
     assert c.post("/choose", json=bad).status_code == 422
 
 
