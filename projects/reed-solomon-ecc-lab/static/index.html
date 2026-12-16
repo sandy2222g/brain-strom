@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reed-Solomon ECC Lab</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #4ade80;
+      --red: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+    h1 { margin: 0; font-size: 1.25rem; }
+    .tabs { display: flex; gap: 8px; }
+    button {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    button.active { background: var(--accent); color: #0f172a; font-weight: 600; border-color: var(--accent); }
+    button.primary { background: var(--green); color: #0f172a; font-weight: 600; border-color: var(--green); }
+    .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+    select, input {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 6px;
+    }
+    .view { display: none; }
+    .view.active { display: block; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      overflow: auto;
+      max-height: 70vh;
+    }
+    .byte-cell {
+      display: inline-block;
+      padding: 6px 8px;
+      margin: 3px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: #0b1120;
+      font-family: ui-monospace, monospace;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+    .byte-corrupt { border-color: var(--red); background: rgba(248, 113, 113, 0.2); }
+    .byte-parity { border-color: var(--accent); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Reed-Solomon ECC Lab</h1>
+    <div class="tabs">
+      <button class="tab-btn active" data-view="view-cw">1. Codeword &amp; Corruption</button>
+      <button class="tab-btn" data-view="view-synd">2. Syndromes &amp; Error Locator</button>
+      <button class="tab-btn" data-view="view-cap">3. Capacity Telemetry</button>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <label>Preset:</label>
+    <select id="preset-select"></select>
+    <label>Message:</label>
+    <input id="msg-input" type="text" value="HELLO-RS" />
+    <button id="btn-run" class="primary">Encode &amp; Decode</button>
+    <span id="rs-status" style="font-family: ui-monospace, monospace; font-size: 0.85rem;"></span>
+  </div>
+
+  <section id="view-cw" class="view active">
+    <div class="panel">
+      <p style="margin-top:0; color:var(--muted); font-size:0.85rem;">Click any byte to toggle corruption (XOR 0xFF).</p>
+      <div id="cw-grid"></div>
+    </div>
+  </section>
+
+  <section id="view-synd" class="view">
+    <div class="panel">
+      <pre id="synd-view" style="margin:0; font-family: ui-monospace, monospace; font-size: 0.85rem;"></pre>
+    </div>
+  </section>
+
+  <section id="view-cap" class="view">
+    <div class="panel">
+      <pre id="cap-view" style="margin:0; font-family: ui-monospace, monospace; font-size: 0.85rem;"></pre>
+    </div>
+  </section>
+
+  <script>
+    let codeword = [];
+    let corruptions = [];
+    let nsym = 8;
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.view).classList.add('active');
+      });
+    });
+
+    async function encodeAndDecode() {
+      const msg = document.getElementById('msg-input').value;
+      const encRes = await fetch('/api/encode', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: msg, nsym })
+      });
+      const enc = await encRes.json();
+      codeword = enc.codeword;
+      await decodeOnly();
+    }
+
+    async function decodeOnly() {
+      const decRes = await fetch('/api/decode', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ codeword, nsym, corruptions })
+      });
+      const dec = await decRes.json();
+      const st = document.getElementById('rs-status');
+      st.style.color = dec.success ? '#4ade80' : '#f87171';
+      st.textContent = dec.success ? `Recovered: "${dec.recovered_message}"` : 'UNRECOVERABLE (> t errors)';
+
+      const corruptPos = new Set(corruptions.map(c => c.pos));
+      const grid = document.getElementById('cw-grid');
+      grid.innerHTML = '';
+      codeword.forEach((b, i) => {
+        const div = document.createElement('div');
+        const isParity = i >= codeword.length - nsym;
+        div.className = `byte-cell ${isParity ? 'byte-parity' : ''} ${corruptPos.has(i) ? 'byte-corrupt' : ''}`;
+        div.textContent = `[${i}] 0x${b.toString(16).padStart(2, '0')}`;
+        div.addEventListener('click', () => {
+          if (corruptPos.has(i)) {
+            corruptions = corruptions.filter(c => c.pos !== i);
+          } else {
+            corruptions.push({ pos: i, val: b ^ 0xff });
+          }
+          decodeOnly();
+        });
+        grid.appendChild(div);
+      });
+
+      document.getElementById('synd-view').textContent = JSON.stringify({
+        syndromes: dec.syndromes,
+        error_positions: dec.error_positions
+      }, null, 2);
+
+      document.getElementById('cap-view').textContent = JSON.stringify({
+        nsym,
+        max_correctable_errors_t: Math.floor(nsym / 2),
+        injected_errors: corruptions.length,
+        success: dec.success
+      }, null, 2);
+    }
+
+    document.getElementById('btn-run').addEventListener('click', () => {
+      corruptions = [];
+      encodeAndDecode();
+    });
+
+    async function init() {
+      const res = await fetch('/api/presets');
+      const data = await res.json();
+      const sel = document.getElementById('preset-select');
+      for (const [k, v] of Object.entries(data.presets)) {
+        const opt = document.createElement('option');
+        opt.value = k;
+        opt.textContent = v.title;
+        sel.appendChild(opt);
+      }
+      const load = (k) => {
+        const p = data.presets[k];
+        document.getElementById('msg-input').value = p.message;
+        nsym = p.nsym;
+        corruptions = p.corruptions.map(c => ({ ...c }));
+        encodeAndDecode();
+      };
+      sel.addEventListener('change', () => load(sel.value));
+      load('short_ascii');
+    }
+    init();
+  </script>
+</body>
+</html>
