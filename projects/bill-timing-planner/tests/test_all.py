@@ -71,3 +71,24 @@ def test_index_has_dark_scheme():
     assert "prefers-color-scheme: dark" in c.get("/").text
     bad = {"days": 5, "opening_balance": 0, "income": [], "bills": [{"name": "x", "day": 9, "amount": 1}]}
     assert c.post("/check", json=bad).status_code == 422
+
+
+def test_non_finite_and_edge_cases():
+    with pytest.raises(BillError):
+        balances({**M, "opening_balance": float("nan")})
+    with pytest.raises(BillError):
+        balances({**M, "bills": [{"name": "   ", "day": 1, "amount": 10}]})
+    with pytest.raises(BillError):
+        suggest_moves(M, max_shift=-1)
+
+
+def test_api_entry_validation():
+    bad = {"days": 30, "opening_balance": 100, "income": [], "bills": [{"name": "", "day": 1, "amount": 10}]}
+    assert c.post("/check", json=bad).status_code == 422
+
+
+def test_index_guards_and_theme_vars():
+    html = c.get("/").text
+    assert "No overdrawn days." in html
+    assert "var(--coral)" in html and "var(--ok)" in html
+    assert "esc(" in html and 'aria-live="polite"' in html
