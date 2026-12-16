@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Birthday Countdown</title>
 <style>
-:root{--paper:#f5efe3;--ink:#201c17;--rust:#b4441f;--card:#fffaf1;--mute:#7a6e5f;--line:#e2d6c0;--onrust:#fff8ee}
+:root{--paper:#f5efe3;--ink:#201c17;--rust:#b4441f;--card:#fffaf1;--mute:#63594c;--line:#e2d6c0;--onrust:#fff8ee}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--paper:#171411;--ink:#f1e9da;--rust:#e0744e;--card:#221e19;--mute:#a39680;--line:#3a3129;--onrust:#1a120d}}
 :root[data-theme="dark"]{--paper:#171411;--ink:#f1e9da;--rust:#e0744e;--card:#221e19;--mute:#a39680;--line:#3a3129;--onrust:#1a120d}
 *{box-sizing:border-box}
@@ -16,7 +16,7 @@ h1 em{color:var(--rust)}
 .row{display:grid;grid-template-columns:96px 1fr auto;align-items:center;gap:16px;padding:14px 4px;border-bottom:1px solid var(--line)}
 .days{font-size:2.2rem;line-height:1;color:var(--rust);text-align:center;font-variant-numeric:lining-nums}
 .days small{display:block;font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);margin-top:4px}
-.nm{font-size:1.25rem}
+.nm{font-size:1.25rem;min-width:0;overflow-wrap:anywhere}
 .meta{font-size:.9rem;color:var(--mute);text-align:right;line-height:1.35}
 .row.today{background:var(--rust);color:var(--onrust);border-radius:6px;border-bottom:none;margin:6px 0}
 .row.today .days,.row.today .meta,.row.today .days small{color:var(--onrust)}
@@ -26,13 +26,19 @@ h1 em{color:var(--rust)}
   .days{font-size:1.8rem}
 }
 </style></head><body><main>
-<header><h1>Birthday <em>countdown</em></h1><p id="sub"></p></header>
+<header><h1>Birthday <em>countdown</em></h1><p id="sub" role="status" aria-live="polite"></p></header>
 <div id="out"></div></main>
 <script>
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function getJson(url,opts){const r=await fetch(url,opts);if(!r.ok)throw new Error(String(r.status));return r.json()}
 (async()=>{
-  const s=await (await fetch("/sample")).json();
-  const r=await (await fetch("/upcoming",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(s)})).json();
-  document.getElementById("sub").textContent=`Today is ${s.today}. Soonest first (a January-to-December list would start with ${r.calendar_order[0]}).`;
-  document.getElementById("out").innerHTML=r.rows.map(x=>`<div class="row ${x.days===0?"today":""}"><div class="days">${x.days===0?"Today":x.days}<small>${x.days===0?"":"days"}</small></div><div class="nm">${x.name}</div><div class="meta">turns ${x.turning}<br>${x.date}</div></div>`).join("");
+  try{
+    const s=await getJson("/sample");
+    const r=await getJson("/upcoming",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(s)});
+    document.getElementById("sub").textContent=`Today is ${s.today}. Soonest first (a January-to-December list would start with ${r.calendar_order[0]}).`;
+    document.getElementById("out").innerHTML=r.rows.map(x=>`<div class="row ${x.days===0?"today":""}"><div class="days">${x.days===0?"Today":x.days}<small>${x.days===0?"":x.days===1?"day":"days"}</small></div><div class="nm">${esc(x.name)}</div><div class="meta">turns ${x.turning}<br>${x.date}</div></div>`).join("");
+  }catch{
+    document.getElementById("sub").textContent="Could not load the birthday countdown. Refresh to try again.";
+  }
 })();
 </script></body></html>

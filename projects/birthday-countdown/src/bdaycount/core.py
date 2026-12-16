@@ -16,7 +16,7 @@ class BirthdayError(ValueError):
 
 
 def load() -> dict[str, Any]:
-    return json.loads(DATA.read_text())
+    return json.loads(DATA.read_text(encoding="utf-8"))
 
 
 def parse(s: str) -> date:
@@ -38,16 +38,23 @@ def next_birthday(born: date, today: date) -> date:
     if born > today:
         raise BirthdayError("born date is in the future")
     this = occurrence(born, today.year)
-    return this if this >= today else occurrence(born, today.year + 1)
+    if this >= today:
+        return this
+    if today.year >= 9999:
+        raise BirthdayError("next birthday is out of supported year range")
+    return occurrence(born, today.year + 1)
 
 
 def upcoming(people: list[dict[str, str]], today: date) -> list[dict[str, Any]]:
     rows = []
     for p in people:
+        name = p["name"].strip()
+        if not name:
+            raise BirthdayError("person name must not be empty")
         born = parse(p["born"])
         nxt = next_birthday(born, today)
         rows.append(
-            {"name": p["name"], "date": nxt.isoformat(), "days": (nxt - today).days, "turning": nxt.year - born.year}
+            {"name": name, "date": nxt.isoformat(), "days": (nxt - today).days, "turning": nxt.year - born.year}
         )
     rows.sort(key=lambda r: (r["days"], r["name"]))
     return rows
@@ -55,4 +62,5 @@ def upcoming(people: list[dict[str, str]], today: date) -> list[dict[str, Any]]:
 
 def calendar_order(people: list[dict[str, str]]) -> list[str]:
     """Baseline: January-to-December list, which ignores what day it is today."""
-    return [p["name"] for p in sorted(people, key=lambda p: (parse(p["born"]).month, parse(p["born"]).day, p["name"]))]
+    keyed = [(parse(p["born"]), p["name"]) for p in people]
+    return [name for _, name in sorted(keyed, key=lambda item: (item[0].month, item[0].day, item[1]))]
