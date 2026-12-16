@@ -1,0 +1,1 @@
+"""Bezier Spline Studio package."""

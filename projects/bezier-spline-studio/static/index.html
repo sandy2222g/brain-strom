@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bezier Spline Studio</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #4ade80;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+    h1 { margin: 0; font-size: 1.25rem; }
+    .tabs { display: flex; gap: 8px; }
+    button {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    button.active { background: var(--accent); color: #0f172a; font-weight: 600; border-color: var(--accent); }
+    .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+    select, input {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 6px;
+    }
+    .view { display: none; }
+    .view.active { display: block; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      overflow: auto;
+    }
+    canvas { background: #020617; border: 1px solid var(--border); border-radius: 6px; display: block; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Bezier &amp; Catmull-Rom Spline Studio</h1>
+    <div class="tabs">
+      <button class="tab-btn active" data-view="view-curve">1. Curve &amp; De Casteljau</button>
+      <button class="tab-btn" data-view="view-curv">2. Curvature Profile</button>
+      <button class="tab-btn" data-view="view-pts">3. Geometry Table</button>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <label>Preset:</label>
+    <select id="preset-select"></select>
+    <label>Mode:</label>
+    <select id="mode-select">
+      <option value="bezier">Bezier (De Casteljau)</option>
+      <option value="catmull_rom">Catmull-Rom</option>
+    </select>
+    <label>t:</label>
+    <input id="t-slider" type="range" min="0" max="1" step="0.01" value="0.5" />
+    <span id="spline-stats" style="font-family: ui-monospace, monospace; font-size: 0.82rem; color: var(--accent);"></span>
+  </div>
+
+  <section id="view-curve" class="view active">
+    <div class="panel">
+      <canvas id="curve-canvas" width="620" height="380"></canvas>
+    </div>
+  </section>
+
+  <section id="view-curv" class="view">
+    <div class="panel">
+      <canvas id="curv-canvas" width="620" height="280"></canvas>
+    </div>
+  </section>
+
+  <section id="view-pts" class="view">
+    <div class="panel">
+      <pre id="geom-json" style="margin:0; font-family: ui-monospace, monospace; font-size: 0.82rem;"></pre>
+    </div>
+  </section>
+
+  <script>
+    let points = [];
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.view).classList.add('active');
+      });
+    });
+
+    function drawCurve(data) {
+      const canvas = document.getElementById('curve-canvas');
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Control polygon
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      points.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+      ctx.stroke();
+
+      // De Casteljau levels
+      const colors = ['#a78bfa', '#fbbf24', '#f472b6'];
+      (data.de_casteljau_levels || []).slice(1, -1).forEach((lvl, li) => {
+        ctx.strokeStyle = colors[li % colors.length];
+        ctx.beginPath();
+        lvl.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+        ctx.stroke();
+      });
+
+      // Curve
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      data.curve_points.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+      ctx.stroke();
+
+      // Control points
+      points.forEach(p => {
+        ctx.fillStyle = '#94a3b8';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Point at t & tangent
+      const pt = data.point_at_t;
+      ctx.fillStyle = '#4ade80';
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#4ade80';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(pt.x, pt.y);
+      ctx.lineTo(pt.x + data.tangent.x * 40, pt.y + data.tangent.y * 40);
+      ctx.stroke();
+    }
+
+    function drawCurvature(curv) {
+      const canvas = document.getElementById('curv-canvas');
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width, H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+      if (!curv.length) return;
+      const maxK = Math.max(1e-5, ...curv);
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      curv.forEach((k, i) => {
+        const x = (i / Math.max(1, curv.length - 1)) * (W - 20) + 10;
+        const y = H - 15 - (k / maxK) * (H - 30);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+
+    async function evaluate() {
+      const t = parseFloat(document.getElementById('t-slider').value);
+      const mode = document.getElementById('mode-select').value;
+      const res = await fetch('/api/evaluate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ points, mode, t, tension: 0.5, samples: 80 })
+      });
+      const data = await res.json();
+      document.getElementById('spline-stats').textContent =
+        `t=${t.toFixed(2)} | Arc Length: ${data.arc_length}`;
+      drawCurve(data);
+      drawCurvature(data.curvature);
+      document.getElementById('geom-json').textContent = JSON.stringify({
+        points,
+        point_at_t: data.point_at_t,
+        tangent: data.tangent,
+        arc_length: data.arc_length
+      }, null, 2);
+    }
+
+    document.getElementById('t-slider').addEventListener('input', evaluate);
+    document.getElementById('mode-select').addEventListener('change', evaluate);
+
+    async function init() {
+      const res = await fetch('/api/presets');
+      const data = await res.json();
+      const sel = document.getElementById('preset-select');
+      for (const [k, v] of Object.entries(data.presets)) {
+        const opt = document.createElement('option');
+        opt.value = k;
+        opt.textContent = v.title;
+        sel.appendChild(opt);
+      }
+      const load = (k) => {
+        const p = data.presets[k];
+        points = p.points.map(pt => ({ ...pt }));
+        document.getElementById('mode-select').value = p.mode;
+        evaluate();
+      };
+      sel.addEventListener('change', () => load(sel.value));
+      load('cubic_s');
+    }
+    init();
+  </script>
+</body>
+</html>
