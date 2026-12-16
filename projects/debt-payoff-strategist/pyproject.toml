@@ -1,7 +1,7 @@
 [project]
 name = "debt-payoff-strategist"
 version = "1.0.0"
-description = "Match guests to the dishes a debtplan needs"
+description = "Compare avalanche, snowball, and minimum-only debt payoff plans in integer cents"
 requires-python = ">=3.10"
 dependencies = [
   "fastapi>=0.110",
