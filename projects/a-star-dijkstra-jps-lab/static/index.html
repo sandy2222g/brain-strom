@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>A* / Dijkstra / JPS Lab</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #4ade80;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+    h1 { margin: 0; font-size: 1.25rem; }
+    .tabs { display: flex; gap: 8px; }
+    button {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    button.active { background: var(--accent); color: #0f172a; font-weight: 600; border-color: var(--accent); }
+    button.primary { background: var(--green); color: #0f172a; font-weight: 600; border-color: var(--green); }
+    .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+    select {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 6px;
+    }
+    .view { display: none; }
+    .view.active { display: block; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      overflow: auto;
+    }
+    canvas { background: #020617; border: 1px solid var(--border); border-radius: 6px; display: block; }
+    table { width: 100%; border-collapse: collapse; font-family: ui-monospace, monospace; font-size: 0.85rem; }
+    th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>A* / Dijkstra / JPS Pathfinding Lab</h1>
+    <div class="tabs">
+      <button class="tab-btn active" data-view="view-grid">1. Interactive Grid</button>
+      <button class="tab-btn" data-view="view-bench">2. Algorithm Benchmark</button>
+      <button class="tab-btn" data-view="view-info">3. Path &amp; Jump Points</button>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <label>Preset:</label>
+    <select id="preset-select"></select>
+    <label>Algorithm:</label>
+    <select id="algo-select">
+      <option value="astar" selected>A*</option>
+      <option value="dijkstra">Dijkstra</option>
+      <option value="jps">Jump Point Search (JPS)</option>
+    </select>
+    <label>Heuristic:</label>
+    <select id="heur-select">
+      <option value="octile" selected>Octile</option>
+      <option value="manhattan">Manhattan</option>
+      <option value="euclidean">Euclidean</option>
+    </select>
+    <button id="btn-solve" class="primary">Solve &amp; Benchmark</button>
+    <span id="path-stats" style="font-family: ui-monospace, monospace; font-size: 0.82rem; color: var(--accent);"></span>
+  </div>
+
+  <section id="view-grid" class="view active">
+    <div class="panel">
+      <p style="margin-top:0; color:var(--muted); font-size:0.85rem;">Click any cell to toggle wall.</p>
+      <canvas id="grid-canvas" width="512" height="384"></canvas>
+    </div>
+  </section>
+
+  <section id="view-bench" class="view">
+    <div class="panel">
+      <table>
+        <thead><tr><th>Algorithm</th><th>Nodes Expanded</th><th>Path Cost</th><th>Path Length</th></tr></thead>
+        <tbody id="bench-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="view-info" class="view">
+    <div class="panel">
+      <pre id="path-json" style="margin:0; font-family: ui-monospace, monospace; font-size: 0.82rem;"></pre>
+    </div>
+  </section>
+
+  <script>
+    let grid = [];
+    let start = [5, 2];
+    let goal = [5, 13];
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.view).classList.add('active');
+      });
+    });
+
+    function drawGrid(data) {
+      const canvas = document.getElementById('grid-canvas');
+      const ctx = canvas.getContext('2d');
+      const rows = grid.length, cols = grid[0].length;
+      const cell = canvas.width / cols;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          ctx.fillStyle = grid[r][c] ? '#475569' : '#0f172a';
+          ctx.fillRect(c * cell, r * cell, cell - 1, cell - 1);
+        }
+      }
+
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
+      (data.visited_order || []).forEach(([r, c]) => ctx.fillRect(c * cell, r * cell, cell - 1, cell - 1));
+
+      ctx.fillStyle = '#fbbf24';
+      (data.jump_points || []).forEach(([r, c]) => ctx.fillRect(c * cell + 6, r * cell + 6, cell - 12, cell - 12));
+
+      if (data.path && data.path.length > 1) {
+        ctx.strokeStyle = '#4ade80';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        data.path.forEach(([r, c], i) => {
+          const x = (c + 0.5) * cell, y = (r + 0.5) * cell;
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = '#4ade80';
+      ctx.fillRect(start[1] * cell + 4, start[0] * cell + 4, cell - 8, cell - 8);
+      ctx.fillStyle = '#f87171';
+      ctx.fillRect(goal[1] * cell + 4, goal[0] * cell + 4, cell - 8, cell - 8);
+    }
+
+    async function solveAll() {
+      const algo = document.getElementById('algo-select').value;
+      const heur = document.getElementById('heur-select').value;
+      const res = await fetch('/api/solve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ grid, start, goal, algorithm: algo, heuristic: heur, allow_diagonal: true })
+      });
+      const data = await res.json();
+      document.getElementById('path-stats').textContent =
+        `Expanded: ${data.stats.nodes_expanded} | Cost: ${data.stats.path_cost}`;
+      drawGrid(data);
+      document.getElementById('path-json').textContent = JSON.stringify({ path: data.path, jump_points: data.jump_points }, null, 2);
+
+      // Benchmark all 3
+      const benchBody = document.getElementById('bench-body');
+      benchBody.innerHTML = '';
+      for (const a of ['dijkstra', 'astar', 'jps']) {
+        const br = await fetch('/api/solve', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ grid, start, goal, algorithm: a, heuristic: heur, allow_diagonal: true })
+        });
+        const bd = await br.json();
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${a}</td><td>${bd.stats.nodes_expanded}</td><td>${bd.stats.path_cost}</td><td>${bd.path_length}</td>`;
+        benchBody.appendChild(tr);
+      }
+    }
+
+    document.getElementById('btn-solve').addEventListener('click', solveAll);
+    document.getElementById('grid-canvas').addEventListener('click', (e) => {
+      const rect = e.target.getBoundingClientRect();
+      const cell = e.target.width / grid[0].length;
+      const c = Math.floor((e.clientX - rect.left) / cell);
+      const r = Math.floor((e.clientY - rect.top) / cell);
+      if (r >= 0 && r < grid.length && c >= 0 && c < grid[0].length) {
+        grid[r][c] = grid[r][c] ? 0 : 1;
+        solveAll();
+      }
+    });
+
+    async function init() {
+      const res = await fetch('/api/presets');
+      const data = await res.json();
+      const sel = document.getElementById('preset-select');
+      for (const [k, v] of Object.entries(data.presets)) {
+        const opt = document.createElement('option');
+        opt.value = k;
+        opt.textContent = v.title;
+        sel.appendChild(opt);
+      }
+      const load = (k) => {
+        const p = data.presets[k];
+        grid = p.grid.map(r => [...r]);
+        start = [...p.start];
+        goal = [...p.goal];
+        solveAll();
+      };
+      sel.addEventListener('change', () => load(sel.value));
+      load('open_field');
+    }
+    init();
+  </script>
+</body>
+</html>
