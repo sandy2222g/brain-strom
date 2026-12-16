@@ -54,7 +54,7 @@ def test_api_cached_sample_and_bounds() -> None:
         s1 = c.get("/sample-day").json()
         s2 = c.get("/sample-day").json()
         assert s1 == s2 and len(s1["appointments"]) == 20
-        bad = {**s1["appointments"][0], "distance_km": float("nan")}
+        bad = {**s1["appointments"][0], "distance_km": -1}
         assert c.post("/predict", json=bad).status_code == 422
 
 
