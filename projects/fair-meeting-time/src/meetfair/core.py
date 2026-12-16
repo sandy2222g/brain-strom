@@ -114,9 +114,13 @@ def validate(people: list[Person], duration_min: int) -> None:
     if not 15 <= duration_min <= 180 or duration_min % 15:
         raise MeetingError("duration must be 15 to 180 minutes in 15-minute steps")
     for p in people:
+        if not isinstance(p.name, str) or not p.name.strip():
+            raise MeetingError("person name must not be empty")
         p.zone()
-        if not 0 <= p.work_start < p.work_end <= 24:
+        if not (math.isfinite(p.work_start) and math.isfinite(p.work_end) and 0 <= p.work_start < p.work_end <= 24):
             raise MeetingError(f"{p.name}: working hours must satisfy 0 <= start < end <= 24")
+        if not (0 <= p.sleep_start <= 24 and 0 <= p.sleep_end <= 24):
+            raise MeetingError(f"{p.name}: sleep hours must be between 0 and 24")
 
 
 def candidate_slots(people: list[Person], day: date, duration_min: int = 60, lam: float = 1.0) -> list[Slot]:
@@ -128,6 +132,8 @@ def candidate_slots(people: list[Person], day: date, duration_min: int = 60, lam
 
 
 def best_slots(people: list[Person], day: date, duration_min: int = 60, n: int = 5, lam: float = 1.0) -> list[Slot]:
+    if n < 1:
+        raise MeetingError("n must be at least 1")
     return candidate_slots(people, day, duration_min, lam)[:n]
 
 
@@ -147,6 +153,8 @@ def rotation(
 ) -> Rotation:
     """Pick a slot per week so that cumulative pain stays balanced; compare with always using the single best slot."""
     validate(people, duration_min)
+    if pool_size < 1 or not math.isfinite(lam) or lam < 0:
+        raise MeetingError("pool_size must be >= 1 and lam must be finite and non-negative")
     if not 2 <= weeks <= 52:
         raise MeetingError("weeks must be between 2 and 52")
     names = [p.name for p in people]
