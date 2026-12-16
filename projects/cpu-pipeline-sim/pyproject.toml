@@ -1,0 +1,9 @@
+[project]
+name = "cpu-pipeline-sim"
+version = "1.0.0"
+description = "Cycle-accurate 5-stage RISC pipeline simulator with data forwarding, hazard detection, and branch flush"
+requires-python = ">=3.10"
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+]
