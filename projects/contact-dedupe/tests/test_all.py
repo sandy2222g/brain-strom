@@ -105,9 +105,9 @@ def test_duplicate_ids_and_merge_validation():
     import pytest
 
     with pytest.raises(ValueError):
-        find_duplicates([Contact(1, "A"), Contact(1, "B")])
+        find_duplicates([Contact(1, "A", "", ""), Contact(1, "B", "", "")])
     with pytest.raises(ValueError):
-        find_duplicates([Contact(1, "A")], threshold=1.5)
+        find_duplicates([Contact(1, "A", "", "")], threshold=1.5)
     with pytest.raises(ValueError):
         merge([])
 
