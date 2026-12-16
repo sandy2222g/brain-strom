@@ -1,0 +1,9 @@
+[project]
+name = "boids-flocking-sim"
+version = "1.0.0"
+description = "Craig Reynolds Boids flocking simulator with Uniform Grid Spatial Hashing and steering forces"
+requires-python = ">=3.10"
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+]
