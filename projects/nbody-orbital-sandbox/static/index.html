@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>N-Body Orbital Sandbox</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #4ade80;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+    h1 { margin: 0; font-size: 1.25rem; }
+    .tabs { display: flex; gap: 8px; }
+    button {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    button.active { background: var(--accent); color: #0f172a; font-weight: 600; border-color: var(--accent); }
+    button.primary { background: var(--green); color: #0f172a; font-weight: 600; border-color: var(--green); }
+    .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+    select, input {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 6px;
+    }
+    .view { display: none; }
+    .view.active { display: block; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      overflow: auto;
+    }
+    canvas { background: #020617; border: 1px solid var(--border); border-radius: 6px; display: block; }
+    table { width: 100%; border-collapse: collapse; font-family: ui-monospace, monospace; font-size: 0.82rem; }
+    th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>N-Body Orbital Sandbox</h1>
+    <div class="tabs">
+      <button class="tab-btn active" data-view="view-space">1. Orbital Space Canvas</button>
+      <button class="tab-btn" data-view="view-energy">2. Energy &amp; Momentum</button>
+      <button class="tab-btn" data-view="view-bodies">3. Body Telemetry</button>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <label>Preset:</label>
+    <select id="preset-select"></select>
+    <label>Integrator:</label>
+    <select id="int-select">
+      <option value="verlet" selected>Velocity Verlet</option>
+      <option value="euler">Euler</option>
+    </select>
+    <button id="btn-sim" class="primary">Simulate</button>
+    <label>Frame:</label>
+    <input id="frame-slider" type="range" min="0" max="200" value="0" />
+    <span id="frame-info" style="font-family: ui-monospace, monospace; font-size: 0.82rem; color: var(--accent);"></span>
+  </div>
+
+  <section id="view-space" class="view active">
+    <div class="panel">
+      <canvas id="space-canvas" width="680" height="440"></canvas>
+    </div>
+  </section>
+
+  <section id="view-energy" class="view">
+    <div class="panel">
+      <p style="margin-top:0; color:var(--muted); font-size:0.85rem;">Green = Total E, Blue = KE, Amber = PE</p>
+      <canvas id="energy-canvas" width="680" height="300"></canvas>
+    </div>
+  </section>
+
+  <section id="view-bodies" class="view">
+    <div class="panel">
+      <table>
+        <thead><tr><th>Name</th><th>Mass</th><th>X</th><th>Y</th><th>VX</th><th>VY</th></tr></thead>
+        <tbody id="bodies-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <script>
+    let presets = {};
+    let simData = null;
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.view).classList.add('active');
+      });
+    });
+
+    function drawFrame(idx) {
+      if (!simData) return;
+      const frame = simData.frames[idx];
+      document.getElementById('frame-info').textContent =
+        `Step ${frame.step} | E=${frame.total_e} | L=${frame.angular_momentum}`;
+
+      const canvas = document.getElementById('space-canvas');
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width, H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+      const scale = 42.0;
+      const cx = W / 2, cy = H / 2;
+
+      simData.trails.forEach((trail, bIdx) => {
+        ctx.strokeStyle = frame.bodies[bIdx].color;
+        ctx.globalAlpha = 0.45;
+        ctx.beginPath();
+        for (let i = 0; i <= idx; i++) {
+          const x = cx + trail[i][0] * scale;
+          const y = cy + trail[i][1] * scale;
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.globalAlpha = 1.0;
+      });
+
+      frame.bodies.forEach(b => {
+        ctx.fillStyle = b.color;
+        ctx.beginPath();
+        ctx.arc(cx + b.x * scale, cy + b.y * scale, Math.max(4, Math.min(14, Math.log10(b.mass + 1) * 6)), 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      document.getElementById('bodies-body').innerHTML = frame.bodies
+        .map(b => `<tr><td>${b.name}</td><td>${b.mass}</td><td>${b.x.toFixed(3)}</td><td>${b.y.toFixed(3)}</td><td>${b.vx.toFixed(3)}</td><td>${b.vy.toFixed(3)}</td></tr>`)
+        .join('');
+    }
+
+    function drawEnergy() {
+      if (!simData) return;
+      const canvas = document.getElementById('energy-canvas');
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width, H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+      const frames = simData.frames;
+      const allVals = frames.flatMap(f => [f.ke, f.pe, f.total_e]);
+      const minV = Math.min(...allVals), maxV = Math.max(...allVals);
+      const span = Math.max(1e-6, maxV - minV);
+
+      const plot = (key, color) => {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        frames.forEach((f, i) => {
+          const x = (i / Math.max(1, frames.length - 1)) * (W - 20) + 10;
+          const y = H - 15 - ((f[key] - minV) / span) * (H - 30);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      };
+      plot('ke', '#38bdf8');
+      plot('pe', '#fbbf24');
+      plot('total_e', '#4ade80');
+    }
+
+    async function runSim() {
+      const p = presets[document.getElementById('preset-select').value];
+      const res = await fetch('/api/simulate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          bodies: p.bodies,
+          dt: p.dt,
+          steps: p.steps,
+          integrator: document.getElementById('int-select').value,
+          G: p.G,
+          softening: p.softening
+        })
+      });
+      simData = await res.json();
+      const slider = document.getElementById('frame-slider');
+      slider.max = simData.frames.length - 1;
+      slider.value = simData.frames.length - 1;
+      drawFrame(parseInt(slider.value, 10));
+      drawEnergy();
+    }
+
+    document.getElementById('btn-sim').addEventListener('click', runSim);
+    document.getElementById('int-select').addEventListener('change', runSim);
+    document.getElementById('frame-slider').addEventListener('input', (e) => drawFrame(parseInt(e.target.value, 10)));
+
+    async function init() {
+      const res = await fetch('/api/presets');
+      const data = await res.json();
+      presets = data.presets;
+      const sel = document.getElementById('preset-select');
+      for (const [k, v] of Object.entries(presets)) {
+        const opt = document.createElement('option');
+        opt.value = k;
+        opt.textContent = v.title;
+        sel.appendChild(opt);
+      }
+      sel.addEventListener('change', runSim);
+      await runSim();
+    }
+    init();
+  </script>
+</body>
+</html>
