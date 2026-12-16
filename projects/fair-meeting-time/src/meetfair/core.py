@@ -9,6 +9,8 @@ rotation picks a different good slot each week so that cumulative pain is balanc
 
 from __future__ import annotations
 
+import math
+
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
