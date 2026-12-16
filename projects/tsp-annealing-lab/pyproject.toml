@@ -1,0 +1,9 @@
+[project]
+name = "tsp-annealing-lab"
+version = "1.0.0"
+description = "2D Euclidean TSP solver with Nearest Neighbor, 2-Opt local search, and Simulated Annealing"
+requires-python = ">=3.10"
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+]
