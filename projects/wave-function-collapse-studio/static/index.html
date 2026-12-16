@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wave Function Collapse Studio</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #4ade80;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+    h1 { margin: 0; font-size: 1.25rem; }
+    .tabs { display: flex; gap: 8px; }
+    button {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    button.active { background: var(--accent); color: #0f172a; font-weight: 600; border-color: var(--accent); }
+    button.primary { background: var(--green); color: #0f172a; font-weight: 600; border-color: var(--green); }
+    .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+    select, input {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 6px;
+    }
+    .view { display: none; }
+    .view.active { display: block; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      overflow: auto;
+      max-height: 70vh;
+    }
+    .wfc-grid { display: inline-grid; gap: 2px; background: var(--border); padding: 2px; }
+    .wfc-cell {
+      width: 44px;
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: ui-monospace, monospace;
+      font-size: 0.65rem;
+      color: #f8fafc;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Wave Function Collapse Studio</h1>
+    <div class="tabs">
+      <button class="tab-btn active" data-view="view-map">1. Procedural Tilemap</button>
+      <button class="tab-btn" data-view="view-rules">2. Adjacency Rules</button>
+      <button class="tab-btn" data-view="view-trace">3. Entropy &amp; Trace</button>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <label>Preset:</label>
+    <select id="preset-select"></select>
+    <label>Seed:</label>
+    <input id="seed-input" type="number" value="42" style="width: 75px;" />
+    <button id="btn-gen" class="primary">Generate</button>
+    <span id="wfc-stats" style="font-family: ui-monospace, monospace; font-size: 0.82rem; color: var(--accent);"></span>
+  </div>
+
+  <section id="view-map" class="view active">
+    <div class="panel">
+      <div id="wfc-grid"></div>
+    </div>
+  </section>
+
+  <section id="view-rules" class="view">
+    <div class="panel">
+      <pre id="rules-json" style="margin:0; font-family: ui-monospace, monospace; font-size: 0.82rem;"></pre>
+    </div>
+  </section>
+
+  <section id="view-trace" class="view">
+    <div class="panel">
+      <pre id="trace-view" style="margin:0; font-family: ui-monospace, monospace; font-size: 0.82rem;"></pre>
+    </div>
+  </section>
+
+  <script>
+    let presets = {};
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.view).classList.add('active');
+      });
+    });
+
+    async function generate() {
+      const preset = document.getElementById('preset-select').value;
+      const seed = parseInt(document.getElementById('seed-input').value, 10) || 42;
+      const res = await fetch('/api/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ preset, width: 10, height: 8, seed, max_steps: 200 })
+      });
+      const data = await res.json();
+      document.getElementById('wfc-stats').textContent =
+        `Solved: ${data.stats.solved} | Steps: ${data.stats.steps} | Contradictions: ${data.stats.contradictions}`;
+
+      const tiles = presets[preset].tiles;
+      const gridEl = document.getElementById('wfc-grid');
+      gridEl.className = 'wfc-grid';
+      gridEl.style.gridTemplateColumns = `repeat(10, 44px)`;
+      gridEl.innerHTML = '';
+      data.grid.forEach(row => {
+        row.forEach(tName => {
+          const cell = document.createElement('div');
+          cell.className = 'wfc-cell';
+          cell.style.background = tName && tiles[tName] ? tiles[tName].color : '#ef4444';
+          cell.textContent = tName ? tName.slice(0, 5) : 'ERR';
+          gridEl.appendChild(cell);
+        });
+      });
+
+      document.getElementById('rules-json').textContent = JSON.stringify(presets[preset], null, 2);
+      document.getElementById('trace-view').textContent = data.trace.join('\n');
+    }
+
+    document.getElementById('btn-gen').addEventListener('click', generate);
+
+    async function init() {
+      const res = await fetch('/api/presets');
+      const data = await res.json();
+      presets = data.presets;
+      const sel = document.getElementById('preset-select');
+      for (const [k, v] of Object.entries(presets)) {
+        const opt = document.createElement('option');
+        opt.value = k;
+        opt.textContent = v.title;
+        sel.appendChild(opt);
+      }
+      sel.addEventListener('change', generate);
+      await generate();
+    }
+    init();
+  </script>
+</body>
+</html>

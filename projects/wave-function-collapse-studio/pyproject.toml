@@ -1,0 +1,9 @@
+[project]
+name = "wave-function-collapse-studio"
+version = "1.0.0"
+description = "2D Wave Function Collapse (WFC) procedural tilemap generator with N/E/S/W socket rules"
+requires-python = ">=3.10"
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+]
