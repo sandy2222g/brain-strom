@@ -19,7 +19,12 @@ def retention(days_since_review: float, stability: float) -> float:
 
 def initial_stability(confidence: float, difficulty: float) -> float:
     """Stability (days) before any planned study. confidence and difficulty are in [0, 1]."""
-    if not (math.isfinite(confidence) and math.isfinite(difficulty) and 0.0 <= confidence <= 1.0 and 0.0 <= difficulty <= 1.0):
+    if not (
+        math.isfinite(confidence)
+        and math.isfinite(difficulty)
+        and 0.0 <= confidence <= 1.0
+        and 0.0 <= difficulty <= 1.0
+    ):
         raise ValueError("confidence and difficulty must be within [0, 1]")
     return max(0.8, (1.0 + 6.0 * confidence) * (1.3 - 0.6 * difficulty))
 
