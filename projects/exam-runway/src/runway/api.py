@@ -1,6 +1,7 @@
 """FastAPI app: plan generation, score estimate, forgetting-curve preview, UI."""
 from __future__ import annotations
 
+import math
 import os
 from contextlib import asynccontextmanager
 from datetime import date, timedelta
