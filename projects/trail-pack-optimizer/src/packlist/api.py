@@ -33,7 +33,10 @@ class TripIn(BaseModel):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    app.state.gear = load_gear(ROOT / "data" / "gear.csv")
+    try:
+        app.state.gear = load_gear(ROOT / "data" / "gear.csv")
+    except (OSError, ValueError, PackError) as exc:
+        raise RuntimeError(f"Failed to load gear catalogue: {exc}") from exc
     yield
 
 
@@ -70,7 +73,7 @@ def pack(body: TripIn) -> dict[str, Any]:
         for delta in (-2, -1, 0, 1, 2, 4):
             kg = trip.limit_kg + delta
             if 3 <= kg <= 30:
-                q = optimise(app.state.gear, replace(trip, limit_kg=kg))
+                q = p if delta == 0 else optimise(app.state.gear, replace(trip, limit_kg=kg))
                 curve.append({"limit_kg": kg, "utility": q.utility, "feasible": q.feasible})
     except PackError as exc:
         raise HTTPException(422, str(exc)) from exc
@@ -99,4 +102,7 @@ app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(ROOT / "static" / "index.html")
+    index_path = ROOT / "static" / "index.html"
+    if not index_path.is_file():
+        raise HTTPException(404, "index.html not found")
+    return FileResponse(index_path)

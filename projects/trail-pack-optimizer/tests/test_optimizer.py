@@ -99,3 +99,31 @@ def test_adjust_scales_utilities(gear: list[Item]) -> None:
 def test_validation(gear: list[Item], bad: dict) -> None:  # type: ignore[type-arg]
     with pytest.raises(PackError):
         optimise(gear, Trip(**bad))
+
+
+def test_load_gear_validation(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    from packlist.optimizer import load_gear
+
+    bad_dup = tmp_path / "dup.csv"
+    bad_dup.write_text(
+        "id,name,category,weight_g,utility,group,tags\na,A,cat,100,1.0,,\na,B,cat,100,1.0,,\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(PackError):
+        load_gear(bad_dup)
+    bad_w = tmp_path / "zero.csv"
+    bad_w.write_text("id,name,category,weight_g,utility,group,tags\na,A,cat,0,1.0,,\n", encoding="utf-8")
+    with pytest.raises(PackError):
+        load_gear(bad_w)
+
+
+def test_optimise_edge_cases(gear: list[Item]) -> None:
+    p = optimise(gear, Trip(days=14, limit_kg=3))
+    assert not p.feasible and p.utility == p.greedy_utility
+
+
+def test_people_scales_consumables() -> None:
+    assert consumables(Trip(days=2, people=3)) == (
+        3 * consumables(Trip(days=2, people=1))[0],
+        3 * consumables(Trip(days=2, people=1))[1],
+    )

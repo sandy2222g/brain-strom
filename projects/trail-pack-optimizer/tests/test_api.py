@@ -22,3 +22,16 @@ def test_validation() -> None:
         assert c.post("/pack", json={"days": 0}).status_code == 422
         assert c.post("/pack", json={"limit_kg": 100}).status_code == 422
         assert c.post("/pack", json={"rain_chance": -1}).status_code == 422
+
+
+def test_api_boundary_and_infeasible() -> None:
+    from fastapi.testclient import TestClient
+
+    from packlist.api import app
+
+    with TestClient(app) as c:
+        r = c.post("/pack", json={"days": 14, "limit_kg": 3})
+        assert r.status_code == 200
+        d = r.json()
+        assert d["feasible"] is False and d["notes"]
+        assert c.get("/").status_code == 200
