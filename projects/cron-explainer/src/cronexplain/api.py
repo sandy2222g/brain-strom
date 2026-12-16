@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from datetime import datetime
+from functools import lru_cache
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
 
 from . import core
@@ -20,13 +21,25 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.get("/examples")
-def examples() -> dict[str, object]:
+@lru_cache(maxsize=1)
+def _examples_cache() -> dict[str, object]:
     return {"examples": core.examples(), "start": DEFAULT_START}
 
 
+@app.get("/examples")
+def examples() -> dict[str, object]:
+    try:
+        return _examples_cache()
+    except core.CronError as err:
+        raise HTTPException(500, str(err)) from err
+
+
 @app.get("/explain")
-def explain(expr: str, start: str = DEFAULT_START, n: int = 5) -> dict[str, object]:
+def explain(
+    expr: str = Query(..., max_length=120),
+    start: str = Query(DEFAULT_START, max_length=40),
+    n: int = Query(5, ge=1, le=20),
+) -> dict[str, object]:
     try:
         after = datetime.fromisoformat(start)
         runs = core.next_runs(expr, after, n)
@@ -38,4 +51,6 @@ def explain(expr: str, start: str = DEFAULT_START, n: int = 5) -> dict[str, obje
 
 @app.get("/")
 def index() -> FileResponse:
+    if not STATIC.is_file():
+        raise HTTPException(404, "index.html not found")
     return FileResponse(STATIC)

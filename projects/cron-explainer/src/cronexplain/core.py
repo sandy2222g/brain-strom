@@ -6,6 +6,7 @@ import json
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
+from typing import cast
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "data" / "examples.json"
 MACROS = {"@yearly": "0 0 1 1 *", "@annually": "0 0 1 1 *", "@monthly": "0 0 1 * *", "@weekly": "0 0 * * 0",
@@ -172,5 +173,8 @@ def explain(expr: str) -> str:
     return when + every + dom + dow + mon
 
 
-def examples() -> list[dict[str, str]]:
-    return json.loads(EXAMPLES.read_text())  # type: ignore[no-any-return]
+def examples(path: Path = EXAMPLES) -> list[dict[str, str]]:
+    try:
+        return cast(list[dict[str, str]], json.loads(path.read_text(encoding="utf-8")))
+    except (OSError, json.JSONDecodeError) as err:
+        raise CronError(f"failed to load examples: {err}") from err
