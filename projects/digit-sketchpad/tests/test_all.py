@@ -79,6 +79,19 @@ def test_api_validation():
     assert c.post("/predict", json={"pixels": [0.0] * 3}).status_code == 422
 
 
+def test_validate_rejects_nan_and_inf():
+    with pytest.raises(DigitError):
+        validate([float("nan")] + [0.0] * 63)
+    with pytest.raises(DigitError):
+        validate([float("inf")] + [0.0] * 63)
+
+
+def test_index_safety_and_light_scheme():
+    html = c.get("/").text
+    assert "prefers-color-scheme:light" in html
+    assert "AbortController" in html and 'setAttribute("role","gridcell")' in html
+
+
 def test_index_has_error_texts():
     page = c.get("/").text
     assert "Could not reach the classifier" in page

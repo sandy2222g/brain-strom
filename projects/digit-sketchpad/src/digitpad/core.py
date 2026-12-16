@@ -48,6 +48,8 @@ def validate(pixels: list[float]) -> np.ndarray:
     if len(pixels) != SIZE * SIZE:
         raise DigitError(f"need {SIZE * SIZE} pixel values")
     a = np.asarray(pixels, dtype=float)
+    if not np.all(np.isfinite(a)):
+        raise DigitError("pixel values must be finite")
     if a.min() < 0 or a.max() > 16:
         raise DigitError("pixel values must be between 0 and 16")
     if a.sum() == 0:
