@@ -74,8 +74,6 @@ Rota = list[list[int]]  # rota[week][chore index] = person index
 def round_robin(people: list[Person], chores: list[Chore], weeks: int) -> Rota:
     """Baseline: shift every chore one person along each week."""
     validate(people, chores, weeks)
-    if not math.isfinite(balance) or balance < 0 or not math.isfinite(repeat_penalty) or repeat_penalty < 0:
-        raise RotaError("balance and repeat_penalty must be finite and non-negative")
     return [[(c + w) % len(people) for c in range(len(chores))] for w in range(weeks)]
 
 
@@ -83,6 +81,8 @@ def fair_rota(
     people: list[Person], chores: list[Chore], weeks: int, balance: float = 6.0, repeat_penalty: float = 1.5
 ) -> Rota:
     validate(people, chores, weeks)
+    if not math.isfinite(balance) or balance < 0 or not math.isfinite(repeat_penalty) or repeat_penalty < 0:
+        raise RotaError("balance and repeat_penalty must be finite and non-negative")
     if not math.isfinite(balance) or balance < 0 or not math.isfinite(repeat_penalty) or repeat_penalty < 0:
         raise RotaError("balance and repeat_penalty must be finite and non-negative")
     load = [0.0] * len(people)
