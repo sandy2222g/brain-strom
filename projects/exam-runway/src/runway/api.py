@@ -23,18 +23,18 @@ DATA_PATH = ROOT / "data" / "study_sessions.csv"
 
 class TopicIn(BaseModel):
     name: str = Field(min_length=1, max_length=60)
-    weight: float = Field(gt=0, le=100, default=1.0, description="share of exam marks")
-    difficulty: float = Field(ge=0, le=1, default=0.5)
-    confidence: float = Field(ge=0, le=1, default=0.2)
+    weight: float = Field(gt=0, le=100, default=1.0, allow_inf_nan=False, description="share of exam marks")
+    difficulty: float = Field(ge=0, le=1, default=0.5, allow_inf_nan=False)
+    confidence: float = Field(ge=0, le=1, default=0.2, allow_inf_nan=False)
 
 
 class PlanIn(BaseModel):
     topics: list[TopicIn] = Field(min_length=1, max_length=30)
     exam_date: date
     start: date | None = None
-    hours_per_day: float = Field(gt=0, le=16, default=3.0)
+    hours_per_day: float = Field(gt=0, le=16, default=3.0, allow_inf_nan=False)
     rest_weekdays: list[int] = Field(default_factory=list, max_length=6)
-    sleep_hours: float = Field(ge=3, le=12, default=7.0)
+    sleep_hours: float = Field(ge=3, le=12, default=7.0, allow_inf_nan=False)
 
 
 def get_score_model() -> ScoreModel:
@@ -115,7 +115,7 @@ def plan(body: PlanIn) -> dict[str, Any]:
 
 @app.get("/curve")
 def curve(stability: float = 3.0, days: int = 30) -> dict[str, Any]:
-    if stability <= 0 or not 1 <= days <= 365:
+    if not math.isfinite(stability) or stability <= 0 or not 1 <= days <= 365:
         raise HTTPException(422, "stability must be > 0 and days within 1..365")
     return {"points": [{"day": d, "retention": round(retention(d, stability), 4)} for d in range(days + 1)]}
 
@@ -142,4 +142,7 @@ app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(ROOT / "static" / "index.html")
+    index_path = ROOT / "static" / "index.html"
+    if not index_path.is_file():
+        raise HTTPException(404, "index.html not found")
+    return FileResponse(index_path)

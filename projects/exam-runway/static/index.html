@@ -11,7 +11,7 @@
 /* Visual system dealt with taste-skill: palette "cool-grey-cobalt", type "plex" (IBM Plex Sans + Mono). Layout: boarding passes on paper. */
 :root {
   --bg:#eef0f3; --surface:#e2e5ea; --card:#ffffff; --ink:#0b0c0e; --muted:#555c68; --accent:#1f2de6; --on-accent:#ffffff;
-  --line:#c9ced6; --good:#1b7a4a; --warn:#a8630a; --bad:#bd3228;
+  --line:#c9ced6; --good:#1b7a4a; --warn:#8f5100; --bad:#bd3228;
   --sans:"IBM Plex Sans", system-ui, sans-serif; --mono:"IBM Plex Mono", ui-monospace, monospace;
   --ease:cubic-bezier(.2,.8,.2,1); --r:6px;
 }
@@ -75,6 +75,7 @@ input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible
 .enter { animation:enter 900ms cubic-bezier(.22,1,.36,1) both; }
 @keyframes enter { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
 @media (max-width:560px) { .topic, .th { grid-template-columns:minmax(0,1fr) 54px 54px 54px 36px; } }
+@media (max-width:420px) { .topic, .th { grid-template-columns:minmax(0,1fr) 46px 46px 46px 34px; gap:4px; } }
 @media (prefers-reduced-motion: reduce) { .enter { animation:none; } * { transition:none !important; } }
 footer { margin-top:32px; color:var(--muted); font-size:.85rem; }
 footer a { color:var(--accent); }
@@ -166,23 +167,28 @@ function render(d) {
     s.append(box);
   });
 }
+let planAc = null;
 async function plan() {
+  if (planAc) planAc.abort();
+  planAc = new AbortController();
   try {
   const body = readForm();
-  const r = await fetch("/plan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const r = await fetch("/plan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: planAc.signal });
   const d = await r.json();
   if (!r.ok) { $("kpis").textContent = ""; $("passes").textContent = ""; $("strip").textContent = ""; const w = $("warns"); w.textContent = ""; w.append(el("li", "", typeof d.detail === "string" ? d.detail : "Check the form: every topic needs a name and the exam must be in the future.")); return; }
   render(d);
-  } catch (e) { const w = $("warns"); w.textContent = ""; w.append(el("li", "", "Could not plan your runway. Try again.")); }
+  } catch (e) { if (e.name === "AbortError") return; $("kpis").textContent = ""; $("passes").textContent = ""; $("strip").textContent = ""; const w = $("warns"); w.textContent = ""; w.append(el("li", "", "Could not plan your runway. Try again.")); }
 }
 $("add").addEventListener("click", () => addTopic());
 $("form").addEventListener("submit", (e) => { e.preventDefault(); plan(); });
 (async () => {
   try {
-  const s = await (await fetch("/sample")).json();
+  const sr = await fetch("/sample");
+  if (!sr.ok) throw new Error(String(sr.status));
+  const s = await sr.json();
   $("exam_date").value = s.exam_date; $("hours").value = s.hours_per_day; $("sleep").value = s.sleep_hours;
   s.topics.forEach(addTopic); plan();
-  } catch (e) { const w = $("warns"); w.textContent = ""; w.append(el("li", "", "Could not load the sample topics. Add your own topics and press Plan my runway.")); }
+  } catch (e) { addTopic(); const w = $("warns"); w.textContent = ""; w.append(el("li", "", "Could not load the sample topics. Add your own topics and press Plan my runway.")); }
 })();
 </script>
 </body>

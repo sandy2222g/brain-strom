@@ -76,3 +76,12 @@ def test_spaced_plan_builds_longer_half_life_than_cramming() -> None:
     spaced = build_plan(TOPICS, EXAM, START, 3.0)
     crammed = build_plan(TOPICS, EXAM, date(2026, 3, 21), 3.0)
     assert sum(spaced.half_life_days.values()) > sum(crammed.half_life_days.values())
+
+
+def test_duplicate_topics_and_far_exam_date() -> None:
+    from datetime import timedelta
+
+    with pytest.raises(ValueError, match="unique"):
+        build_plan([Topic("Dup", 1.0, 0.5, 0.5), Topic("Dup", 1.0, 0.5, 0.5)], EXAM, START, 3.0)
+    with pytest.raises(ValueError, match="365 days"):
+        build_plan(TOPICS, START + timedelta(days=400), START, 3.0)
