@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
@@ -68,7 +69,7 @@ def fairness_audit(df: pd.DataFrame, proba: np.ndarray, threshold: float = 0.3) 
     work = df.assign(_p=proba, _flag=(proba >= threshold).astype(int), _age=df["age"].map(age_group))
     for col, label in (("_age", "age_group"), ("insurance", "insurance")):
         rows = {}
-        for g, sub in work.groupby(col):
+        for g, sub in work.groupby(col, observed=True):
             auc = roc_auc_score(sub[TARGET], sub["_p"]) if sub[TARGET].nunique() == 2 else None
             rows[str(g)] = {
                 "n": int(len(sub)),
@@ -120,6 +121,10 @@ class NoShowModel:
         return self.metrics
 
     def predict_proba(self, records: list[dict[str, Any]]) -> np.ndarray:
+        if self.pipeline is None:
+            raise RuntimeError("model is not fitted")
+        if not records:
+            return np.array([], dtype=float)
         df = pd.DataFrame(records)[FEATURES]
         return np.asarray(self.pipeline.predict_proba(df)[:, 1])
 
@@ -134,6 +139,8 @@ class NoShowModel:
         Expected no-shows = sum of calibrated probabilities; we suggest overbooking by
         floor(share * expected), capped, so a typical day still has few patient collisions.
         """
+        if not math.isfinite(max_overbook_share) or not 0 <= max_overbook_share <= 1:
+            raise ValueError("max_overbook_share must be between 0 and 1")
         probs = self.predict_proba(records)
         items = []
         for rec, p in zip(records, probs, strict=True):
