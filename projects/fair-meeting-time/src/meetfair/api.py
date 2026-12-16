@@ -34,7 +34,9 @@ class MeetingIn(BaseModel):
     start_date: date
     duration_min: int = Field(default=60, ge=15, le=180)
     weeks: int = Field(default=8, ge=2, le=52)
-    fairness: float = Field(default=1.0, ge=0, le=5, allow_inf_nan=False, description="weight on the worst individual pain")
+    fairness: float = Field(
+        default=1.0, ge=0, le=5, allow_inf_nan=False, description="weight on the worst individual pain"
+    )
 
 
 app = FastAPI(title="Fair Meeting Time", version="1.0.0")
