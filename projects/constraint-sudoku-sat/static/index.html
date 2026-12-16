@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Constraint Sudoku SAT Solver</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #4ade80;
+      --red: #f87171;
+      --amber: #fbbf24;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+    h1 { margin: 0; font-size: 1.25rem; }
+    .tabs { display: flex; gap: 8px; }
+    button {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    button:hover { border-color: var(--accent); }
+    button.active { background: var(--accent); color: #0f172a; font-weight: 600; border-color: var(--accent); }
+    button.primary { background: var(--green); color: #0f172a; font-weight: 600; border-color: var(--green); }
+    .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+    select {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 6px;
+    }
+    .view { display: none; }
+    .view.active { display: block; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      overflow: auto;
+      max-height: 68vh;
+    }
+    .sudoku-grid {
+      display: inline-grid;
+      gap: 2px;
+      background: var(--border);
+      padding: 2px;
+      border-radius: 4px;
+    }
+    .cell {
+      width: 36px;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0b1120;
+      font-family: ui-monospace, monospace;
+      font-weight: 700;
+    }
+    .cell.solved { color: var(--green); }
+    .cell.clue { color: var(--accent); }
+    table { width: 100%; border-collapse: collapse; font-family: ui-monospace, monospace; font-size: 0.8rem; }
+    th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); }
+    .ev-unit_prop { color: var(--accent); }
+    .ev-decide { color: var(--amber); }
+    .ev-conflict, .ev-unsat { color: var(--red); }
+    .ev-sat { color: var(--green); font-weight: 700; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Constraint Sudoku &amp; Graph SAT Solver</h1>
+    <div class="tabs">
+      <button class="tab-btn active" data-view="view-canvas">1. Puzzle / Graph Canvas</button>
+      <button class="tab-btn" data-view="view-trace">2. DPLL Search Trace</button>
+      <button class="tab-btn" data-view="view-cnf">3. CNF Clause Inspector</button>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <label>Preset:</label>
+    <select id="preset-select"></select>
+    <button id="btn-solve" class="primary">Solve with DPLL</button>
+    <span id="solve-stats" style="font-family: ui-monospace, monospace; font-size: 0.85rem; color: var(--accent);"></span>
+  </div>
+
+  <section id="view-canvas" class="view active">
+    <div class="panel">
+      <div id="puzzle-container"></div>
+    </div>
+  </section>
+
+  <section id="view-trace" class="view">
+    <div class="panel">
+      <table>
+        <thead><tr><th>Step</th><th>Event</th><th>Depth</th><th>Var</th><th>Val</th><th>Clause</th></tr></thead>
+        <tbody id="trace-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="view-cnf" class="view">
+    <div class="panel">
+      <p style="margin-top:0; color:var(--muted); font-size:0.85rem;">Showing first 60 CNF clauses.</p>
+      <div id="cnf-list" style="font-family: ui-monospace, monospace; font-size: 0.82rem;"></div>
+    </div>
+  </section>
+
+  <script>
+    let presets = {};
+    let currentKey = 'sudoku_4x4';
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.view).classList.add('active');
+      });
+    });
+
+    function renderPuzzle(preset, solution) {
+      const container = document.getElementById('puzzle-container');
+      container.innerHTML = '';
+      if (preset.mode === 'sudoku') {
+        const orig = preset.payload.grid;
+        const n = orig.length;
+        const gridEl = document.createElement('div');
+        gridEl.className = 'sudoku-grid';
+        gridEl.style.gridTemplateColumns = `repeat(${n}, 36px)`;
+        for (let r = 0; r < n; r++) {
+          for (let c = 0; c < n; c++) {
+            const cell = document.createElement('div');
+            const isClue = orig[r][c] > 0;
+            const val = solution ? solution[r][c] : orig[r][c];
+            cell.className = `cell ${isClue ? 'clue' : (solution ? 'solved' : '')}`;
+            cell.textContent = val > 0 ? val : '';
+            gridEl.appendChild(cell);
+          }
+        }
+        container.appendChild(gridEl);
+      } else {
+        const numNodes = preset.payload.num_nodes;
+        const edges = preset.payload.edges;
+        const colors = ['#38bdf8', '#4ade80', '#fbbf24'];
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('width', '360');
+        svg.setAttribute('height', '300');
+        const coords = [];
+        for (let i = 0; i < numNodes; i++) {
+          const a = (i / numNodes) * Math.PI * 2 - Math.PI / 2;
+          coords.push([180 + 100 * Math.cos(a), 150 + 100 * Math.sin(a)]);
+        }
+        edges.forEach(([u, v]) => {
+          const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+          line.setAttribute('x1', coords[u][0]);
+          line.setAttribute('y1', coords[u][1]);
+          line.setAttribute('x2', coords[v][0]);
+          line.setAttribute('y2', coords[v][1]);
+          line.setAttribute('stroke', '#475569');
+          line.setAttribute('stroke-width', '2');
+          svg.appendChild(line);
+        });
+        coords.forEach(([x, y], i) => {
+          const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          circle.setAttribute('cx', x);
+          circle.setAttribute('cy', y);
+          circle.setAttribute('r', '18');
+          circle.setAttribute('fill', solution ? colors[solution[i]] : '#334155');
+          svg.appendChild(circle);
+          const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          text.setAttribute('x', x);
+          text.setAttribute('y', y + 5);
+          text.setAttribute('text-anchor', 'middle');
+          text.setAttribute('fill', '#0f172a');
+          text.setAttribute('font-weight', 'bold');
+          text.textContent = i;
+          svg.appendChild(text);
+        });
+        container.appendChild(svg);
+      }
+    }
+
+    async function solveCurrent() {
+      const preset = presets[currentKey];
+      const res = await fetch('/api/solve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: preset.mode, payload: preset.payload, max_steps: 5000 })
+      });
+      const data = await res.json();
+      const s = data.stats;
+      document.getElementById('solve-stats').textContent =
+        `Status: ${data.status} | Vars: ${s.vars} | Clauses: ${s.clauses} | Decisions: ${s.decisions} | UnitProps: ${s.propagations} | Conflicts: ${s.conflicts}`;
+
+      renderPuzzle(preset, data.solution);
+
+      const traceBody = document.getElementById('trace-body');
+      traceBody.innerHTML = '';
+      data.trace.forEach(t => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${t.step}</td><td class="ev-${t.event}">${t.event}</td><td>${t.depth}</td><td>${t.var ?? '-'}</td><td>${t.val ?? '-'}</td><td>${t.clause ? JSON.stringify(t.clause) : '-'}</td>`;
+        traceBody.appendChild(tr);
+      });
+
+      const cnfList = document.getElementById('cnf-list');
+      cnfList.innerHTML = data.clauses_preview.map((c, idx) => `<div>C${idx + 1}: (${c.join(' ∨ ')})</div>`).join('');
+    }
+
+    document.getElementById('btn-solve').addEventListener('click', solveCurrent);
+
+    async function init() {
+      const res = await fetch('/api/presets');
+      const data = await res.json();
+      presets = data.presets;
+      const sel = document.getElementById('preset-select');
+      for (const [k, v] of Object.entries(presets)) {
+        const opt = document.createElement('option');
+        opt.value = k;
+        opt.textContent = v.title;
+        sel.appendChild(opt);
+      }
+      sel.addEventListener('change', () => {
+        currentKey = sel.value;
+        solveCurrent();
+      });
+      await solveCurrent();
+    }
+    init();
+  </script>
+</body>
+</html>
