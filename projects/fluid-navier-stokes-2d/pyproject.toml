@@ -1,0 +1,9 @@
+[project]
+name = "fluid-navier-stokes-2d"
+version = "1.0.0"
+description = "2D Eulerian Stable Fluids Navier-Stokes solver with Poisson pressure projection, advection, and vorticity"
+requires-python = ">=3.10"
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+]

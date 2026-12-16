@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fluid Navier-Stokes 2D</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #4ade80;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+    h1 { margin: 0; font-size: 1.25rem; }
+    .tabs { display: flex; gap: 8px; }
+    button {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    button.active { background: var(--accent); color: #0f172a; font-weight: 600; border-color: var(--accent); }
+    button.primary { background: var(--green); color: #0f172a; font-weight: 600; border-color: var(--green); }
+    .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+    select, input {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 6px;
+    }
+    .view { display: none; }
+    .view.active { display: block; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      overflow: auto;
+    }
+    canvas { background: #020617; border: 1px solid var(--border); border-radius: 6px; display: block; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>2D Stable Fluids (Navier-Stokes)</h1>
+    <div class="tabs">
+      <button class="tab-btn active" data-view="view-dye">1. Dye &amp; Obstacles</button>
+      <button class="tab-btn" data-view="view-vel">2. Velocity &amp; Vorticity</button>
+      <button class="tab-btn" data-view="view-stats">3. Solver Telemetry</button>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <label>Preset:</label>
+    <select id="preset-select"></select>
+    <button id="btn-init">Reset</button>
+    <button id="btn-step" class="primary">Step +1</button>
+    <button id="btn-play">Auto-Run</button>
+    <span id="fluid-stats" style="font-family: ui-monospace, monospace; font-size: 0.82rem; color: var(--accent);"></span>
+  </div>
+
+  <section id="view-dye" class="view active">
+    <div class="panel">
+      <p style="margin-top:0; color:var(--muted); font-size:0.85rem;">Click canvas to inject dye &amp; velocity.</p>
+      <canvas id="dye-canvas" width="384" height="384"></canvas>
+    </div>
+  </section>
+
+  <section id="view-vel" class="view">
+    <div class="panel">
+      <canvas id="vel-canvas" width="384" height="384"></canvas>
+    </div>
+  </section>
+
+  <section id="view-stats" class="view">
+    <div class="panel">
+      <pre id="stats-json" style="margin:0; font-family: ui-monospace, monospace; font-size: 0.85rem;"></pre>
+    </div>
+  </section>
+
+  <script>
+    let fluidState = null;
+    let timer = null;
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.view).classList.add('active');
+      });
+    });
+
+    function drawDye() {
+      if (!fluidState) return;
+      const canvas = document.getElementById('dye-canvas');
+      const ctx = canvas.getContext('2d');
+      const n = fluidState.size;
+      const cell = canvas.width / n;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      for (let r = 0; r < n; r++) {
+        for (let c = 0; c < n; c++) {
+          if (fluidState.obstacles[r][c]) {
+            ctx.fillStyle = '#475569';
+          } else {
+            const d = Math.min(1, Math.max(0, fluidState.density[r][c]));
+            const lum = Math.round(d * 255);
+            ctx.fillStyle = `rgb(${Math.round(lum * 0.2)}, ${Math.round(lum * 0.75)}, ${lum})`;
+          }
+          ctx.fillRect(c * cell, r * cell, Math.ceil(cell), Math.ceil(cell));
+        }
+      }
+    }
+
+    function drawVel(vorticity) {
+      if (!fluidState) return;
+      const canvas = document.getElementById('vel-canvas');
+      const ctx = canvas.getContext('2d');
+      const n = fluidState.size;
+      const cell = canvas.width / n;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      for (let r = 0; r < n; r++) {
+        for (let c = 0; c < n; c++) {
+          const w = vorticity ? vorticity[r][c] : 0;
+          const intensity = Math.min(255, Math.round(Math.abs(w) * 40));
+          ctx.fillStyle = w >= 0 ? `rgba(56, 189, 248, ${intensity / 255})` : `rgba(248, 113, 113, ${intensity / 255})`;
+          ctx.fillRect(c * cell, r * cell, cell, cell);
+
+          const u = fluidState.u[r][c];
+          const v = fluidState.v[r][c];
+          const cx = (c + 0.5) * cell, cy = (r + 0.5) * cell;
+          ctx.strokeStyle = '#e2e8f0';
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(cx + u * 4, cy + v * 4);
+          ctx.stroke();
+        }
+      }
+    }
+
+    async function initFluid() {
+      const preset = document.getElementById('preset-select').value;
+      const res = await fetch('/api/init', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ preset, size: 24 })
+      });
+      fluidState = (await res.json()).state;
+      drawDye();
+      drawVel(null);
+    }
+
+    async function stepFluid(impulse = null) {
+      const res = await fetch('/api/step', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ state: fluidState, dt: 0.05, viscosity: 0.001, diffusion: 0.001, steps: 1, impulse })
+      });
+      const data = await res.json();
+      fluidState = data.state;
+      document.getElementById('fluid-stats').textContent =
+        `Max Div: ${data.stats.max_divergence} | KE: ${data.stats.kinetic_energy}`;
+      document.getElementById('stats-json').textContent = JSON.stringify(data.stats, null, 2);
+      drawDye();
+      drawVel(data.vorticity);
+    }
+
+    document.getElementById('btn-init').addEventListener('click', initFluid);
+    document.getElementById('btn-step').addEventListener('click', () => stepFluid());
+    document.getElementById('btn-play').addEventListener('click', (e) => {
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+        e.target.textContent = 'Auto-Run';
+      } else {
+        timer = setInterval(() => stepFluid(), 150);
+        e.target.textContent = 'Stop';
+      }
+    });
+    document.getElementById('dye-canvas').addEventListener('click', (e) => {
+      const rect = e.target.getBoundingClientRect();
+      const n = fluidState.size;
+      const c = Math.floor(((e.clientX - rect.left) / rect.width) * n);
+      const r = Math.floor(((e.clientY - rect.top) / rect.height) * n);
+      stepFluid({ r, c, du: 3.0, dv: 0.0, dd: 2.0 });
+    });
+
+    async function init() {
+      const res = await fetch('/api/presets');
+      const data = await res.json();
+      const sel = document.getElementById('preset-select');
+      for (const [k, v] of Object.entries(data.presets)) {
+        const opt = document.createElement('option');
+        opt.value = k;
+        opt.textContent = v.title;
+        sel.appendChild(opt);
+      }
+      sel.addEventListener('change', initFluid);
+      await initFluid();
+    }
+    init();
+  </script>
+</body>
+</html>
