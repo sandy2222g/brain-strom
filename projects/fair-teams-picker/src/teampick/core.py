@@ -16,7 +16,10 @@ class TeamError(ValueError):
 
 
 def load() -> dict[str, Any]:
-    return json.loads(DATA.read_text())
+    try:
+        return json.loads(DATA.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as err:
+        raise TeamError(f"failed to load sample players: {err}") from err
 
 
 def _validate(players: list[dict[str, Any]]) -> None:
@@ -24,11 +27,16 @@ def _validate(players: list[dict[str, Any]]) -> None:
         raise TeamError("need an even number of players, at least 2")
     if len(players) > MAX_PLAYERS:
         raise TeamError(f"at most {MAX_PLAYERS} players")
+    for p in players:
+        name = p.get("name")
+        if not isinstance(name, str) or not name.strip():
+            raise TeamError("player name must be a non-empty string")
+        sk = p.get("skill")
+        if isinstance(sk, bool) or not isinstance(sk, int) or not 1 <= sk <= 10:
+            raise TeamError("skill must be an integer between 1 and 10")
     names = [p["name"] for p in players]
     if len(set(names)) != len(names):
         raise TeamError("player names must be unique")
-    if any(not 1 <= int(p["skill"]) <= 10 for p in players):
-        raise TeamError("skill must be between 1 and 10")
 
 
 def _ok(team: set[str], apart: list[list[str]], together: list[list[str]]) -> bool:
@@ -46,6 +54,8 @@ def split(
     names = sorted(p["name"] for p in players)
     skill = {p["name"]: int(p["skill"]) for p in players}
     for pair in apart + together:
+        if len(pair) != 2 or pair[0] == pair[1]:
+            raise TeamError(f"rule must be a pair of distinct players: {pair}")
         if any(n not in skill for n in pair):
             raise TeamError(f"unknown player in rule {pair}")
     half, first, best = len(names) // 2, names[0], None

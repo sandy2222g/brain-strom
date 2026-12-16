@@ -82,3 +82,23 @@ def test_api():
     assert r["best"]["gap"] == 1 and r["captains_pick"]["gap"] == 5 and r["captains_broken_rules"]
     assert c.get("/").status_code == 200
     assert c.post("/split", json={"players": []}).status_code == 422
+
+
+def test_invalid_rule_arity_and_self_pair():
+    with pytest.raises(TeamError):
+        split(P, [["Aiden"]])
+    with pytest.raises(TeamError):
+        split(P, [["Aiden", "Aiden"]])
+
+
+def test_rejects_bool_float_and_blank_names():
+    with pytest.raises(TeamError):
+        split([{"name": "  ", "skill": 5}, {"name": "b", "skill": 5}])
+    with pytest.raises(TeamError):
+        split([{"name": "a", "skill": True}, {"name": "b", "skill": 5}])
+
+
+def test_index_safety_and_error_handling():
+    html = c.get("/").text
+    assert "--grass:#1b5e20" in html and "AbortController" in html
+    assert 'role="alert"' in html and "createElement" in html
