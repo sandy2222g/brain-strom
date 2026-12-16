@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -18,8 +19,8 @@ TRAIN, TEST = split(TRIPS)
 
 
 class PlanIn(BaseModel):
-    arrive_hour: float = Field(ge=5, le=23)
-    confidence: float = Field(default=0.9, gt=0.5, lt=0.999)
+    arrive_hour: float = Field(ge=5, le=23, allow_inf_nan=False)
+    confidence: float = Field(default=0.9, gt=0.5, lt=0.999, allow_inf_nan=False)
 
 
 app = FastAPI(title="Commute Leave-Time Planner", version="1.0.0")
@@ -46,8 +47,8 @@ def plan(body: PlanIn) -> dict[str, Any]:
     }
 
 
-@app.get("/calibration")
-def calibration() -> dict[str, Any]:
+@lru_cache(maxsize=1)
+def _calibration_cache() -> dict[str, Any]:
     levels = [0.5, 0.7, 0.8, 0.9, 0.95]
     return {
         "levels": [{"target": q, "actual": round(on_time_rate(TRAIN, TEST, q), 3)} for q in levels],
@@ -57,9 +58,17 @@ def calibration() -> dict[str, Any]:
     }
 
 
+@app.get("/calibration")
+def calibration() -> dict[str, Any]:
+    return _calibration_cache()
+
+
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(ROOT / "static" / "index.html")
+    index_path = ROOT / "static" / "index.html"
+    if not index_path.is_file():
+        raise HTTPException(404, "index.html not found")
+    return FileResponse(index_path)
 
 
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
