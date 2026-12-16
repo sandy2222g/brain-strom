@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import itertools
 import json
+import math
 from pathlib import Path
 from typing import Any
 
@@ -17,8 +18,11 @@ class CouponError(ValueError):
 
 
 def load() -> dict[str, Any]:
-    data: dict[str, Any] = json.loads(DATA.read_text())
-    return data
+    try:
+        data: dict[str, Any] = json.loads(DATA.read_text(encoding="utf-8"))
+        return data
+    except (OSError, json.JSONDecodeError) as err:
+        raise CouponError(f"failed to load sample coupons: {err}") from err
 
 
 def cents(x: float) -> int:
@@ -30,11 +34,23 @@ def _coupons(raw: list[dict[str, Any]]) -> list[dict[str, Any]]:
         raise CouponError(f"at most {MAX_COUPONS} coupons")
     out = []
     for c in raw:
+        code = c.get("code")
+        if not isinstance(code, str) or not code.strip():
+            raise CouponError("coupon code must be a non-empty string")
         if c["kind"] not in KINDS:
             raise CouponError(f"unknown coupon kind: {c['kind']}")
-        if c["value"] < 0 or c["min_spend"] < 0 or (c["kind"] == "percent" and c["value"] > 100):
-            raise CouponError(f"bad value in {c['code']}")
-        out.append({**c, "max_off_c": cents(c["max_off"]) if c.get("max_off") else None})
+        val, min_sp = float(c["value"]), float(c["min_spend"])
+        max_off = c.get("max_off")
+        if (
+            not math.isfinite(val)
+            or not math.isfinite(min_sp)
+            or val < 0
+            or min_sp < 0
+            or (c["kind"] == "percent" and val > 100)
+            or (max_off is not None and (not math.isfinite(float(max_off)) or float(max_off) < 0))
+        ):
+            raise CouponError(f"bad value in {code}")
+        out.append({**c, "code": code, "max_off_c": cents(float(max_off)) if max_off else None})
     if len({c["code"] for c in out}) != len(out):
         raise CouponError("coupon codes must be unique")
     return out
@@ -79,8 +95,8 @@ def _report(subtotal_c: int, shipping_c: int, combo: list[dict[str, Any]]) -> di
 
 def best(subtotal: float, shipping: float, raw: list[dict[str, Any]]) -> dict[str, Any]:
     """Try every subset (at most 2^14), keep the valid one with the lowest total; ties prefer fewer coupons."""
-    if subtotal < 0 or shipping < 0:
-        raise CouponError("subtotal and shipping cannot be negative")
+    if not math.isfinite(subtotal) or not math.isfinite(shipping) or subtotal < 0 or shipping < 0:
+        raise CouponError("subtotal and shipping must be finite and non-negative")
     s, sh, coupons = cents(subtotal), cents(shipping), _coupons(raw)
     winner: tuple[int, int, list[dict[str, Any]]] = (s + sh, 0, [])
     for r in range(1, len(coupons) + 1):

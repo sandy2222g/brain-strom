@@ -88,6 +88,24 @@ def test_api():
 def test_index_has_error_texts_live_region_and_dark_scheme():
     page = c.get("/").text
     assert "Could not work out the best coupons" in page
+
+
+def test_non_finite_and_empty_code_rejected():
+    with pytest.raises(CouponError):
+        best(float("nan"), 0, [])
+    with pytest.raises(CouponError):
+        best(10, 0, [cp("  ", "fixed", 1)])
+
+
+def test_api_coupon_validation():
+    bad = {"subtotal": 10, "shipping": 0, "coupons": [{"code": "", "kind": "fixed", "value": 1, "min_spend": 0, "group": "a"}]}
+    assert c.post("/choose", json=bad).status_code == 422
+
+
+def test_index_contrast_labels_and_overflow():
+    html = c.get("/").text
+    assert "color:#1a1a1a" in html and "overflow-x:auto" in html
+    assert '<label for="s">' in html and "AbortController" in html
     assert "Could not load the sample cart" in page
     assert 'id="r" role="status"' in page
     assert "prefers-color-scheme: dark" in page
