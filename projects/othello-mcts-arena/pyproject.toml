@@ -1,0 +1,9 @@
+[project]
+name = "othello-mcts-arena"
+version = "1.0.0"
+description = "8x8 Othello/Reversi arena with Alpha-Beta Minimax and UCB1 Monte Carlo Tree Search"
+requires-python = ">=3.10"
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+]

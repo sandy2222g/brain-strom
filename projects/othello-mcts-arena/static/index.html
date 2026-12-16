@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Othello MCTS Arena</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #4ade80;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+    h1 { margin: 0; font-size: 1.25rem; }
+    .tabs { display: flex; gap: 8px; }
+    button {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    button.active { background: var(--accent); color: #0f172a; font-weight: 600; border-color: var(--accent); }
+    button.primary { background: var(--green); color: #0f172a; font-weight: 600; border-color: var(--green); }
+    .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+    select {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 6px;
+    }
+    .view { display: none; }
+    .view.active { display: block; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      overflow: auto;
+    }
+    .board { display: inline-grid; grid-template-columns: repeat(8, 44px); gap: 2px; background: #0f172a; padding: 4px; border-radius: 6px; }
+    .cell {
+      width: 44px;
+      height: 44px;
+      background: #14532d;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .disc-1 { width: 32px; height: 32px; border-radius: 50%; background: #020617; border: 2px solid #475569; }
+    .disc-2 { width: 32px; height: 32px; border-radius: 50%; background: #f8fafc; }
+    .hint { width: 12px; height: 12px; border-radius: 50%; background: rgba(56, 189, 248, 0.55); }
+    table { width: 100%; border-collapse: collapse; font-family: ui-monospace, monospace; font-size: 0.82rem; }
+    th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Othello MCTS &amp; Alpha-Beta Arena</h1>
+    <div class="tabs">
+      <button class="tab-btn active" data-view="view-board">1. 8x8 Othello Board</button>
+      <button class="tab-btn" data-view="view-search">2. Search Inspector</button>
+      <button class="tab-btn" data-view="view-timeline">3. Score Timeline</button>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <label>Preset:</label>
+    <select id="preset-select"></select>
+    <label>Engine:</label>
+    <select id="engine-select">
+      <option value="alphabeta" selected>Alpha-Beta (d=3)</option>
+      <option value="mcts">MCTS (60 iters)</option>
+    </select>
+    <button id="btn-ai" class="primary">AI Move</button>
+    <span id="score-info" style="font-family: ui-monospace, monospace; font-size: 0.85rem; color: var(--accent);"></span>
+  </div>
+
+  <section id="view-board" class="view active">
+    <div class="panel">
+      <div id="board" class="board"></div>
+    </div>
+  </section>
+
+  <section id="view-search" class="view">
+    <div class="panel">
+      <table>
+        <thead><tr><th>Move</th><th>Score / Visits</th><th>Win Rate</th></tr></thead>
+        <tbody id="cand-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="view-timeline" class="view">
+    <div class="panel">
+      <pre id="timeline-out" style="margin:0; font-family: ui-monospace, monospace; font-size: 0.85rem;"></pre>
+    </div>
+  </section>
+
+  <script>
+    let board = [];
+    let player = 1;
+    let legalMoves = [];
+    let history = [];
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.view).classList.add('active');
+      });
+    });
+
+    function renderBoard(scores) {
+      document.getElementById('score-info').textContent =
+        `Turn: ${player === 1 ? 'Black' : 'White'} | Black: ${scores.black} | White: ${scores.white}`;
+      const legalSet = new Set(legalMoves.map(m => `${m[0]},${m[1]}`));
+      const el = document.getElementById('board');
+      el.innerHTML = '';
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const cell = document.createElement('div');
+          cell.className = 'cell';
+          const v = board[r][c];
+          if (v === 1) cell.innerHTML = '<div class="disc-1"></div>';
+          else if (v === 2) cell.innerHTML = '<div class="disc-2"></div>';
+          else if (legalSet.has(`${r},${c}`)) cell.innerHTML = '<div class="hint"></div>';
+          el.appendChild(cell);
+        }
+      }
+    }
+
+    async function refreshMoves() {
+      const res = await fetch('/api/moves', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ board, player })
+      });
+      const data = await res.json();
+      legalMoves = data.legal_moves;
+      renderBoard(data.scores);
+    }
+
+    async function aiMove() {
+      const engine = document.getElementById('engine-select').value;
+      const res = await fetch('/api/ai-move', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ board, player, engine, depth_or_iters: engine === 'mcts' ? 60 : 3, seed: 42 })
+      });
+      const data = await res.json();
+      if (data.move) {
+        board = data.new_board;
+        history.push(`P${player} (${engine}) -> (${data.move[0]},${data.move[1]}) | B=${data.stats.black} W=${data.stats.white}`);
+        player = 3 - player;
+        legalMoves = data.legal_moves;
+        renderBoard(data.stats);
+        document.getElementById('cand-body').innerHTML = data.candidates
+          .map(c => `<tr><td>(${c.move[0]}, ${c.move[1]})</td><td>${c.score ?? c.visits}</td><td>${c.win_rate ?? '-'}</td></tr>`)
+          .join('');
+        document.getElementById('timeline-out').textContent = history.join('\n');
+      }
+    }
+
+    document.getElementById('btn-ai').addEventListener('click', aiMove);
+
+    async function init() {
+      const res = await fetch('/api/presets');
+      const data = await res.json();
+      const sel = document.getElementById('preset-select');
+      for (const [k, v] of Object.entries(data.presets)) {
+        const opt = document.createElement('option');
+        opt.value = k;
+        opt.textContent = v.title;
+        sel.appendChild(opt);
+      }
+      const load = (k) => {
+        const p = data.presets[k];
+        board = p.board.map(r => [...r]);
+        player = p.player;
+        history = [];
+        refreshMoves();
+      };
+      sel.addEventListener('change', () => load(sel.value));
+      load('opening');
+    }
+    init();
+  </script>
+</body>
+</html>
