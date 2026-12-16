@@ -22,8 +22,11 @@ class SearchError(ValueError):
 
 
 def load() -> dict[str, Any]:
-    data: dict[str, Any] = json.loads(DATA.read_text())
-    return data
+    try:
+        data: dict[str, Any] = json.loads(DATA.read_text(encoding="utf-8"))
+        return data
+    except (OSError, json.JSONDecodeError) as err:
+        raise SearchError(f"failed to load FAQs: {err}") from err
 
 
 def stem(word: str) -> str:
@@ -55,6 +58,8 @@ class Index:
         return {w: x / norm for w, x in v.items()} if norm else {}
 
     def search(self, query: str, k: int = 3) -> list[dict[str, Any]]:
+        if k < 1:
+            raise SearchError("k must be at least 1")
         q = self._vector(Counter(tokens(query)))
         if not q:
             raise SearchError("no recognisable words in the query")
@@ -79,6 +84,8 @@ def evaluate() -> dict[str, float | int]:
     data = load()
     idx = Index(data["faqs"])
     qs = data["queries"]
+    if not qs:
+        raise SearchError("no evaluation queries")
 
     def score(rank: Any) -> tuple[float, float, float]:
         top1 = top3 = mrr = 0.0
