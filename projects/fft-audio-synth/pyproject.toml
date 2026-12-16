@@ -1,0 +1,9 @@
+[project]
+name = "fft-audio-synth"
+version = "1.0.0"
+description = "Radix-2 Cooley-Tukey FFT/IFFT audio synthesizer, frequency-domain filter, and STFT spectrogram workbench"
+requires-python = ">=3.10"
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+]
