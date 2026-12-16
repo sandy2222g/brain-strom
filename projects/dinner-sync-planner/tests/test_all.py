@@ -106,7 +106,8 @@ def test_duplicate_dish_and_empty_span():
 
 
 def test_api_empty_dish_name_rejected():
-    bad = {"capacity": {"hands": 1}, "dishes": [{"name": "", "steps": [{"step": "y", "minutes": 5, "resource": "hands"}]}]}
+    step = {"step": "y", "minutes": 5, "resource": "hands"}
+    bad = {"capacity": {"hands": 1}, "dishes": [{"name": "", "steps": [step]}]}
     assert c.post("/plan", json=bad).status_code == 422
 
 
