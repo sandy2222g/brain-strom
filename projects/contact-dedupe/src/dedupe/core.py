@@ -86,7 +86,11 @@ class UnionFind:
 
 def find_duplicates(contacts: list[Contact], threshold: float = 0.8) -> list[list[int]]:
     """Clusters of ids (size > 1) judged to be the same person."""
+    if not 0 <= threshold <= 1:
+        raise ValueError("threshold must be between 0 and 1")
     by_id = {c.id: c for c in contacts}
+    if len(by_id) != len(contacts):
+        raise ValueError("contact ids must be unique")
     index = {c.id: i for i, c in enumerate(contacts)}
     uf = UnionFind(len(contacts))
     seen: set[tuple[int, int]] = set()
@@ -105,6 +109,8 @@ def find_duplicates(contacts: list[Contact], threshold: float = 0.8) -> list[lis
 
 def merge(cluster: list[Contact]) -> Contact:
     """Keep the longest name, first phone and first email seen in the cluster."""
+    if not cluster:
+        raise ValueError("cluster must not be empty")
     name = max((c.name for c in cluster), key=lambda n: (len(norm_name(n)), n))
     phone = next((c.phone for c in cluster if c.phone), "")
     email = next((c.email.lower() for c in cluster if c.email), "")
