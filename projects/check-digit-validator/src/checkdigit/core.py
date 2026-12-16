@@ -32,7 +32,10 @@ def luhn_valid(s: str) -> bool:
 
 
 def luhn_complete(body: str) -> str:
-    return next(body + str(d) for d in range(10) if luhn_valid(body + str(d)))
+    cleaned = clean(body)
+    if not cleaned.isdigit():
+        raise CheckError("body must contain only digits")
+    return next(cleaned + str(d) for d in range(10) if luhn_valid(cleaned + str(d)))
 
 
 def isbn10_valid(s: str) -> bool:
@@ -92,6 +95,8 @@ def corrupt(value: str, kind: str, rng: random.Random) -> str | None:
     chars = list(value)
     idx = [i for i, c in enumerate(chars) if c.isdigit()]
     if kind == "substitution":
+        if not idx:
+            return None
         i = rng.choice(idx)
         chars[i] = rng.choice([d for d in "0123456789" if d != chars[i]])
     elif kind == "transposition":

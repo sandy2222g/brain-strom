@@ -3,7 +3,7 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
 
 from .core import SCHEMES, CheckError, clean, experiment, validate
@@ -41,7 +41,7 @@ def examples() -> dict[str, object]:
 
 
 @app.get("/experiment")
-def run(trials: int = 4000) -> dict[str, object]:
+def run(trials: int = Query(4000, ge=200, le=50000)) -> dict[str, object]:
     try:
         return {"trials": trials, "rates": cached(trials)}
     except CheckError as e:
@@ -50,4 +50,7 @@ def run(trials: int = 4000) -> dict[str, object]:
 
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(STATIC / "index.html")
+    index_path = STATIC / "index.html"
+    if not index_path.is_file():
+        raise HTTPException(404, "index.html not found")
+    return FileResponse(index_path)
