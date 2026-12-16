@@ -75,7 +75,11 @@ def test_non_finite_and_negative_tariff_rejected():
     with pytest.raises(PowerError):
         kwh_per_month({"name": "x", "watts": float("nan"), "hours_per_day": 1, "peak_share": 0.5}, 30)
     with pytest.raises(PowerError):
-        cost({"name": "x", "watts": 100, "hours_per_day": 1, "peak_share": 0.5}, 30, {"peak": -1, "off_peak": 1, "flat": 1})
+        cost(
+            {"name": "x", "watts": 100, "hours_per_day": 1, "peak_share": 0.5},
+            30,
+            {"peak": -1, "off_peak": 1, "flat": 1},
+        )
 
 
 def test_zero_hours_and_zero_rate_report():
@@ -88,9 +92,10 @@ def test_zero_hours_and_zero_rate_report():
 
 
 def test_api_tariff_validation_and_missing_keys():
-    bad = {"tariff": {"peak": -0.1, "off_peak": 0.1, "flat": 0.1}, "appliances": [{"name": "x", "watts": 10, "hours_per_day": 1, "peak_share": 0.5}]}
+    app_row = {"name": "x", "watts": 10, "hours_per_day": 1, "peak_share": 0.5}
+    bad = {"tariff": {"peak": -0.1, "off_peak": 0.1, "flat": 0.1}, "appliances": [app_row]}
     assert c.post("/report", json=bad).status_code == 422
-    missing = {"tariff": {"peak": 0.1, "off_peak": 0.1}, "appliances": [{"name": "x", "watts": 10, "hours_per_day": 1, "peak_share": 0.5}]}
+    missing = {"tariff": {"peak": 0.1, "off_peak": 0.1}, "appliances": [app_row]}
     assert c.post("/report", json=missing).status_code == 422
 
 
