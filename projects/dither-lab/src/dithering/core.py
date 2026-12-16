@@ -39,9 +39,15 @@ def ordered(img: Image) -> Bits:
     return [[int(v > (BAYER4[y % 4][x % 4] + 0.5) / 16) for x, v in enumerate(row)] for y, row in enumerate(img)]
 
 
+def _check_img(img: Image) -> tuple[int, int]:
+    if not img or not img[0] or len({len(r) for r in img}) != 1:
+        raise DitherError("image must be non-empty and rectangular")
+    return len(img), len(img[0])
+
+
 def _diffuse(img: Image, taps: list[tuple[int, int, float]]) -> Bits:
     """Push each pixel's rounding error onto neighbours that are not yet decided."""
-    h, w = len(img), len(img[0])
+    h, w = _check_img(img)
     buf = [row[:] for row in img]
     out = [[0] * w for _ in range(h)]
     for y in range(h):
@@ -67,6 +73,7 @@ def atkinson(img: Image) -> Bits:
 
 
 def dither(img: Image, method: str) -> Bits:
+    _check_img(img)
     fn = {"threshold": threshold, "ordered": ordered, "floyd-steinberg": floyd_steinberg, "atkinson": atkinson}
     if method not in fn:
         raise DitherError(f"method must be one of {', '.join(METHODS)}")
@@ -76,7 +83,9 @@ def dither(img: Image, method: str) -> Bits:
 def blur_error(img: Image, bits: Bits, k: int = 5) -> float:
     """Mean gap between k x k window averages, every window position: how different the two look from far away.
     k = 5 on purpose: a window of 4 would line up with the 4 x 4 Bayer tile and flatter that method."""
-    h, w = len(img), len(img[0])
+    h, w = _check_img(img)
+    if k < 1 or k > min(h, w):
+        raise DitherError("k must be within 1..min(height, width)")
     tot, cnt = 0.0, 0
     for y in range(h - k + 1):
         for x in range(w - k + 1):
@@ -88,7 +97,8 @@ def blur_error(img: Image, bits: Bits, k: int = 5) -> float:
 
 
 def brightness_gap(img: Image, bits: Bits) -> float:
-    n = len(img) * len(img[0])
+    h, w = _check_img(img)
+    n = h * w
     return abs(sum(map(sum, img)) - sum(map(sum, bits))) / n
 
 
