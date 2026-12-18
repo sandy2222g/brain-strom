@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BVH Raytracer Studio</title>
+<style>
+:root{--bg:#0b0f14;--card:#151c24;--ink:#e6edf3;--mut:#8b9bb0;--acc:#38bdf8;--line:#263241}
+@media(prefers-color-scheme:light){:root{--bg:#f4f7fa;--card:#ffffff;--ink:#0f172a;--mut:#475569;--acc:#0284c7;--line:#cbd5e1}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 ui-monospace,Consolas,monospace}
+main{max-width:980px;margin:0 auto;padding:24px 16px 56px}
+h1{margin:0 0 6px;font-size:26px}h1 span{color:var(--acc)}.sub{color:var(--mut);margin:0 0 18px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;align-items:center}
+select,button,label{font:inherit}select,button{padding:7px 14px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);cursor:pointer}
+.tab[aria-selected=true],#go{background:var(--acc);color:#fff;border-color:var(--acc)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;overflow-x:auto}
+canvas{width:100%;max-width:480px;image-rendering:pixelated;border:1px solid var(--line);display:block}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left}
+</style></head><body><main>
+<h1>BVH Raytracer <span>Studio</span></h1>
+<p class="sub">Whitted-style raytracer with BVH AABB hierarchy and traversal telemetry.</p>
+<div class="row">
+  <select id="preset" aria-label="Scene preset"></select>
+  <label><input type="checkbox" id="bvh" checked> Use BVH</label>
+  <button id="go">Render</button>
+  <button class="tab" data-v="img" aria-selected="true">1. Raytraced Image</button>
+  <button class="tab" data-v="bvh" aria-selected="false">2. BVH Nodes</button>
+  <button class="tab" data-v="stats" aria-selected="false">3. Telemetry</button>
+</div>
+<div class="panel" id="view" role="status" aria-live="polite"></div>
+</main><script>
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let PRESETS={},LAST=null,view='img';
+function show(){
+  if(!LAST)return;
+  const box=$('view');
+  if(view==='img'){
+    box.innerHTML=`<canvas id="cv" width="${LAST.width}" height="${LAST.height}"></canvas>`;
+    const ctx=$('cv').getContext('2d'),im=ctx.createImageData(LAST.width,LAST.height);
+    LAST.pixels_rgb.forEach((p,i)=>{im.data[i*4]=p[0];im.data[i*4+1]=p[1];im.data[i*4+2]=p[2];im.data[i*4+3]=255});
+    ctx.putImageData(im,0,0);
+  }else if(view==='bvh'){
+    box.innerHTML=`<table><thead><tr><th>Depth</th><th>Leaf</th><th>Min</th><th>Max</th></tr></thead><tbody>${LAST.bvh_nodes.map(n=>`<tr><td>${n.depth}</td><td>${n.leaf?'YES':'no'}</td><td>${esc(JSON.stringify(n.min))}</td><td>${esc(JSON.stringify(n.max))}</td></tr>`).join('')}</tbody></table>`;
+  }else{
+    const s=LAST.stats;
+    box.innerHTML=`<p><b>Spheres:</b> ${s.spheres}</p><p><b>Ray-Box Tests:</b> ${s.ray_box_tests}</p><p><b>Ray-Primitive Tests:</b> ${s.ray_prim_tests}</p>`;
+  }
+}
+async function run(){
+  const sc=PRESETS[$('preset').value];if(!sc)return;
+  const r=await fetch('/render',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scene:sc,width:80,height:60,max_bounces:2,use_bvh:$('bvh').checked})});
+  LAST=await r.json();show();
+}
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{view=b.dataset.v;document.querySelectorAll('.tab').forEach(x=>x.setAttribute('aria-selected',String(x===b)));show()});
+$('go').onclick=run;$('preset').onchange=run;$('bvh').onchange=run;
+fetch('/presets').then(r=>r.json()).then(d=>{PRESETS=d.presets;$('preset').innerHTML=Object.keys(PRESETS).map(k=>`<option value="${esc(k)}">${esc(k)}</option>`).join('');run()});
+</script></body></html>

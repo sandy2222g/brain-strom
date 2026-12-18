@@ -1,0 +1,9 @@
+[project]
+name = "bvh-raytracer-studio"
+version = "1.0.0"
+description = "Interactive BVH AABB raytracer with Phong shading, reflections, and traversal telemetry"
+requires-python = ">=3.10"
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+]
