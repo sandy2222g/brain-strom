@@ -8,6 +8,7 @@ rest, never choosing two items of the same exclusive group (one tent, one sleepi
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -30,7 +31,7 @@ class Trip:
     rain_chance: float = 0.3
     sun: bool = True
     bugs: bool = False
-    limit_kg: float = 9.0  # total carried weight limit per person, including food and water
+    limit_kg: float = 9.0  # total carried weight limit for `people`, including food and water
 
     def validate(self) -> None:
         if not 1 <= self.days <= 14:
@@ -71,22 +72,41 @@ class Pack:
 
 
 def load_gear(path: Path) -> list[Item]:
-    df = pd.read_csv(path).fillna("")
+    try:
+        df = pd.read_csv(path).fillna("")
+    except (OSError, pd.errors.ParserError, ValueError) as exc:
+        raise PackError(f"failed to load gear: {exc}") from exc
     need = {"id", "name", "category", "weight_g", "utility", "group", "tags"}
     if need - set(df.columns):
-        raise ValueError(f"missing columns: {sorted(need - set(df.columns))}")
-    return [
-        Item(
-            str(r["id"]),
-            str(r["name"]),
-            str(r["category"]),
-            int(r["weight_g"]),
-            float(r["utility"]),
-            str(r["group"]),
-            tuple(x for x in str(r["tags"]).split("|") if x),
+        raise PackError(f"missing columns: {sorted(need - set(df.columns))}")
+    items: list[Item] = []
+    seen_ids: set[str] = set()
+    for r in df.to_dict("records"):
+        item_id = str(r["id"]).strip()
+        if not item_id or item_id in seen_ids:
+            raise PackError(f"invalid or duplicate gear id: {item_id!r}")
+        seen_ids.add(item_id)
+        try:
+            weight_g = int(r["weight_g"])
+            utility = float(r["utility"])
+        except (TypeError, ValueError) as exc:
+            raise PackError(f"invalid numeric field for {item_id!r}: {exc}") from exc
+        if weight_g <= 0:
+            raise PackError(f"weight_g must be positive for {item_id!r}")
+        if not math.isfinite(utility) or utility < 0:
+            raise PackError(f"utility must be finite and non-negative for {item_id!r}")
+        items.append(
+            Item(
+                item_id,
+                str(r["name"]),
+                str(r["category"]),
+                weight_g,
+                utility,
+                str(r["group"]),
+                tuple(x for x in str(r["tags"]).split("|") if x),
+            )
         )
-        for r in df.to_dict("records")
-    ]
+    return items
 
 
 def adjust(items: list[Item], trip: Trip) -> list[Item]:
@@ -121,8 +141,8 @@ def adjust(items: list[Item], trip: Trip) -> list[Item]:
 
 
 def consumables(trip: Trip) -> tuple[int, int]:
-    food = FOOD_G_PER_PERSON_DAY * trip.days
-    water = WATER_G * (2 if trip.sun and trip.min_temp_c > 10 else 1)
+    food = FOOD_G_PER_PERSON_DAY * trip.days * trip.people
+    water = WATER_G * trip.people * (2 if trip.sun and trip.min_temp_c > 10 else 1)
     return food, water
 
 
@@ -152,7 +172,7 @@ def _greedy(items: list[Item], budget_g: int) -> float:
     """Baseline: best utility per gram first, one per group."""
     used_groups: set[str] = set()
     total_w, total_u = 0, 0.0
-    for it in sorted(items, key=lambda i: -i.utility / i.weight_g):
+    for it in sorted(items, key=lambda i: -i.utility / max(i.weight_g, 1)):
         key = it.group or f"_{it.id}"
         if key in used_groups or total_w + it.weight_g > budget_g:
             continue
@@ -166,12 +186,13 @@ def optimise(items: list[Item], trip: Trip) -> Pack:
     trip.validate()
     adj = adjust(items, trip)
     food, water = consumables(trip)
-    limit_g = int(trip.limit_kg * 1000)
+    limit_g = round(trip.limit_kg * 1000)
     required = [i for i in adj if i.required]
     req_w = sum(i.weight_g for i in required)
     budget = limit_g - food - water - req_w
     notes: list[str] = []
     if budget < 0:
+        req_u = round(sum(i.utility for i in required), 2)
         return Pack(
             required,
             [i for i in adj if not i.required],
@@ -180,8 +201,8 @@ def optimise(items: list[Item], trip: Trip) -> Pack:
             water,
             req_w + food + water,
             limit_g,
-            sum(i.utility for i in required),
-            0.0,
+            req_u,
+            req_u,
             False,
             ["Even the required items, food and water exceed your limit: raise the limit or shorten the trip."],
         )
@@ -192,7 +213,10 @@ def optimise(items: list[Item], trip: Trip) -> Pack:
     chosen_ids = {i.id for i in chosen}
     gear = sum(i.weight_g for i in chosen)
     greedy_u = _greedy(pool, budget) + sum(i.utility for i in required)
-    left = sorted([i for i in adj if i.id not in chosen_ids and i.utility > 0.3], key=lambda i: -i.utility / i.weight_g)
+    left = sorted(
+        [i for i in adj if i.id not in chosen_ids and i.utility > 0.3],
+        key=lambda i: -i.utility / max(i.weight_g, 1),
+    )
     if trip.min_temp_c <= 0 and not any(i.group == "bag" and i.id == "bag4" for i in chosen):
         notes.append("Freezing nights: your sleeping bag may be too light for the limit you set.")
     if gear + food + water > limit_g:

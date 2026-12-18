@@ -67,14 +67,20 @@ def build_plan(
         raise ValueError("at least one topic is required")
     if exam_date <= start:
         raise ValueError("exam date must be after the start date")
+    if (exam_date - start).days > 365:
+        raise ValueError("exam date must be within 365 days of start")
     if hours_per_day < MIN_SESSION_H:
         raise ValueError(f"hours_per_day must be at least {MIN_SESSION_H}")
+    if any(not t.name.strip() for t in topics):
+        raise ValueError("topic names must not be empty")
     if any(t.weight <= 0 for t in topics):
         raise ValueError("topic weights must be positive")
 
+    by_name = {t.name: t for t in topics}
+    if len(by_name) != len(topics):
+        raise ValueError("topic names must be unique")
     stability = {t.name: initial_stability(t.confidence, t.difficulty) for t in topics}
     last_seen = {t.name: start for t in topics}
-    by_name = {t.name: t for t in topics}
     total_weight = sum(t.weight for t in topics)
 
     days: list[Day] = []

@@ -41,17 +41,36 @@ class Box:
 
 
 def load(path: Path = DATA) -> tuple[float, float, list[Item]]:
-    raw = json.loads(path.read_text())
-    return raw["box_kg"], raw["box_litres"], [Item(i["name"], i["kg"], i["litres"]) for i in raw["items"]]
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        return raw["box_kg"], raw["box_litres"], [Item(i["name"], i["kg"], i["litres"]) for i in raw["items"]]
+    except (OSError, json.JSONDecodeError, KeyError, TypeError) as err:
+        raise PackError(f"failed to load items: {err}") from err
 
 
 def validate(box_kg: float, box_litres: float, items: list[Item]) -> None:
-    if box_kg <= 0 or box_litres <= 0:
-        raise PackError("box limits must be positive")
+    if (
+        isinstance(box_kg, bool)
+        or isinstance(box_litres, bool)
+        or not math.isfinite(box_kg)
+        or not math.isfinite(box_litres)
+        or box_kg <= 0
+        or box_litres <= 0
+    ):
+        raise PackError("box limits must be positive and finite")
     if not items:
         raise PackError("nothing to pack")
     for i in items:
-        if i.kg <= 0 or i.litres <= 0:
+        if not isinstance(i.name, str) or not i.name.strip():
+            raise PackError("item name must not be empty")
+        if (
+            isinstance(i.kg, bool)
+            or isinstance(i.litres, bool)
+            or not math.isfinite(i.kg)
+            or not math.isfinite(i.litres)
+            or i.kg <= 0
+            or i.litres <= 0
+        ):
             raise PackError(f"'{i.name}' needs a positive weight and volume")
         if i.kg > box_kg or i.litres > box_litres:
             raise PackError(f"'{i.name}' does not fit in an empty box")
@@ -111,6 +130,8 @@ def optimal(box_kg: float, box_litres: float, items: list[Item], node_limit: int
     and in a new box. If `node_limit` is hit the best packing so far is returned with proved_optimal False.
     """
     validate(box_kg, box_litres, items)
+    if node_limit < 1:
+        raise PackError("node_limit must be at least 1")
     if len(items) > MAX_EXACT_ITEMS:
         raise PackError(f"exact search is limited to {MAX_EXACT_ITEMS} items")
     order = sorted(items, key=_size_key(box_kg, box_litres))

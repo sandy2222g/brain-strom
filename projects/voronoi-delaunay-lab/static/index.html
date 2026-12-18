@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Voronoi &amp; Delaunay Lab</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #4ade80;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+    h1 { margin: 0; font-size: 1.25rem; }
+    .tabs { display: flex; gap: 8px; }
+    button {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    button.active { background: var(--accent); color: #0f172a; font-weight: 600; border-color: var(--accent); }
+    .toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+    select {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 6px;
+    }
+    .view { display: none; }
+    .view.active { display: block; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      overflow: auto;
+      max-height: 70vh;
+    }
+    canvas { background: #020617; border: 1px solid var(--border); border-radius: 6px; display: block; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Voronoi &amp; Delaunay Lab</h1>
+    <div class="tabs">
+      <button class="tab-btn active" data-view="view-canvas">1. Delaunay &amp; Voronoi Canvas</button>
+      <button class="tab-btn" data-view="view-trace">2. Bowyer-Watson Trace</button>
+      <button class="tab-btn" data-view="view-stats">3. Mesh Telemetry</button>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <label>Preset:</label>
+    <select id="preset-select"></select>
+    <label><input id="chk-del" type="checkbox" checked /> Delaunay</label>
+    <label><input id="chk-vor" type="checkbox" checked /> Voronoi</label>
+    <label><input id="chk-circ" type="checkbox" /> Circumcircles</label>
+    <span id="mesh-stats" style="font-family: ui-monospace, monospace; font-size: 0.82rem; color: var(--accent);"></span>
+  </div>
+
+  <section id="view-canvas" class="view active">
+    <div class="panel">
+      <p style="margin-top:0; color:var(--muted); font-size:0.85rem;">Click canvas to add a site.</p>
+      <canvas id="geom-canvas" width="580" height="380"></canvas>
+    </div>
+  </section>
+
+  <section id="view-trace" class="view">
+    <div class="panel">
+      <pre id="trace-view" style="margin:0; font-family: ui-monospace, monospace; font-size: 0.85rem;"></pre>
+    </div>
+  </section>
+
+  <section id="view-stats" class="view">
+    <div class="panel">
+      <pre id="stats-view" style="margin:0; font-family: ui-monospace, monospace; font-size: 0.85rem;"></pre>
+    </div>
+  </section>
+
+  <script>
+    let points = [];
+    let lastData = null;
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.view).classList.add('active');
+      });
+    });
+
+    function draw() {
+      if (!lastData) return;
+      const canvas = document.getElementById('geom-canvas');
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (document.getElementById('chk-circ').checked) {
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.25)';
+        ctx.lineWidth = 1;
+        lastData.circumcircles.forEach(c => {
+          ctx.beginPath();
+          ctx.arc(c.cx, c.cy, c.r, 0, Math.PI * 2);
+          ctx.stroke();
+        });
+      }
+
+      if (document.getElementById('chk-del').checked) {
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 1.2;
+        lastData.triangles.forEach(t => {
+          ctx.beginPath();
+          ctx.moveTo(points[t[0]].x, points[t[0]].y);
+          ctx.lineTo(points[t[1]].x, points[t[1]].y);
+          ctx.lineTo(points[t[2]].x, points[t[2]].y);
+          ctx.closePath();
+          ctx.stroke();
+        });
+      }
+
+      if (document.getElementById('chk-vor').checked) {
+        ctx.strokeStyle = '#4ade80';
+        ctx.lineWidth = 1.6;
+        lastData.voronoi_edges.forEach(e => {
+          ctx.beginPath();
+          ctx.moveTo(e.x1, e.y1);
+          ctx.lineTo(e.x2, e.y2);
+          ctx.stroke();
+        });
+      }
+
+      points.forEach(p => {
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+
+    async function compute() {
+      const res = await fetch('/api/compute', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ points })
+      });
+      lastData = await res.json();
+      document.getElementById('mesh-stats').textContent =
+        `Sites: ${lastData.stats.sites} | Triangles: ${lastData.stats.triangles} | Voronoi Edges: ${lastData.stats.voronoi_edges}`;
+      document.getElementById('trace-view').textContent = lastData.step_trace.join('\n');
+      document.getElementById('stats-view').textContent = JSON.stringify(lastData.stats, null, 2);
+      draw();
+    }
+
+    ['chk-del', 'chk-vor', 'chk-circ'].forEach(id => document.getElementById(id).addEventListener('change', draw));
+    document.getElementById('geom-canvas').addEventListener('click', (e) => {
+      const rect = e.target.getBoundingClientRect();
+      points.push({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+      compute();
+    });
+
+    async function init() {
+      const res = await fetch('/api/presets');
+      const data = await res.json();
+      const sel = document.getElementById('preset-select');
+      for (const [k, v] of Object.entries(data.presets)) {
+        const opt = document.createElement('option');
+        opt.value = k;
+        opt.textContent = v.title;
+        sel.appendChild(opt);
+      }
+      sel.addEventListener('change', () => {
+        points = data.presets[sel.value].points.map(p => ({ ...p }));
+        compute();
+      });
+      points = data.presets.perturbed_grid.points.map(p => ({ ...p }));
+      await compute();
+    }
+    init();
+  </script>
+</body>
+</html>

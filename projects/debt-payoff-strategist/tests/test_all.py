@@ -87,3 +87,21 @@ def test_index_has_error_texts_and_live_kpi():
     assert "Could not compare the plans" in page
     assert "Could not load the sample debts" in page
     assert 'id="kpi" role="status"' in page
+
+
+def test_non_finite_and_empty_name_rejected():
+    with pytest.raises(DebtError):
+        simulate(DEBTS, float("nan"), "avalanche")
+    with pytest.raises(DebtError):
+        simulate([{"name": "  ", "balance": 100, "apr": 10, "minimum": 10}], 10, "avalanche")
+
+
+def test_api_debt_validation():
+    bad = {"budget": 100, "debts": [{"name": "", "balance": 100, "apr": 10, "minimum": 10}]}
+    assert c.post("/compare", json=bad).status_code == 422
+
+
+def test_index_light_scheme_labels_and_abort():
+    html = c.get("/").text
+    assert "prefers-color-scheme: light" in html
+    assert '<label for="bud">' in html and "AbortController" in html

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 DATA = Path(__file__).resolve().parents[2] / "data" / "till.json"
 
@@ -26,7 +27,7 @@ def fewest_coins(till: dict[int, int], amount: int) -> dict[int, int] | None:
     best[0] = 0
     used: list[dict[int, int]] = [{} for _ in range(amount + 1)]
     for coin, stock in till.items():
-        for _ in range(stock):  # 0/1 expansion: each physical coin is one item
+        for _ in range(min(stock, amount // coin)):  # 0/1 expansion: each physical coin is one item
             for t in range(amount, coin - 1, -1):
                 if best[t - coin] + 1 < best[t]:
                     best[t] = best[t - coin] + 1
@@ -45,5 +46,9 @@ def greedy(till: dict[int, int], amount: int) -> dict[int, int] | None:
     return out if left == 0 else None
 
 
-def load(path: Path = DATA) -> dict:  # type: ignore[type-arg]
-    return json.loads(path.read_text())
+def load(path: Path = DATA) -> dict[str, Any]:
+    try:
+        data: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+        return data
+    except (OSError, json.JSONDecodeError) as err:
+        raise ChangeError(f"failed to load sample till: {err}") from err

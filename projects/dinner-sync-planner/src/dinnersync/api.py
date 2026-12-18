@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -27,13 +28,13 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class StepIn(BaseModel):
-    step: str = Field(max_length=60)
+    step: str = Field(min_length=1, max_length=60)
     minutes: int = Field(gt=0, le=300)
-    resource: str = Field(max_length=20)
+    resource: str = Field(min_length=1, max_length=20)
 
 
 class DishIn(BaseModel):
-    name: str = Field(max_length=40)
+    name: str = Field(min_length=1, max_length=40)
     steps: list[StepIn] = Field(min_length=1, max_length=10)
 
 
@@ -54,9 +55,20 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+@lru_cache(maxsize=1)
+def _sample_cache() -> dict[str, Any]:
+    try:
+        return json.loads(DATA.read_text(encoding="utf-8")) | {"name": "Sunday roast"}
+    except (OSError, json.JSONDecodeError) as err:
+        raise MealError(f"failed to load sample: {err}") from err
+
+
 @app.get("/sample")
 def sample() -> dict[str, Any]:
-    return json.loads(DATA.read_text()) | {"name": "Sunday roast"}
+    try:
+        return _sample_cache()
+    except MealError as err:
+        raise HTTPException(500, str(err)) from err
 
 
 @app.post("/plan")
@@ -76,7 +88,10 @@ def plan(body: MealIn) -> dict[str, Any]:
 
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(ROOT / "static" / "index.html")
+    index_path = ROOT / "static" / "index.html"
+    if not index_path.is_file():
+        raise HTTPException(404, "index.html not found")
+    return FileResponse(index_path)
 
 
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")

@@ -10,6 +10,7 @@ all of them, so people and chores stay small.
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass
 from itertools import permutations
 from pathlib import Path
@@ -35,10 +36,13 @@ class Person:
 
 
 def load(path: Path = DATA) -> tuple[list[Person], list[Chore]]:
-    raw = json.loads(path.read_text())
-    return [Person(p["name"], p["dislike"]) for p in raw["people"]], [
-        Chore(c["name"], c["effort"]) for c in raw["chores"]
-    ]
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        return [Person(p["name"], p["dislike"]) for p in raw["people"]], [
+            Chore(c["name"], c["effort"]) for c in raw["chores"]
+        ]
+    except (OSError, json.JSONDecodeError, KeyError, TypeError) as err:
+        raise RotaError(f"failed to load rota data: {err}") from err
 
 
 def validate(people: list[Person], chores: list[Chore], weeks: int) -> None:
@@ -50,14 +54,18 @@ def validate(people: list[Person], chores: list[Chore], weeks: int) -> None:
         raise RotaError(f"at most {MAX_PEOPLE} people")
     if len(chores) > len(people):
         raise RotaError("more chores than people: someone would do two chores a week")
+    if any(not isinstance(p.name, str) or not p.name.strip() for p in people):
+        raise RotaError("person name must not be empty")
+    if any(not isinstance(c.name, str) or not c.name.strip() for c in chores):
+        raise RotaError("chore name must not be empty")
     if len({p.name for p in people}) != len(people) or len({c.name for c in chores}) != len(chores):
         raise RotaError("names must be unique")
+    if any(c.effort <= 0 for c in chores):
+        raise RotaError("effort must be positive")
     for p in people:
         for c in chores:
             if not 1 <= p.dislike.get(c.name, 0) <= 5:
                 raise RotaError(f"{p.name}: dislike of '{c.name}' must be 1 to 5")
-        if any(c.effort <= 0 for c in chores):
-            raise RotaError("effort must be positive")
 
 
 Rota = list[list[int]]  # rota[week][chore index] = person index
@@ -73,6 +81,10 @@ def fair_rota(
     people: list[Person], chores: list[Chore], weeks: int, balance: float = 6.0, repeat_penalty: float = 1.5
 ) -> Rota:
     validate(people, chores, weeks)
+    if not math.isfinite(balance) or balance < 0 or not math.isfinite(repeat_penalty) or repeat_penalty < 0:
+        raise RotaError("balance and repeat_penalty must be finite and non-negative")
+    if not math.isfinite(balance) or balance < 0 or not math.isfinite(repeat_penalty) or repeat_penalty < 0:
+        raise RotaError("balance and repeat_penalty must be finite and non-negative")
     load = [0.0] * len(people)
     mean_effort = sum(c.effort for c in chores) / len(chores)
     rota: Rota = []
@@ -116,6 +128,8 @@ def effort_spread(rota: Rota, chores: list[Chore], n_people: int) -> int:
 
 def worst_streak(rota: Rota) -> int:
     """Longest run of weeks in which the same person does the same chore."""
+    if not rota or not rota[0]:
+        return 0
     best = 1
     for ci in range(len(rota[0])):
         run = 1

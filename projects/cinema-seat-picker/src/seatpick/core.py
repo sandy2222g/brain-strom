@@ -14,7 +14,10 @@ class SeatError(ValueError):
 
 
 def load() -> dict[str, Any]:
-    return json.loads(DATA.read_text())
+    try:
+        return json.loads(DATA.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as err:
+        raise SeatError(f"failed to load seating map: {err}") from err
 
 
 def _check(rows: list[str]) -> None:
@@ -59,9 +62,13 @@ def first_free(rows: list[str], size: int) -> dict[str, Any] | None:
 
 def mark(rows: list[str], block: dict[str, Any] | None) -> list[str]:
     """Draw the chosen block as 'O' on the seat map."""
+    _check(rows)
     if block is None:
         return list(rows)
+    row, start, size = int(block["row"]), int(block["start"]), int(block["size"])
+    if not (0 <= row < len(rows)) or start < 0 or size < 0 or start + size > len(rows[0]):
+        raise SeatError("block coordinates out of bounds")
     out = list(rows)
-    line = out[block["row"]]
-    out[block["row"]] = line[: block["start"]] + "O" * block["size"] + line[block["start"] + block["size"] :]
+    line = out[row]
+    out[row] = line[:start] + "O" * size + line[start + size :]
     return out

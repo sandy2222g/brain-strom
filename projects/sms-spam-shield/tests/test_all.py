@@ -78,4 +78,11 @@ def test_api():
 
 def test_api_validation():
     assert c.post("/predict", json={"text": ""}).status_code == 422
+
+
+def test_index_contrast_and_error_guards():
+    html = c.get("/").text
+    assert "--green:#197a3a" in html and "--red-ink:#180707" in html
+    assert 'type="button"' in html
+    assert "Could not check the message. Try again." in html
     assert c.post("/predict", json={"text": "hi", "threshold": 99}).status_code == 422

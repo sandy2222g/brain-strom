@@ -67,3 +67,23 @@ def test_api():
     assert r2["fcfs"]["mean_ride"] == 11
     assert c.post("/compare", json={"trips": [{"time_s": 0, "origin": 1, "dest": 1}]}).status_code == 422
     assert c.get("/").status_code == 200
+
+
+def test_negative_arrival_and_load_error(tmp_path):
+    from liftsim.core import load
+
+    with pytest.raises(LiftError):
+        simulate([Person(-1, 0, 1)], "fcfs")
+    with pytest.raises(LiftError):
+        load(tmp_path / "missing.csv")
+
+
+def test_api_scenario_bounds():
+    assert c.post("/compare", json={"floors": 1}).status_code == 422
+    assert c.post("/compare", json={"trips": [{"time_s": -1, "origin": 0, "dest": 1}]}).status_code == 422
+
+
+def test_index_error_dark_and_accessibility():
+    html = c.get("/").text
+    assert "prefers-color-scheme:dark" in html
+    assert '<label for="f">' in html and "AbortController" in html

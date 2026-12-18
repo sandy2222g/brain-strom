@@ -95,5 +95,24 @@ def test_index_announces_caption():
     assert 'id="cap" role="status"' in c.get("/").text
 
 
+def test_empty_image_and_invalid_k():
+    with pytest.raises(DitherError):
+        dither([], "ordered")
+    with pytest.raises(DitherError):
+        blur_error([[0.5, 0.5], [0.5, 0.5]], [[0, 1], [1, 0]], k=5)
+
+
+def test_api_dither_caching():
+    r1 = c.get("/dither", params={"image": "sphere", "method": "atkinson"}).json()
+    r2 = c.get("/dither", params={"image": "sphere", "method": "atkinson"}).json()
+    assert r1 == r2
+
+
+def test_index_accessibility_and_abort():
+    html = c.get("/").text
+    assert 'role="img" aria-label="Original 4-shade image"' in html
+    assert "AbortController" in html and "aria-pressed" in html
+
+
 def test_index_has_dark_colour_scheme():
     assert "prefers-color-scheme: dark" in c.get("/").text

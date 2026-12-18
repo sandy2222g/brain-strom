@@ -93,6 +93,21 @@ def test_api_validation():
 
 def test_index_has_pack_error_text():
     assert "Could not pack the boxes" in c.get("/").text
+
+
+def test_rejects_nan_inf_and_blank_names():
+    with pytest.raises(PackError):
+        validate(float("nan"), 60, [Item("a", 1, 1)])
+    with pytest.raises(PackError):
+        validate(20, 60, [Item("   ", 1, 1)])
+    with pytest.raises(PackError):
+        optimal(20, 60, [Item("a", 1, 1)], node_limit=0)
+
+
+def test_index_res_ok_xss_and_mobile_tabs():
+    html = c.get("/").text
+    assert 'role="tabpanel"' in html and 'aria-controls="grid"' in html
+    assert "esc(i)" in html and "if(!sr.ok)" in html
     assert "if(!R)return" in c.get("/").text
 
 

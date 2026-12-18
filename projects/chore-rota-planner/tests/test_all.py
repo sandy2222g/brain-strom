@@ -89,5 +89,25 @@ def test_index_has_error_text():
     assert "Could not build the rota" in c.get("/").text
 
 
+def test_core_validation_edge_cases():
+    with pytest.raises(RotaError):
+        validate([Person("  ", {"x": 3})], [Chore("x", 1)], 4)
+    with pytest.raises(RotaError):
+        fair_rota(PEOPLE, CHORES, 4, balance=-1.0)
+    assert worst_streak([]) == 0
+
+
+def test_api_empty_name_rejected():
+    bad = {"people": [{"name": "", "dislike": {"x": 1}}], "chores": [{"name": "x", "effort": 1}], "weeks": 4}
+    assert c.post("/rota", json=bad).status_code == 422
+
+
+def test_index_contrast_and_safety():
+    html = c.get("/").text
+    assert "--mute:#4a5a4e" in html
+    assert 'aria-label="Rota mode"' in html
+    assert "esc(c)" in html and "if(!sr.ok)" in html
+
+
 def test_index_has_table_caption():
     assert "Chore rota for eight weeks" in c.get("/").text

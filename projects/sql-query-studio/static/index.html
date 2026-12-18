@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SQL Query Studio</title>
+<style>
+:root{--bg:#0d1117;--card:#161b22;--ink:#e6edf3;--mut:#8b949e;--acc:#a371f7;--ok:#3fb950;--line:#30363d}
+@media(prefers-color-scheme:light){:root{--bg:#f6f8fa;--card:#ffffff;--ink:#1f2328;--mut:#59636e;--acc:#8250df;--ok:#1a7f37;--line:#d0d7de}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 ui-monospace,Consolas,monospace}
+main{max-width:1060px;margin:0 auto;padding:24px 16px 56px}
+h1{margin:0 0 6px;font-size:26px}h1 span{color:var(--acc)}.sub{color:var(--mut);margin:0 0 18px}
+.nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.tab,button,select{font:inherit;padding:7px 14px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);cursor:pointer}
+.tab[aria-selected=true],#run{background:var(--acc);color:#fff;border-color:var(--acc)}
+textarea{width:100%;height:130px;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;resize:vertical;margin-bottom:10px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left}
+.meta{color:var(--mut);font-size:12px;margin-bottom:8px}
+.tbl{margin-bottom:16px}.tbl h3{margin:0 0 6px;font-size:15px;color:var(--acc)}
+</style></head><body><main>
+<h1>SQL Query <span>Studio</span></h1>
+<p class="sub">Read-only SQLite workbench, schema inspector, and EXPLAIN QUERY PLAN analyzer.</p>
+<div class="nav">
+  <select id="samples" aria-label="Sample queries"></select>
+  <button id="run">Run Query</button>
+  <button class="tab" data-v="results" aria-selected="true">1. Results</button>
+  <button class="tab" data-v="schema" aria-selected="false">2. Schema</button>
+  <button class="tab" data-v="plan" aria-selected="false">3. Query Plan</button>
+</div>
+<textarea id="sql" aria-label="SQL query"></textarea>
+<div class="panel" id="view" role="status" aria-live="polite"></div>
+</main><script>
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let SCHEMA=[],SAMPLES=[],view='results';
+async function post(url,body){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json();if(!r.ok)throw new Error(j.detail||String(r.status));return j}
+async function render(){
+  const box=$('view');
+  try{
+    if(view==='results'){
+      const r=await post('/query',{sql:$('sql').value});
+      box.innerHTML=`<div class="meta">${r.row_count} rows &middot; ${r.elapsed_ms} ms</div><table><thead><tr>${r.columns.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${r.rows.map(row=>`<tr>${row.map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    }else if(view==='schema'){
+      box.innerHTML=SCHEMA.map(t=>`<div class="tbl"><h3>${esc(t.table)} (${t.row_count} rows)</h3><table><thead><tr><th>Column</th><th>Type</th><th>PK</th><th>Not Null</th></tr></thead><tbody>${t.columns.map(c=>`<tr><td>${esc(c.name)}</td><td>${esc(c.type)}</td><td>${c.pk?'YES':''}</td><td>${c.notnull?'YES':''}</td></tr>`).join('')}</tbody></table></div>`).join('');
+    }else{
+      const r=await post('/explain',{sql:$('sql').value});
+      box.innerHTML=`<table><thead><tr><th>ID</th><th>Parent</th><th>Detail</th></tr></thead><tbody>${r.plan.map(p=>`<tr><td>${p.id}</td><td>${p.parent}</td><td>${esc(p.detail)}</td></tr>`).join('')}</tbody></table>`;
+    }
+  }catch(e){box.textContent='Error: '+e.message}
+}
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{view=b.dataset.v;document.querySelectorAll('.tab').forEach(x=>x.setAttribute('aria-selected',String(x===b)));render()});
+$('run').onclick=render;
+$('samples').onchange=()=>{$('sql').value=SAMPLES[$('samples').value].sql;render()};
+fetch('/schema').then(r=>r.json()).then(d=>{SCHEMA=d.tables;SAMPLES=d.samples;$('samples').innerHTML=SAMPLES.map((s,i)=>`<option value="${i}">${esc(s.label)}</option>`).join('');$('sql').value=SAMPLES[0].sql;render()});
+</script></body></html>

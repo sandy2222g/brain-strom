@@ -1,0 +1,1 @@
+"""BVH Raytracer Studio package."""

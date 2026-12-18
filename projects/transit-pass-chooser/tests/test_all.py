@@ -77,3 +77,21 @@ def test_api():
 
 def test_api_validation():
     assert c.post("/choose", json={"fares": {}, "riders": []}).status_code == 422
+
+
+def test_validation_non_finite_fares_and_blank_name():
+    ok = {"single": 1, "day_pass": 1, "week_pass": 1, "month_pass": 1, "weekly_cap": 1}
+    for bad in (float("nan"), float("inf")):
+        with pytest.raises(FareError):
+            build({**ok, "single": bad}, [{"name": "a", "weeks": [[1] * 7] * 4}])
+    with pytest.raises(FareError):
+        build(ok, [{"name": "   ", "weeks": [[1] * 7] * 4}])
+
+
+def test_index_contrast_dark_mode_and_guards():
+    html = c.get("/").text
+    assert "--accent:#b53244" in html
+    assert "prefers-color-scheme: dark" in html
+    assert 'type="button"' in html
+    assert 'aria-live="polite"' in html
+    assert "Could not evaluate the fare options. Try again." in html

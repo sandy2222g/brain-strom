@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Raycaster Dungeon Studio</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #4ade80;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+    h1 { margin: 0; font-size: 1.25rem; }
+    .tabs { display: flex; gap: 8px; }
+    button {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    button:hover { border-color: var(--accent); }
+    button.active { background: var(--accent); color: #0f172a; font-weight: 600; border-color: var(--accent); }
+    .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+    select, input {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 6px;
+    }
+    .view { display: none; }
+    .view.active { display: block; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      overflow: auto;
+    }
+    canvas {
+      background: #020617;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      display: block;
+    }
+    table { width: 100%; border-collapse: collapse; font-family: ui-monospace, monospace; font-size: 0.8rem; }
+    th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Raycaster Dungeon Studio</h1>
+    <div class="tabs">
+      <button class="tab-btn active" data-view="view-fpv">1. 2.5D First-Person</button>
+      <button class="tab-btn" data-view="view-map">2. 2D Map &amp; Ray Fan</button>
+      <button class="tab-btn" data-view="view-dda">3. DDA Telemetry</button>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <label>Map:</label>
+    <select id="preset-select"></select>
+    <button data-act="turn_left">Turn Left</button>
+    <button data-act="forward">Forward</button>
+    <button data-act="backward">Backward</button>
+    <button data-act="turn_right">Turn Right</button>
+    <button data-act="strafe_left">Strafe L</button>
+    <button data-act="strafe_right">Strafe R</button>
+    <label>FOV:</label>
+    <input id="fov-slider" type="range" min="30" max="110" value="60" />
+    <span id="pose-info" style="font-family: ui-monospace, monospace; font-size: 0.82rem; color: var(--accent);"></span>
+  </div>
+
+  <section id="view-fpv" class="view active">
+    <div class="panel">
+      <canvas id="fpv-canvas" width="640" height="360"></canvas>
+    </div>
+  </section>
+
+  <section id="view-map" class="view">
+    <div class="panel">
+      <p style="margin-top:0; color:var(--muted); font-size:0.85rem;">Click any cell to toggle wall/empty.</p>
+      <canvas id="map-canvas" width="400" height="400"></canvas>
+    </div>
+  </section>
+
+  <section id="view-dda" class="view">
+    <div class="panel" style="max-height: 65vh;">
+      <table>
+        <thead><tr><th>Col</th><th>Angle (deg)</th><th>Perp Dist</th><th>Side</th><th>Material</th><th>Tex U</th></tr></thead>
+        <tbody id="dda-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <script>
+    let grid = [];
+    let player = { x: 3.5, y: 3.5, angle: 0, fov_deg: 60 };
+    let lastFrame = null;
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.view).classList.add('active');
+      });
+    });
+
+    const MAT_COLORS = {
+      1: [56, 189, 248],
+      2: [74, 222, 128],
+      3: [251, 191, 36],
+      4: [248, 113, 113],
+    };
+
+    function drawFPV() {
+      if (!lastFrame) return;
+      const canvas = document.getElementById('fpv-canvas');
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width, H = canvas.height;
+
+      // Ceiling & Floor gradients
+      const ceilGrad = ctx.createLinearGradient(0, 0, 0, H / 2);
+      ceilGrad.addColorStop(0, '#020617');
+      ceilGrad.addColorStop(1, '#1e293b');
+      ctx.fillStyle = ceilGrad;
+      ctx.fillRect(0, 0, W, H / 2);
+
+      const floorGrad = ctx.createLinearGradient(0, H / 2, 0, H);
+      floorGrad.addColorStop(0, '#0f172a');
+      floorGrad.addColorStop(1, '#334155');
+      ctx.fillStyle = floorGrad;
+      ctx.fillRect(0, H / 2, W, H / 2);
+
+      const cols = lastFrame.columns;
+      const colW = W / cols.length;
+      cols.forEach((c, i) => {
+        const wallH = Math.min(H, H / Math.max(0.1, c.dist));
+        const y0 = (H - wallH) / 2;
+        const base = MAT_COLORS[c.material] || [200, 200, 200];
+        const sideFactor = c.side === 'NS' ? 0.72 : 1.0;
+        const fog = Math.max(0.15, 1.0 - c.dist / 10.0);
+        const r = Math.round(base[0] * sideFactor * fog);
+        const g = Math.round(base[1] * sideFactor * fog);
+        const b = Math.round(base[2] * sideFactor * fog);
+        ctx.fillStyle = `rgb(${r},${g},${b})`;
+        ctx.fillRect(i * colW, y0, Math.ceil(colW), wallH);
+      });
+    }
+
+    function drawMap() {
+      if (!lastFrame || !grid.length) return;
+      const canvas = document.getElementById('map-canvas');
+      const ctx = canvas.getContext('2d');
+      const rows = grid.length, cols = grid[0].length;
+      const cell = canvas.width / cols;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+          ctx.fillStyle = grid[y][x] > 0 ? '#334155' : '#0f172a';
+          ctx.fillRect(x * cell, y * cell, cell - 1, cell - 1);
+        }
+      }
+
+      // Ray fan
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+      ctx.lineWidth = 1;
+      lastFrame.rays.forEach(r => {
+        ctx.beginPath();
+        ctx.moveTo(r.x1 * cell, r.y1 * cell);
+        ctx.lineTo(r.x2 * cell, r.y2 * cell);
+        ctx.stroke();
+      });
+
+      // Player
+      ctx.fillStyle = '#4ade80';
+      ctx.beginPath();
+      ctx.arc(player.x * cell, player.y * cell, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawDDA() {
+      if (!lastFrame) return;
+      const tbody = document.getElementById('dda-body');
+      tbody.innerHTML = '';
+      lastFrame.columns.forEach(c => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${c.col}</td><td>${c.angle_deg}</td><td>${c.dist}</td><td>${c.side}</td><td>${c.material}</td><td>${c.tex_u}</td>`;
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function renderScene() {
+      const fov = parseFloat(document.getElementById('fov-slider').value);
+      player.fov_deg = fov;
+      document.getElementById('pose-info').textContent = `x=${player.x} y=${player.y} angle=${player.angle}°`;
+      const res = await fetch('/api/render', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ grid, player, fov_deg: fov, width: 80 })
+      });
+      lastFrame = await res.json();
+      drawFPV();
+      drawMap();
+      drawDDA();
+    }
+
+    async function movePlayer(action) {
+      const res = await fetch('/api/step', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ grid, player, action, dt: 0.15 })
+      });
+      const data = await res.json();
+      player = data.player;
+      await renderScene();
+    }
+
+    document.querySelectorAll('button[data-act]').forEach(btn => {
+      btn.addEventListener('click', () => movePlayer(btn.dataset.act));
+    });
+    document.getElementById('fov-slider').addEventListener('input', renderScene);
+    document.getElementById('map-canvas').addEventListener('click', (e) => {
+      const rect = e.target.getBoundingClientRect();
+      const cell = e.target.width / grid[0].length;
+      const gx = Math.floor((e.clientX - rect.left) / cell);
+      const gy = Math.floor((e.clientY - rect.top) / cell);
+      if (gy >= 0 && gy < grid.length && gx >= 0 && gx < grid[0].length) {
+        grid[gy][gx] = grid[gy][gx] ? 0 : 1;
+        renderScene();
+      }
+    });
+
+    async function init() {
+      const res = await fetch('/api/presets');
+      const data = await res.json();
+      const sel = document.getElementById('preset-select');
+      for (const [k, v] of Object.entries(data.presets)) {
+        const opt = document.createElement('option');
+        opt.value = k;
+        opt.textContent = v.title;
+        sel.appendChild(opt);
+      }
+      sel.addEventListener('change', () => {
+        const p = data.presets[sel.value];
+        grid = p.grid.map(r => [...r]);
+        player = { ...p.player };
+        renderScene();
+      });
+      const first = data.presets.arena;
+      grid = first.grid.map(r => [...r]);
+      player = { ...first.player };
+      await renderScene();
+    }
+    init();
+  </script>
+</body>
+</html>

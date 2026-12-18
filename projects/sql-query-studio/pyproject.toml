@@ -1,0 +1,9 @@
+[project]
+name = "sql-query-studio"
+version = "1.0.0"
+description = "Interactive SQLite query workbench, schema explorer, and EXPLAIN QUERY PLAN analyzer"
+requires-python = ">=3.10"
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+]

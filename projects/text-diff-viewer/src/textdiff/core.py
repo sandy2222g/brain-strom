@@ -127,4 +127,7 @@ def pair_changes(ops: list[Op]) -> list[dict[str, object]]:
 
 
 def samples() -> dict[str, str]:
-    return {"a": (DATA / "a.txt").read_text(), "b": (DATA / "b.txt").read_text()}
+    return {
+        "a": (DATA / "a.txt").read_text(encoding="utf-8"),
+        "b": (DATA / "b.txt").read_text(encoding="utf-8"),
+    }

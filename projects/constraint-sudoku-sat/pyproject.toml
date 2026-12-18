@@ -1,0 +1,9 @@
+[project]
+name = "constraint-sudoku-sat"
+version = "1.0.0"
+description = "DPLL SAT solver with unit propagation, execution trace, and CNF encoders for Sudoku and Graph 3-Coloring"
+requires-python = ">=3.10"
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+]

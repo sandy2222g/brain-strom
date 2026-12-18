@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Markov Decision Gridworld</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #4ade80;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+    h1 { margin: 0; font-size: 1.25rem; }
+    .tabs { display: flex; gap: 8px; }
+    button {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    button.active { background: var(--accent); color: #0f172a; font-weight: 600; border-color: var(--accent); }
+    button.primary { background: var(--green); color: #0f172a; font-weight: 600; border-color: var(--green); }
+    .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+    select, input {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 6px;
+    }
+    .view { display: none; }
+    .view.active { display: block; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      overflow: auto;
+    }
+    .mdp-grid { display: inline-grid; gap: 4px; }
+    .mdp-cell {
+      width: 76px;
+      height: 76px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: ui-monospace, monospace;
+      font-size: 0.82rem;
+    }
+    canvas { background: #020617; border: 1px solid var(--border); border-radius: 6px; display: block; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Markov Decision Gridworld</h1>
+    <div class="tabs">
+      <button class="tab-btn active" data-view="view-grid">1. Value &amp; Policy Map</button>
+      <button class="tab-btn" data-view="view-chart">2. Convergence Chart</button>
+      <button class="tab-btn" data-view="view-q">3. Q-Value Inspector</button>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <label>Preset:</label>
+    <select id="preset-select"></select>
+    <label>Algorithm:</label>
+    <select id="algo-select">
+      <option value="value_iteration">Value Iteration</option>
+      <option value="policy_iteration">Policy Iteration</option>
+      <option value="q_learning">Q-Learning</option>
+    </select>
+    <label>γ:</label>
+    <input id="gamma-input" type="number" step="0.05" min="0.1" max="0.99" value="0.9" style="width:70px;" />
+    <label>Noise:</label>
+    <input id="noise-input" type="number" step="0.05" min="0" max="0.8" value="0.2" style="width:70px;" />
+    <button id="btn-run" class="primary">Solve / Train</button>
+    <span id="mdp-status" style="font-family: ui-monospace, monospace; font-size: 0.82rem; color: var(--accent);"></span>
+  </div>
+
+  <section id="view-grid" class="view active">
+    <div class="panel">
+      <div id="grid-container"></div>
+    </div>
+  </section>
+
+  <section id="view-chart" class="view">
+    <div class="panel">
+      <canvas id="conv-canvas" width="680" height="300"></canvas>
+    </div>
+  </section>
+
+  <section id="view-q" class="view">
+    <div class="panel">
+      <pre id="q-json" style="margin:0; font-family: ui-monospace, monospace; font-size: 0.8rem;"></pre>
+    </div>
+  </section>
+
+  <script>
+    let presets = {};
+    let currentKey = 'classic_4x3';
+    const ARROWS = { U: '↑', D: '↓', L: '←', R: '→', '': '' };
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.view).classList.add('active');
+      });
+    });
+
+    function renderGrid(grid, values, policy) {
+      const container = document.getElementById('grid-container');
+      container.innerHTML = '';
+      const rows = grid.length, cols = grid[0].length;
+      const g = document.createElement('div');
+      g.className = 'mdp-grid';
+      g.style.gridTemplateColumns = `repeat(${cols}, 76px)`;
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const cell = document.createElement('div');
+          cell.className = 'mdp-cell';
+          const raw = grid[r][c];
+          if (raw === '#') {
+            cell.style.background = '#334155';
+            cell.textContent = 'WALL';
+          } else if (typeof raw === 'number') {
+            cell.style.background = raw > 0 ? 'rgba(74, 222, 128, 0.25)' : 'rgba(248, 113, 113, 0.25)';
+            cell.innerHTML = `<strong>${raw > 0 ? '+' : ''}${raw}</strong>`;
+          } else {
+            const v = values[r][c];
+            const intensity = Math.min(0.45, Math.max(0.05, Math.abs(v) * 0.4));
+            cell.style.background = v >= 0 ? `rgba(56, 189, 248, ${intensity})` : `rgba(248, 113, 113, ${intensity})`;
+            cell.innerHTML = `<span style="font-size:1.3rem;">${ARROWS[policy[r][c]] || ''}</span><span>${v.toFixed(2)}</span>`;
+          }
+          g.appendChild(cell);
+        }
+      }
+      container.appendChild(g);
+    }
+
+    function drawChart(series) {
+      const canvas = document.getElementById('conv-canvas');
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width, H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+      if (!series || !series.length) return;
+      const minV = Math.min(...series), maxV = Math.max(...series);
+      const span = Math.max(1e-6, maxV - minV);
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      series.forEach((v, i) => {
+        const x = (i / Math.max(1, series.length - 1)) * (W - 20) + 10;
+        const y = H - 15 - ((v - minV) / span) * (H - 30);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+
+    async function runMdp() {
+      const grid = presets[currentKey].grid;
+      const algo = document.getElementById('algo-select').value;
+      const gamma = parseFloat(document.getElementById('gamma-input').value) || 0.9;
+      const noise = parseFloat(document.getElementById('noise-input').value) || 0.2;
+
+      if (algo === 'q_learning') {
+        const res = await fetch('/api/qlearn', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ grid, episodes: 250, alpha: 0.2, gamma, epsilon: 0.15 })
+        });
+        const data = await res.json();
+        document.getElementById('mdp-status').textContent = `Q-Learning: 250 episodes`;
+        renderGrid(grid, data.values, data.policy);
+        drawChart(data.episode_returns);
+        document.getElementById('q-json').textContent = JSON.stringify(data.q_table, null, 2);
+      } else {
+        const res = await fetch('/api/solve', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ grid, algorithm: algo, gamma, noise, step_reward: -0.04, max_iters: 100 })
+        });
+        const data = await res.json();
+        document.getElementById('mdp-status').textContent = `${algo}: converged=${data.converged} (${data.history.length} iters)`;
+        renderGrid(grid, data.values, data.policy);
+        drawChart(data.history);
+        document.getElementById('q-json').textContent = JSON.stringify({ values: data.values, policy: data.policy }, null, 2);
+      }
+    }
+
+    document.getElementById('btn-run').addEventListener('click', runMdp);
+
+    async function init() {
+      const res = await fetch('/api/presets');
+      const data = await res.json();
+      presets = data.presets;
+      const sel = document.getElementById('preset-select');
+      for (const [k, v] of Object.entries(presets)) {
+        const opt = document.createElement('option');
+        opt.value = k;
+        opt.textContent = v.title;
+        sel.appendChild(opt);
+      }
+      sel.addEventListener('change', () => {
+        currentKey = sel.value;
+        runMdp();
+      });
+      await runMdp();
+    }
+    init();
+  </script>
+</body>
+</html>

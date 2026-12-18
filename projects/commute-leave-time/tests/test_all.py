@@ -99,3 +99,28 @@ def test_index_has_error_texts_and_guard():
     assert "Could not work out the leave time" in page
     assert "Calibration is unavailable right now" in page
     assert "const my=++seq" in page
+
+
+def test_core_edge_cases_and_load_error(tmp_path):
+    from leavetime.core import load
+
+    with pytest.raises(LeaveError):
+        leave_by(TRAIN, 9.0, 0.9, step=0)
+    with pytest.raises(LeaveError):
+        on_time_rate([], TEST, 0.9)
+    bad = tmp_path / "missing.csv"
+    with pytest.raises(LeaveError):
+        load(bad)
+
+
+def test_api_calibration_cache_and_bounds():
+    c1 = c.get("/calibration").json()
+    c2 = c.get("/calibration").json()
+    assert c1 == c2
+    assert c.post("/plan", json={"arrive_hour": 24, "confidence": 0.9}).status_code == 422
+
+
+def test_index_abort_and_ok_checks():
+    html = TestClient(app).get("/").text
+    assert "AbortController" in html and "if(!cr.ok)" in html
+    assert "esc(d.detail)" in html

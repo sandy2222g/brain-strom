@@ -86,3 +86,20 @@ def test_api():
     assert c.get("/race", params={"n": 99}).status_code == 422
     assert c.get("/race", params={"kind": "x"}).status_code == 422
     assert c.get("/options").json()["table"]["random"]["merge"] < 1500 and c.get("/").status_code == 200
+
+
+def test_api_race_all_kinds():
+    for kind in ("random", "nearly-sorted", "reversed", "few-unique"):
+        r = c.get("/race", params={"kind": kind, "n": 15})
+        assert r.status_code == 200
+        assert set(r.json()["lanes"]) == set(ALGOS)
+
+
+def test_index_contrast_responsive_and_guards():
+    html = c.get("/").text
+    assert "--co:#b93822" in html
+    assert "prefers-color-scheme: dark" in html
+    assert "#tb{overflow-x:auto}" in html
+    assert 'type="button"' in html
+    assert 'aria-label="Comparison step"' in html
+    assert "Could not load the sorting race. Try again." in html

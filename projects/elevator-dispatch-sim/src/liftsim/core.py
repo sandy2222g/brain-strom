@@ -27,8 +27,11 @@ class Person:
 
 
 def load(path: Path = DATA) -> list[Person]:
-    with path.open() as fh:
-        return [Person(int(r["time_s"]), int(r["origin"]), int(r["dest"])) for r in csv.DictReader(fh)]
+    try:
+        with path.open(encoding="utf-8") as fh:
+            return [Person(int(r["time_s"]), int(r["origin"]), int(r["dest"])) for r in csv.DictReader(fh)]
+    except (OSError, KeyError, ValueError) as err:
+        raise LiftError(f"failed to load arrivals: {err}") from err
 
 
 def pct(vals: list[int], q: float) -> int:
@@ -41,6 +44,8 @@ def simulate(people: list[Person], policy: str, floors: int = 12, capacity: int 
         raise LiftError(f"policy must be one of {POLICIES}")
     if not people or floors < 2 or capacity < 1:
         raise LiftError("need people, floors >= 2 and capacity >= 1")
+    if any(p.t < 0 for p in people):
+        raise LiftError("arrival times must be non-negative")
     if any(not (0 <= p.origin < floors and 0 <= p.dest < floors and p.origin != p.dest) for p in people):
         raise LiftError("origin and dest must be different floors within the building")
     ps = sorted((Person(p.t, p.origin, p.dest) for p in people), key=lambda p: p.t)

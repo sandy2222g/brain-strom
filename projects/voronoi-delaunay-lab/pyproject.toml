@@ -1,0 +1,9 @@
+[project]
+name = "voronoi-delaunay-lab"
+version = "1.0.0"
+description = "Bowyer-Watson incremental Delaunay triangulation and dual Voronoi diagram workbench"
+requires-python = ">=3.10"
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+]

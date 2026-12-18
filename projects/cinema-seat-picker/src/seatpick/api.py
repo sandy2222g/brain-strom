@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -16,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class PickIn(BaseModel):
-    rows: list[str] = Field(max_length=60)
+    rows: list[str] = Field(min_length=1, max_length=60)
     party: int = Field(ge=1, le=20)
 
 
@@ -28,9 +29,17 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+@lru_cache(maxsize=1)
+def _sample_cache() -> dict[str, Any]:
+    return load()
+
+
 @app.get("/sample")
 def sample() -> dict[str, Any]:
-    return load()
+    try:
+        return _sample_cache()
+    except SeatError as err:
+        raise HTTPException(500, str(err)) from err
 
 
 @app.post("/pick")
@@ -45,7 +54,10 @@ def pick(body: PickIn) -> dict[str, Any]:
 
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(ROOT / "static" / "index.html")
+    index_path = ROOT / "static" / "index.html"
+    if not index_path.is_file():
+        raise HTTPException(404, "index.html not found")
+    return FileResponse(index_path)
 
 
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")

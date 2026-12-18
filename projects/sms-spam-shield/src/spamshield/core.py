@@ -89,7 +89,7 @@ class NaiveBayes:
 
 
 def load_csv(path: Path) -> list[tuple[str, str]]:
-    with path.open() as f:
+    with path.open(encoding="utf-8", newline="") as f:
         return [(r["label"], r["text"]) for r in csv.DictReader(f)]
 
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 from typing import Any
 
@@ -14,13 +15,20 @@ class BillError(ValueError):
 
 
 def load() -> dict[str, Any]:
-    return json.loads(DATA.read_text())
+    try:
+        return json.loads(DATA.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as err:
+        raise BillError(f"failed to load sample month: {err}") from err
 
 
 def _check(items: list[dict[str, Any]], days: int) -> None:
     for it in items:
-        if not 1 <= int(it["day"]) <= days or float(it["amount"]) < 0:
-            raise BillError(f"bad entry {it['name']!r}")
+        name = it.get("name")
+        if not isinstance(name, str) or not name.strip():
+            raise BillError("entry name must be a non-empty string")
+        amt = float(it["amount"])
+        if not 1 <= int(it["day"]) <= days or not math.isfinite(amt) or amt < 0:
+            raise BillError(f"bad entry {name!r}")
 
 
 def balances(month: dict[str, Any], moves: dict[str, int] | None = None) -> list[float]:
@@ -39,6 +47,8 @@ def balances(month: dict[str, Any], moves: dict[str, int] | None = None) -> list
             raise BillError("moved day out of range")
         delta[day] -= float(b["amount"])
     bal, out = float(month["opening_balance"]), []
+    if not math.isfinite(bal):
+        raise BillError("opening_balance must be finite")
     for d in range(1, days + 1):
         bal += delta[d]
         out.append(round(bal, 2))
@@ -52,6 +62,8 @@ def shortfalls(series: list[float]) -> list[dict[str, Any]]:
 
 def suggest_moves(month: dict[str, Any], max_shift: int = 7) -> dict[str, Any]:
     """Greedy fix: for the first overdrawn day, delay the largest bill due on or before it to the next payday."""
+    if max_shift < 0:
+        raise BillError("max_shift must be non-negative")
     moves: dict[str, int] = {}
     series = balances(month, moves)
     for _ in range(len(month["bills"])):

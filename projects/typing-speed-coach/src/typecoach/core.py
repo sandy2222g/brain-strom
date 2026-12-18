@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from collections import Counter
 from pathlib import Path
 
@@ -15,11 +16,11 @@ class TypingError(ValueError):
 
 
 def load_sessions(path: Path = ROOT / "sessions.json") -> list[dict[str, object]]:
-    return json.loads(path.read_text())  # type: ignore[no-any-return]
+    return json.loads(path.read_text(encoding="utf-8"))  # type: ignore[no-any-return]
 
 
 def load_words(path: Path = ROOT / "words.txt") -> list[str]:
-    return path.read_text().split()
+    return path.read_text(encoding="utf-8").split()
 
 
 def align(target: str, typed: str) -> list[Op]:
@@ -56,8 +57,10 @@ def naive_errors(target: str, typed: str) -> int:
 def analyse(target: str, typed: str, seconds: float) -> dict[str, object]:
     if not target or not typed:
         raise TypingError("target and typed text must not be empty")
-    if seconds <= 0:
-        raise TypingError("seconds must be positive")
+    if len(target) > 2000 or len(typed) > 2000:
+        raise TypingError("text is limited to 2000 characters")
+    if not math.isfinite(seconds) or seconds <= 0:
+        raise TypingError("seconds must be a positive finite number")
     ops = align(target, typed)
     errors = sum(o[0] != "match" for o in ops)
     minutes = seconds / 60

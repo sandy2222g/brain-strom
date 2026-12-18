@@ -2,6 +2,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#1f3b32;--board:#264a3e;--chalk:#f4f1e6;--mute:#b9c9bf;--yellow:#ffd84a;--pink:#ff9db1;--line:#3d6a5a}
+@media(prefers-color-scheme:light){:root{--bg:#f2f0e6;--board:#ffffff;--chalk:#1a2e26;--mute:#475c52;--yellow:#8a5a00;--pink:#b52b54;--line:#c7cfc9}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--chalk);font:16px/1.5 Nunito,sans-serif}
 main{max-width:980px;margin:auto;padding:24px 16px 56px}h1{font:400 clamp(2.4rem,9vw,4.4rem)/1 "Patrick Hand";margin:0;transform:rotate(-1deg)}h1 span{color:var(--yellow)}
 .sub{color:var(--mute);margin:6px 0 20px}.board{background:var(--board);border:8px solid #8a6a3f;border-radius:6px;padding:18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:24px;align-items:start}
@@ -19,9 +20,10 @@ main{max-width:980px;margin:auto;padding:24px 16px 56px}h1{font:400 clamp(2.4rem
 <div aria-live="polite"><div class="big" id="d">?</div><div class="conf" id="c">Draw something to begin.</div><div class="bars" id="b"></div></div></div>
 <div class="m" id="m"></div></main>
 <script>
-const $=i=>document.getElementById(i);const px=new Array(64).fill(0);let down=false,mode=1,samples=[],k=0,t;
-const g=$("g");for(let i=0;i<64;i++){const b=document.createElement("button");b.className="px";b.setAttribute("aria-label","pixel "+(i+1));b.dataset.i=i;g.appendChild(b)}
-function paint(i,v){px[i]=v;g.children[i].style.background=v?`rgba(255,216,74,${v/16})`:"transparent"}
+const $=i=>document.getElementById(i);const px=new Array(64).fill(0);let down=false,mode=1,samples=[],k=0,t,seq=0,ac=null;
+const LIGHT=matchMedia("(prefers-color-scheme: light)").matches;
+const g=$("g");for(let i=0;i<64;i++){const b=document.createElement("button");b.type="button";b.setAttribute("role","gridcell");b.className="px";b.setAttribute("aria-label","pixel "+(i+1));b.dataset.i=i;g.appendChild(b)}
+function paint(i,v){px[i]=v;g.children[i].style.background=v?(LIGHT?`rgba(138,90,0,${v/16})`:`rgba(255,216,74,${v/16})`):"transparent"}
 function brush(i,v){paint(i,v);if(v){for(const n of [i-1,i+1,i-8,i+8]){if(n<0||n>63||(Math.abs(n%8-i%8)>1))continue;if(px[n]<8)paint(n,8)}}schedule()}
 function at(e){const el=document.elementFromPoint(e.clientX,e.clientY);return el&&el.dataset&&el.dataset.i!==undefined?+el.dataset.i:null}
 g.addEventListener("pointerdown",e=>{const i=at(e);if(i===null)return;down=true;mode=px[i]===16?0:1;brush(i,mode?16:0);g.setPointerCapture(e.pointerId)});
@@ -30,12 +32,13 @@ window.addEventListener("pointerup",()=>down=false);
 g.addEventListener("keydown",e=>{if(e.key===" "||e.key==="Enter"){const i=+e.target.dataset.i;brush(i,px[i]===16?0:16);e.preventDefault()}});
 function schedule(){clearTimeout(t);t=setTimeout(guess,120)}
 async function guess(){if(!px.some(v=>v>0)){$("d").textContent="?";$("c").textContent="Draw something to begin.";$("b").innerHTML="";return}
-try{const r=await fetch("/predict",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({pixels:px})});const d=await r.json();
+const my=++seq;if(ac)ac.abort();ac=new AbortController();
+try{const r=await fetch("/predict",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({pixels:px}),signal:ac.signal});if(!r.ok)throw new Error(String(r.status));const d=await r.json();if(my!==seq)return;
 $("d").textContent=d.digit;$("c").textContent=`${Math.round(d.confidence*100)}% sure`;
-$("b").innerHTML=d.probabilities.map((p,i)=>`<div class="b"><span>${i}</span><i style="width:${Math.max(p*100,1)}%"></i><span>${Math.round(p*100)}%</span></div>`).join("")}catch(e){$("c").textContent="Could not reach the classifier. Try again."}}
+$("b").innerHTML=d.probabilities.map((p,i)=>`<div class="b"><span>${i}</span><i style="width:${Math.max(p*100,1)}%"></i><span>${Math.round(p*100)}%</span></div>`).join("")}catch(e){if(e.name!=="AbortError"&&my===seq)$("c").textContent="Could not reach the classifier. Try again."}}
 $("clr").onclick=()=>{px.forEach((_,i)=>paint(i,0));guess()};
-$("smp").onclick=()=>{const s=samples[k++%samples.length];s.pixels.forEach((v,i)=>paint(i,v));guess()};
-(async()=>{try{samples=await (await fetch("/samples")).json();const m=await (await fetch("/metrics")).json();
+$("smp").onclick=()=>{if(!samples.length)return;const s=samples[k++%samples.length];s.pixels.forEach((v,i)=>paint(i,v));guess()};
+(async()=>{try{const sr=await fetch("/samples");if(!sr.ok)throw new Error(String(sr.status));samples=await sr.json();const mr=await fetch("/metrics");if(!mr.ok)throw new Error(String(mr.status));const m=await mr.json();
 $("m").innerHTML=`<b>Test accuracy ${(m.accuracy*100).toFixed(1)}%</b> on ${m.test_images} unseen scans (plain logistic regression: ${(m.logistic_regression_accuracy*100).toFixed(1)}%). If a digit is nudged one pixel diagonally, accuracy is <b>${(m.shifted_accuracy*100).toFixed(0)}%</b> with centring but only ${(m.shifted_accuracy_without_centring*100).toFixed(0)}% without it. Your finger-painted digits look different from scans, so expect some mistakes.`;
 samples[3].pixels.forEach((v,i)=>paint(i,v));guess()}catch(e){$("m").textContent="Accuracy figures unavailable right now."}})();
 </script></body></html>

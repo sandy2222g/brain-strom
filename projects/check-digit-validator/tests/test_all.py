@@ -88,6 +88,21 @@ def test_validation_and_api():
     assert c.get("/validate", params={"scheme": "x", "value": "1"}).status_code == 422
     assert c.get("/validate", params={"scheme": "luhn", "value": "1" * 80}).status_code == 422
     assert c.get("/experiment", params={"trials": 1000}).json()["rates"]["isbn10"]["transposition"] == 1.0
+
+
+def test_luhn_complete_and_corrupt_edge_cases():
+    import random
+
+    with pytest.raises(CheckError):
+        luhn_complete("abc")
+    assert corrupt("abc", "substitution", random.Random(0)) is None
+
+
+def test_index_contrast_and_accessibility():
+    html = c.get("/").text
+    assert "--or:#c93b0b" in html and "--g:#0e754d" in html
+    assert 'aria-label="Number to validate"' in html
+    assert "AbortController" in html and 'aria-pressed="${s===scheme}"' in html
     assert set(c.get("/examples").json()["examples"]) == set(SCHEMES) and c.get("/").status_code == 200
 
 

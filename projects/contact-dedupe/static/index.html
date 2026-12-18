@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tidy Contacts</title>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;800&family=DM+Sans:wght@400;600&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#f8e3dd;--card:#fff9f6;--ink:#1d3a2f;--mute:#5f6f66;--pine:#1d5b43;--rose:#c8553d;--line:#e8c9c0}
+:root{--bg:#f8e3dd;--card:#fff9f6;--ink:#1d3a2f;--mute:#4a5850;--pine:#1d5b43;--rose:#a63a24;--line:#e8c9c0}
 @media(prefers-color-scheme:dark){:root{--bg:#1b1412;--card:#271d1a;--ink:#f7e9e4;--mute:#bfa9a1;--pine:#7fd1a6;--rose:#ff8b70;--line:#4a3732}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "DM Sans",sans-serif}
 main{max-width:980px;margin:auto;padding:24px 16px 56px}h1{font:800 clamp(2rem,7vw,3.4rem)/1.02 Sora;margin:0}h1 em{font-style:normal;color:var(--rose)}.sub{color:var(--mute);margin:6px 0 18px}
@@ -18,11 +18,11 @@ main{max-width:980px;margin:auto;padding:24px 16px 56px}h1{font:800 clamp(2rem,7
 <div class="ctl"><label><span>Match strictness <b id="tv">0.80</b></span><input type="range" id="t" aria-label="Match strictness" min="0.6" max="0.95" step="0.05" value="0.8"></label></div>
 <div class="stats" id="st" aria-live="polite"></div><div class="grid" id="g"></div></main>
 <script>
-const $=i=>document.getElementById(i);let data,seq=0;
-async function go(){const my=++seq;try{if(!data)data=await (await fetch("/sample")).json();$("tv").textContent=(+$("t").value).toFixed(2);
-const d=await (await fetch("/dedupe",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contacts:data.contacts,threshold:+$("t").value})})).json();if(my!==seq)return;
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));let data,seq=0,tm=null,ac=null;
+async function go(){const my=++seq;$("tv").textContent=(+$("t").value).toFixed(2);if(ac)ac.abort();ac=new AbortController();try{if(!data){const sr=await fetch("/sample",{signal:ac.signal});if(!sr.ok)throw new Error(String(sr.status));data=await sr.json();}
+const dr=await fetch("/dedupe",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contacts:data.contacts,threshold:+$("t").value}),signal:ac.signal});if(!dr.ok)throw new Error(String(dr.status));const d=await dr.json();if(my!==seq)return;
 const e=d.evaluation;
 $("st").innerHTML=`<div class="s"><b>${d.total}</b><span>contacts</span></div><div class="s"><b>${d.after_merge}</b><span>after merging</span></div><div class="s"><b>${d.clusters.length}</b><span>duplicate groups</span></div>`+(e?`<div class="s"><b>${(e.precision*100).toFixed(0)}%</b><span>precision</span></div><div class="s"><b>${(e.recall*100).toFixed(0)}%</b><span>recall</span></div>`:"");
-$("g").innerHTML=d.clusters.slice(0,12).map((c,i)=>`<div class="cl" style="animation-delay:${i*30}ms"><h3>Same person?</h3>${c.members.map(m=>`<div class="m"><span>${m.name}</span><span>${m.phone||m.email}</span></div>`).join("")}<div class="mg">Merged: ${c.merged.name}</div></div>`).join("")}catch(e){$("st").innerHTML="<p>Could not load the contacts. Try again.</p>";$("g").innerHTML="";}}
-$("t").oninput=go;go();
+$("g").innerHTML=d.clusters.slice(0,12).map((c,i)=>`<div class="cl" style="animation-delay:${i*30}ms"><h3>Same person?</h3>${c.members.map(m=>`<div class="m"><span>${esc(m.name)}</span><span>${esc(m.phone||m.email)}</span></div>`).join("")}<div class="mg">Merged: ${esc(c.merged.name)}</div></div>`).join("")}catch(e){if(e.name!=="AbortError"&&my===seq){$("st").innerHTML="<p>Could not load the contacts. Try again.</p>";$("g").innerHTML="";}}}
+$("t").oninput=()=>{ $("tv").textContent=(+$("t").value).toFixed(2); clearTimeout(tm); tm=setTimeout(go,60); };go();
 </script></body></html>

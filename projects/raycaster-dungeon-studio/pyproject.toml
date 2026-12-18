@@ -1,0 +1,9 @@
+[project]
+name = "raycaster-dungeon-studio"
+version = "1.0.0"
+description = "2.5D DDA raycaster, top-down map editor, and wall-sliding collision workbench"
+requires-python = ">=3.10"
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+]

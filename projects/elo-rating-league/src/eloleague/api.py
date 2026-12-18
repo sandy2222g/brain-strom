@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
@@ -18,14 +19,24 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+@lru_cache(maxsize=1)
+def _leaderboard_cache() -> dict[str, object]:
+    return {"players": core.leaderboard()}
+
+
+@lru_cache(maxsize=1)
+def _evaluation_cache() -> dict[str, object]:
+    return core.evaluate()
+
+
 @app.get("/leaderboard")
 def leaderboard() -> dict[str, object]:
-    return {"players": core.leaderboard()}
+    return _leaderboard_cache()
 
 
 @app.get("/evaluation")
 def evaluation() -> dict[str, object]:
-    return core.evaluate()
+    return _evaluation_cache()
 
 
 @app.get("/predict")
@@ -38,4 +49,6 @@ def predict(a: str, b: str) -> dict[str, object]:
 
 @app.get("/")
 def index() -> FileResponse:
+    if not STATIC.is_file():
+        raise HTTPException(404, "index.html not found")
     return FileResponse(STATIC)

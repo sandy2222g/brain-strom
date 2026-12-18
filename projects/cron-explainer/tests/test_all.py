@@ -89,3 +89,19 @@ def test_index_has_error_texts_and_dark_scheme():
     assert "Examples are unavailable right now" in page
     assert 'id="say" role="status"' in page
     assert "prefers-color-scheme: dark" in page
+
+
+def test_examples_missing_file(tmp_path):
+    with pytest.raises(CronError):
+        examples(tmp_path / "missing.json")
+
+
+def test_api_bounds():
+    assert c.get("/explain", params={"expr": "* * * * *", "n": 0}).status_code == 422
+    assert c.get("/explain", params={"expr": "x" * 121}).status_code == 422
+
+
+def test_index_contrast_labels_and_abort():
+    html = c.get("/").text
+    assert "--grey:#595959" in html
+    assert '<label for="f0">' in html and "AbortController" in html

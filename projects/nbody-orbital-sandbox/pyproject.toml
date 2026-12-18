@@ -1,0 +1,9 @@
+[project]
+name = "nbody-orbital-sandbox"
+version = "1.0.0"
+description = "2D Newtonian N-body orbital integrator with Velocity Verlet, Euler, and energy/momentum conservation charts"
+requires-python = ">=3.10"
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+]

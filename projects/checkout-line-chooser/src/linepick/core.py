@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -24,7 +25,10 @@ class Lane:
 
 
 def load() -> dict[str, Any]:
-    return json.loads(DATA.read_text())
+    try:
+        return json.loads(DATA.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as err:
+        raise LineError(f"failed to load sample lanes: {err}") from err
 
 
 def build(raw: list[dict[str, Any]]) -> list[Lane]:
@@ -32,14 +36,17 @@ def build(raw: list[dict[str, Any]]) -> list[Lane]:
         raise LineError("need at least one lane")
     lanes = []
     for r in raw:
+        name = r.get("name")
+        if not isinstance(name, str) or not name.strip():
+            raise LineError("lane name must be a non-empty string")
         speed, over = float(r["seconds_per_item"]), float(r["overhead"])
         ahead = tuple(int(n) for n in r["ahead"])
         limit = r.get("item_limit")
-        if speed <= 0 or over < 0 or any(n < 0 for n in ahead):
-            raise LineError(f"bad numbers for lane {r['name']!r}")
+        if not math.isfinite(speed) or not math.isfinite(over) or speed <= 0 or over < 0 or any(n < 0 for n in ahead):
+            raise LineError(f"bad numbers for lane {name!r}")
         if limit is not None and int(limit) < 1:
-            raise LineError(f"bad item limit for lane {r['name']!r}")
-        lanes.append(Lane(str(r["name"]), speed, over, ahead, None if limit is None else int(limit)))
+            raise LineError(f"bad item limit for lane {name!r}")
+        lanes.append(Lane(name, speed, over, ahead, None if limit is None else int(limit)))
     if len({lane.name for lane in lanes}) != len(lanes):
         raise LineError("lane names must be unique")
     return lanes

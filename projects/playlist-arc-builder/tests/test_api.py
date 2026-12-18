@@ -24,6 +24,10 @@ def test_custom_points_and_validation() -> None:
         assert c.post("/build", json={"arc": "Nope"}).status_code == 422
         assert c.post("/build", json={"minutes": 2}).status_code == 422
         assert c.post("/build", json={"points": [[0, 2], [1, 0.5]]}).status_code == 422
+        assert c.post("/build", json={"points": []}).status_code == 422
         assert c.post("/build", json={"moods": ["Calm"], "minutes": 200}).status_code == 422
+        body = {"arc": "Steady focus", "moods": ["Calm", "Mellow groove"], "minutes": 30}
+        assert c.post("/build", json=body).status_code == 200
         page = c.get("/").text
         assert "Could not load the arc and mood options" in page and "Could not build the playlist" in page
+        assert 'role="status"' in page and "AbortController" in page and "id !== reqId" in page

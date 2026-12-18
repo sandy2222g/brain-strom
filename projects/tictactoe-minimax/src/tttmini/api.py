@@ -1,6 +1,7 @@
 """FastAPI app for the unbeatable tic-tac-toe."""
 from __future__ import annotations
 
+from functools import lru_cache
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query
@@ -32,14 +33,14 @@ def move(board: str = Query(..., min_length=9, max_length=9)) -> dict[str, objec
     return {"board": nb, "move": m, "winner": winner(nb), "done": bool(winner(nb) or not moves(nb)), "turn": turn(nb)}
 
 
-_STATS: dict[str, int] = {}
+@lru_cache(maxsize=1)
+def _cached_stats() -> dict[str, int]:
+    return count_nodes()
 
 
 @app.get("/stats")
 def stats() -> dict[str, int]:
-    if not _STATS:
-        _STATS.update(count_nodes())
-    return dict(_STATS)
+    return _cached_stats()
 
 
 @app.get("/")

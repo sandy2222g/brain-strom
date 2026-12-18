@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RSA &amp; Elliptic Curve Crypto Lab</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #4ade80;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+    h1 { margin: 0; font-size: 1.25rem; }
+    .tabs { display: flex; gap: 8px; }
+    button {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    button.active { background: var(--accent); color: #0f172a; font-weight: 600; border-color: var(--accent); }
+    button.primary { background: var(--green); color: #0f172a; font-weight: 600; border-color: var(--green); }
+    .view { display: none; }
+    .view.active { display: block; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      overflow: auto;
+      max-height: 70vh;
+    }
+    input {
+      background: #0b1120;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 5px 8px;
+      border-radius: 6px;
+      width: 75px;
+    }
+    canvas { background: #020617; border: 1px solid var(--border); border-radius: 6px; display: block; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>RSA &amp; Elliptic Curve Crypto Lab</h1>
+    <div class="tabs">
+      <button class="tab-btn active" data-view="view-ecc">1. ECC Finite-Field Grid</button>
+      <button class="tab-btn" data-view="view-trace">2. Double-and-Add / ModExp Trace</button>
+      <button class="tab-btn" data-view="view-rsa">3. RSA Playground</button>
+    </div>
+  </header>
+
+  <section id="view-ecc" class="view active">
+    <div class="panel">
+      <div>
+        p: <input id="ecc-p" type="number" value="17" />
+        a: <input id="ecc-a" type="number" value="2" />
+        b: <input id="ecc-b" type="number" value="2" />
+        privA: <input id="ecc-ka" type="number" value="3" />
+        privB: <input id="ecc-kb" type="number" value="7" />
+        <button id="btn-ecc" class="primary">Run ECDH</button>
+        <span id="ecc-out" style="font-family:ui-monospace,monospace; color:var(--green); margin-left:8px;"></span>
+      </div>
+      <canvas id="ecc-canvas" width="420" height="420"></canvas>
+    </div>
+  </section>
+
+  <section id="view-trace" class="view">
+    <div class="panel">
+      <pre id="trace-out" style="margin:0; font-family:ui-monospace,monospace; font-size:0.82rem;"></pre>
+    </div>
+  </section>
+
+  <section id="view-rsa" class="view">
+    <div class="panel">
+      <div style="margin-bottom: 10px;">
+        p: <input id="rsa-p" type="number" value="61" />
+        q: <input id="rsa-q" type="number" value="53" />
+        e: <input id="rsa-e" type="number" value="17" />
+        m: <input id="rsa-m" type="number" value="65" />
+        <button id="btn-rsa" class="primary">Run RSA</button>
+      </div>
+      <pre id="rsa-out" style="margin:0; font-family:ui-monospace,monospace; font-size:0.82rem;"></pre>
+    </div>
+  </section>
+
+  <script>
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.view).classList.add('active');
+      });
+    });
+
+    async function runECC() {
+      const p = parseInt(document.getElementById('ecc-p').value, 10);
+      const a = parseInt(document.getElementById('ecc-a').value, 10);
+      const b = parseInt(document.getElementById('ecc-b').value, 10);
+      const priv_a = parseInt(document.getElementById('ecc-ka').value, 10);
+      const priv_b = parseInt(document.getElementById('ecc-kb').value, 10);
+      const res = await fetch('/api/ecc/run', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ a, b, p, G: [5, 1], priv_a, priv_b })
+      });
+      const data = await res.json();
+      document.getElementById('ecc-out').textContent =
+        `PubA=${JSON.stringify(data.pub_a)} PubB=${JSON.stringify(data.pub_b)} Shared=${JSON.stringify(data.shared_a)}`;
+      document.getElementById('trace-out').textContent = JSON.stringify(data.add_trace, null, 2);
+
+      const canvas = document.getElementById('ecc-canvas');
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width, H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+      const scale = (W - 30) / Math.max(1, p);
+      const toXY = (pt) => [15 + pt[0] * scale, H - 15 - pt[1] * scale];
+
+      ctx.fillStyle = '#38bdf8';
+      data.curve_points.forEach(pt => {
+        const [x, y] = toXY(pt);
+        ctx.beginPath();
+        ctx.arc(x, y, 4, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      const mark = (pt, color, r) => {
+        if (!pt) return;
+        const [x, y] = toXY(pt);
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      };
+      mark(data.pub_a, '#fbbf24', 6);
+      mark(data.pub_b, '#f472b6', 6);
+      mark(data.shared_a, '#4ade80', 7);
+    }
+
+    async function runRSA() {
+      const p = parseInt(document.getElementById('rsa-p').value, 10);
+      const q = parseInt(document.getElementById('rsa-q').value, 10);
+      const e = parseInt(document.getElementById('rsa-e').value, 10);
+      const message = parseInt(document.getElementById('rsa-m').value, 10);
+      const res = await fetch('/api/rsa/run', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p, q, e, message })
+      });
+      const data = await res.json();
+      document.getElementById('rsa-out').textContent = JSON.stringify(data, null, 2);
+    }
+
+    document.getElementById('btn-ecc').addEventListener('click', runECC);
+    document.getElementById('btn-rsa').addEventListener('click', runRSA);
+    runECC();
+    runRSA();
+  </script>
+</body>
+</html>

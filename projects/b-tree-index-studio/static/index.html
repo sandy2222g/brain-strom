@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>B+ Tree Index Studio</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #4ade80;
+      --amber: #fbbf24;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+    h1 { margin: 0; font-size: 1.25rem; }
+    .tabs { display: flex; gap: 8px; }
+    button {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    button.active { background: var(--accent); color: #0f172a; font-weight: 600; border-color: var(--accent); }
+    button.primary { background: var(--green); color: #0f172a; font-weight: 600; border-color: var(--green); }
+    .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+    select, input {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 6px;
+    }
+    .view { display: none; }
+    .view.active { display: block; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      overflow: auto;
+      max-height: 68vh;
+    }
+    .node-box {
+      display: inline-block;
+      padding: 8px 12px;
+      margin: 6px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #0b1120;
+      font-family: ui-monospace, monospace;
+      font-size: 0.82rem;
+    }
+    .node-leaf { border-color: var(--green); }
+    .node-internal { border-color: var(--accent); }
+    .node-path { box-shadow: 0 0 0 2px var(--amber); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>B+ Tree Index Studio</h1>
+    <div class="tabs">
+      <button class="tab-btn active" data-view="view-tree">1. B+ Tree &amp; Leaf Chain</button>
+      <button class="tab-btn" data-view="view-trace">2. Split/Merge Trace</button>
+      <button class="tab-btn" data-view="view-range">3. Range Scan &amp; Telemetry</button>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <label>Order:</label>
+    <select id="order-select">
+      <option value="3" selected>3</option>
+      <option value="4">4</option>
+      <option value="5">5</option>
+    </select>
+    <button id="btn-reset">Reset</button>
+    <input id="key-input" type="number" value="15" style="width: 80px;" />
+    <button id="btn-insert" class="primary">Insert</button>
+    <button id="btn-delete">Delete</button>
+    <button id="btn-search">Search</button>
+    <input id="high-input" type="number" value="50" style="width: 80px;" />
+    <button id="btn-range">Range Scan</button>
+  </div>
+
+  <section id="view-tree" class="view active">
+    <div class="panel">
+      <h3 style="margin-top:0;">Tree Nodes (Blue=Internal, Green=Leaf, Amber=Last Path)</h3>
+      <div id="nodes-view"></div>
+      <h3 style="margin-top:14px;">Leaf Linked-List Chain</h3>
+      <div id="leaf-chain" style="font-family: ui-monospace, monospace; color: var(--green);"></div>
+    </div>
+  </section>
+
+  <section id="view-trace" class="view">
+    <div class="panel">
+      <h3 style="margin-top:0;">Structural Events &amp; Traversal Path</h3>
+      <pre id="events-log" style="margin:0; font-family: ui-monospace, monospace; font-size: 0.85rem;"></pre>
+    </div>
+  </section>
+
+  <section id="view-range" class="view">
+    <div class="panel">
+      <h3 style="margin-top:0;">Range Scan &amp; Telemetry</h3>
+      <pre id="range-view" style="margin:0; font-family: ui-monospace, monospace; font-size: 0.85rem;"></pre>
+    </div>
+  </section>
+
+  <script>
+    let treeState = null;
+    let eventHistory = [];
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.view).classList.add('active');
+      });
+    });
+
+    function render(data) {
+      treeState = data.state;
+      const pathSet = new Set(data.path || []);
+      const nodesEl = document.getElementById('nodes-view');
+      nodesEl.innerHTML = '';
+      data.tree_nodes.forEach(n => {
+        const div = document.createElement('div');
+        div.className = `node-box ${n.is_leaf ? 'node-leaf' : 'node-internal'} ${pathSet.has(n.id) ? 'node-path' : ''}`;
+        const rootTag = n.id === treeState.root_id ? ' [ROOT]' : '';
+        div.innerHTML = `<strong>Node ${n.id}${rootTag}</strong><br/>keys: [${n.keys.join(', ')}]` +
+          (n.is_leaf ? `<br/>next: ${n.next_leaf ?? 'null'}` : `<br/>children: [${n.children.join(', ')}]`);
+        nodesEl.appendChild(div);
+      });
+
+      document.getElementById('leaf-chain').textContent =
+        data.leaf_chain.map(b => `[${b.join(', ')}]`).join(' -> ');
+
+      if (data.events && data.events.length) {
+        eventHistory.push(...data.events);
+      }
+      document.getElementById('events-log').textContent =
+        `Last Path: [${(data.path || []).join(' -> ')}]\n\nEvents:\n` + eventHistory.slice(-30).join('\n');
+
+      document.getElementById('range-view').textContent = JSON.stringify({
+        node_count: data.tree_nodes.length,
+        leaf_buckets: data.leaf_chain.length,
+        found: data.found,
+        range_result: data.range_result
+      }, null, 2);
+    }
+
+    async function initTree() {
+      eventHistory = [];
+      const order = parseInt(document.getElementById('order-select').value, 10);
+      const res = await fetch('/api/init', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ order })
+      });
+      render(await res.json());
+    }
+
+    async function runOp(op) {
+      const key = parseInt(document.getElementById('key-input').value, 10) || 0;
+      const high_key = parseInt(document.getElementById('high-input').value, 10) || 0;
+      const res = await fetch('/api/op', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ state: treeState, op, key, high_key })
+      });
+      render(await res.json());
+    }
+
+    document.getElementById('btn-reset').addEventListener('click', initTree);
+    document.getElementById('btn-insert').addEventListener('click', () => runOp('insert'));
+    document.getElementById('btn-delete').addEventListener('click', () => runOp('delete'));
+    document.getElementById('btn-search').addEventListener('click', () => runOp('search'));
+    document.getElementById('btn-range').addEventListener('click', () => runOp('range_query'));
+
+    initTree();
+  </script>
+</body>
+</html>

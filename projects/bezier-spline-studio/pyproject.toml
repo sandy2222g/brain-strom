@@ -1,0 +1,9 @@
+[project]
+name = "bezier-spline-studio"
+version = "1.0.0"
+description = "De Casteljau Bezier curve & Catmull-Rom spline studio with curvature, tangent, and arc-length analysis"
+requires-python = ">=3.10"
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+]

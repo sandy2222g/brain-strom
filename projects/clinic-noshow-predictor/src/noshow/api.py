@@ -3,10 +3,11 @@ from __future__ import annotations
 
 import os
 from contextlib import asynccontextmanager
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -26,7 +27,7 @@ class Appointment(BaseModel):
     hour: int = Field(ge=0, le=23)
     weekday: int = Field(ge=0, le=6, description="0=Monday")
     reminder_sent: int = Field(ge=0, le=1)
-    distance_km: float = Field(ge=0, le=500)
+    distance_km: float = Field(ge=0, le=500, allow_inf_nan=False)
     insurance: Literal["public", "private", "none"]
 
 
@@ -76,11 +77,16 @@ def plan_day(body: DayPlanIn) -> dict[str, Any]:
     return app.state.model.plan_day([a.model_dump() for a in body.appointments])
 
 
+@lru_cache(maxsize=1)
+def _sample_day_cache() -> DayPlanIn:
+    df = load_dataset(DATA_PATH).drop(columns=["no_show"]).head(20)
+    return DayPlanIn(appointments=[Appointment(**r) for r in df.to_dict("records")])
+
+
 @app.get("/sample-day")
 def sample_day() -> DayPlanIn:
     """A small canned schedule so the UI works without any input."""
-    df = load_dataset(DATA_PATH).drop(columns=["no_show"]).head(20)
-    return DayPlanIn(appointments=[Appointment(**r) for r in df.to_dict("records")])
+    return _sample_day_cache()
 
 
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
@@ -88,4 +94,7 @@ app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(ROOT / "static" / "index.html")
+    index_path = ROOT / "static" / "index.html"
+    if not index_path.is_file():
+        raise HTTPException(404, "index.html not found")
+    return FileResponse(index_path)

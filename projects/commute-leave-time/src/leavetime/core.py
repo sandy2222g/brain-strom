@@ -28,8 +28,11 @@ class Trip:
 
 
 def load(path: Path = DATA) -> list[Trip]:
-    with path.open() as f:
-        return [Trip(int(r["weekday"]), float(r["depart_hour"]), float(r["minutes"])) for r in csv.DictReader(f)]
+    try:
+        with path.open(encoding="utf-8") as f:
+            return [Trip(int(r["weekday"]), float(r["depart_hour"]), float(r["minutes"])) for r in csv.DictReader(f)]
+    except (OSError, KeyError, ValueError) as err:
+        raise LeaveError(f"failed to load trips: {err}") from err
 
 
 def bucket(hour: float) -> int:
@@ -65,6 +68,8 @@ def predict_minutes(trips: list[Trip], hour: float, confidence: float) -> float:
 
 def leave_by(trips: list[Trip], arrive_hour: float, confidence: float, step: float = 1 / 12) -> dict[str, float]:
     """Latest departure (hours) such that depart + predicted duration <= arrive_hour at `confidence`."""
+    if step <= 0 or not math.isfinite(arrive_hour):
+        raise LeaveError("step must be positive and arrive_hour must be finite")
     h = arrive_hour - 0.2
     while h > arrive_hour - 3:
         need = predict_minutes(trips, h, confidence) / 60
@@ -81,12 +86,16 @@ def hhmm(hour: float) -> str:
 
 def on_time_rate(train: list[Trip], test: list[Trip], confidence: float) -> float:
     """Share of held-out trips that would have arrived within the predicted time (calibration check)."""
+    if not train or not test:
+        raise LeaveError("train and test sets must be non-empty")
     ok = sum(1 for t in test if t.minutes <= predict_minutes(train, t.hour, confidence))
     return ok / len(test)
 
 
 def fixed_buffer_rate(train: list[Trip], test: list[Trip], buffer: float = 1.2) -> float:
     """Baseline: assume the average trip times a flat 20% buffer."""
+    if not train or not test:
+        raise LeaveError("train and test sets must be non-empty")
     mean = sum(t.minutes for t in train) / len(train)
     return sum(1 for t in test if t.minutes <= mean * buffer) / len(test)
 

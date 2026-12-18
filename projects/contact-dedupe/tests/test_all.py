@@ -99,3 +99,25 @@ def test_index_has_error_text_and_guard_and_label():
     assert "Could not load the contacts" in page
     assert "const my=++seq" in page
     assert 'aria-label="Match strictness"' in page
+
+
+def test_duplicate_ids_and_merge_validation():
+    import pytest
+
+    with pytest.raises(ValueError):
+        find_duplicates([Contact(1, "A", "", ""), Contact(1, "B", "", "")])
+    with pytest.raises(ValueError):
+        find_duplicates([Contact(1, "A", "", "")], threshold=1.5)
+    with pytest.raises(ValueError):
+        merge([])
+
+
+def test_api_duplicate_ids_return_422():
+    body = {"contacts": [{"id": 1, "name": "Ana"}, {"id": 1, "name": "Ana"}], "threshold": 0.8}
+    assert c.post("/dedupe", json=body).status_code == 422
+
+
+def test_index_contrast_and_safety():
+    html = TestClient(app).get("/").text
+    assert "--rose:#a63a24" in html and "--mute:#4a5850" in html
+    assert "AbortController" in html and "esc(m.name)" in html

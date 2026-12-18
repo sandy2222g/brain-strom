@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, date, datetime, timedelta
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -21,8 +22,8 @@ SAMPLE = ROOT / "data" / "sample_team.json"
 class PersonIn(BaseModel):
     name: str = Field(min_length=1, max_length=40)
     tz: str = Field(min_length=1, max_length=64)
-    work_start: float = Field(default=9.0, ge=0, le=23)
-    work_end: float = Field(default=17.0, gt=0, le=24)
+    work_start: float = Field(default=9.0, ge=0, le=23, allow_inf_nan=False)
+    work_end: float = Field(default=17.0, gt=0, le=24, allow_inf_nan=False)
 
     def to_person(self) -> Person:
         return Person(self.name, self.tz, self.work_start, self.work_end)
@@ -33,7 +34,9 @@ class MeetingIn(BaseModel):
     start_date: date
     duration_min: int = Field(default=60, ge=15, le=180)
     weeks: int = Field(default=8, ge=2, le=52)
-    fairness: float = Field(default=1.0, ge=0, le=5, description="weight on the worst individual pain")
+    fairness: float = Field(
+        default=1.0, ge=0, le=5, allow_inf_nan=False, description="weight on the worst individual pain"
+    )
 
 
 app = FastAPI(title="Fair Meeting Time", version="1.0.0")
@@ -54,10 +57,21 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+@lru_cache(maxsize=1)
+def _sample_cache() -> dict[str, Any]:
+    try:
+        data: dict[str, Any] = json.loads(SAMPLE.read_text(encoding="utf-8"))
+        return data
+    except (OSError, json.JSONDecodeError) as err:
+        raise MeetingError(f"failed to load sample: {err}") from err
+
+
 @app.get("/sample")
 def sample() -> dict[str, Any]:
-    data: dict[str, Any] = json.loads(SAMPLE.read_text(encoding="utf-8"))
-    return data
+    try:
+        return _sample_cache()
+    except MeetingError as err:
+        raise HTTPException(500, str(err)) from err
 
 
 @app.post("/best")
@@ -111,4 +125,7 @@ app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(ROOT / "static" / "index.html")
+    index_path = ROOT / "static" / "index.html"
+    if not index_path.is_file():
+        raise HTTPException(404, "index.html not found")
+    return FileResponse(index_path)

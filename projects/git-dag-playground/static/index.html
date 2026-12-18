@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Git DAG Playground</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #4ade80;
+      --red: #f87171;
+      --amber: #fbbf24;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+    h1 { margin: 0; font-size: 1.25rem; }
+    .tabs { display: flex; gap: 8px; }
+    button {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    button.active { background: var(--accent); color: #0f172a; font-weight: 600; border-color: var(--accent); }
+    button.primary { background: var(--green); color: #0f172a; font-weight: 600; border-color: var(--green); }
+    .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+    select, input {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 6px;
+    }
+    .view { display: none; }
+    .view.active { display: block; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      overflow: auto;
+      max-height: 68vh;
+    }
+    .commit-node {
+      display: inline-block;
+      padding: 8px 12px;
+      margin: 6px;
+      border: 1px solid var(--accent);
+      border-radius: 8px;
+      background: #0b1120;
+      font-family: ui-monospace, monospace;
+      font-size: 0.82rem;
+    }
+    .ref-badge {
+      display: inline-block;
+      padding: 2px 6px;
+      margin-left: 4px;
+      border-radius: 4px;
+      background: var(--green);
+      color: #0f172a;
+      font-weight: 700;
+      font-size: 0.72rem;
+    }
+    .conflict-box {
+      border: 1px solid var(--red);
+      background: rgba(248, 113, 113, 0.1);
+      padding: 10px;
+      border-radius: 6px;
+      margin-bottom: 10px;
+      font-family: ui-monospace, monospace;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Git DAG Playground</h1>
+    <div class="tabs">
+      <button class="tab-btn active" data-view="view-dag">1. Commit DAG Graph</button>
+      <button class="tab-btn" data-view="view-wt">2. Working Tree &amp; Conflicts</button>
+      <button class="tab-btn" data-view="view-console">3. Command Console &amp; Reflog</button>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <label>Preset:</label>
+    <select id="preset-select"></select>
+    <button id="btn-init">Reset Repo</button>
+    <input id="cmd-input" type="text" placeholder="e.g. commit -m fix, merge feature, rebase main" style="min-width: 280px;" />
+    <button id="btn-exec" class="primary">Run Command</button>
+    <span id="cmd-log" style="font-family: ui-monospace, monospace; font-size: 0.85rem; color: var(--accent);"></span>
+  </div>
+
+  <section id="view-dag" class="view active">
+    <div class="panel">
+      <div id="dag-nodes"></div>
+      <h4 style="color:var(--muted); margin-bottom:4px;">Parent Edges</h4>
+      <pre id="dag-edges" style="margin:0; font-family: ui-monospace, monospace; font-size: 0.8rem;"></pre>
+    </div>
+  </section>
+
+  <section id="view-wt" class="view">
+    <div class="panel">
+      <div id="conflicts-view"></div>
+      <h3 style="margin-top:0;">Working Tree Files</h3>
+      <div id="wt-files"></div>
+    </div>
+  </section>
+
+  <section id="view-console" class="view">
+    <div class="panel">
+      <h3 style="margin-top:0;">Reflog</h3>
+      <pre id="reflog-view" style="margin:0; font-family: ui-monospace, monospace; font-size: 0.82rem;"></pre>
+    </div>
+  </section>
+
+  <script>
+    let repoState = null;
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.view).classList.add('active');
+      });
+    });
+
+    function render(data) {
+      repoState = data.state;
+      document.getElementById('cmd-log').textContent = data.log || '';
+
+      const nodesEl = document.getElementById('dag-nodes');
+      nodesEl.innerHTML = '';
+      data.dag_nodes.forEach(n => {
+        const div = document.createElement('div');
+        div.className = 'commit-node';
+        const badges = n.labels.map(l => `<span class="ref-badge">${l}</span>`).join('');
+        div.innerHTML = `<strong>${n.id}</strong> ${badges}<br/><span style="color:var(--muted)">${n.message}</span>`;
+        nodesEl.appendChild(div);
+      });
+
+      document.getElementById('dag-edges').textContent =
+        data.dag_edges.map(e => `${e.from} -> ${e.to}`).join('\n') || '(root only)';
+
+      const confEl = document.getElementById('conflicts-view');
+      const confKeys = Object.keys(data.conflicts || {});
+      confEl.innerHTML = confKeys.length
+        ? confKeys.map(k => `<div class="conflict-box"><strong>CONFLICT: ${k}</strong><pre>${data.conflicts[k]}</pre></div>`).join('')
+        : '<p style="color:var(--green); margin-top:0;">No merge conflicts.</p>';
+
+      const wtEl = document.getElementById('wt-files');
+      wtEl.innerHTML = Object.entries(repoState.working_tree)
+        .map(([k, v]) => `<div style="margin-bottom:8px;"><strong>${k}</strong><pre style="background:#0b1120; padding:8px; border-radius:4px; margin:4px 0;">${v}</pre></div>`)
+        .join('');
+
+      document.getElementById('reflog-view').textContent = [...repoState.reflog].reverse().join('\n');
+    }
+
+    async function initRepo() {
+      const preset = document.getElementById('preset-select').value;
+      const res = await fetch('/api/init', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ preset })
+      });
+      render(await res.json());
+    }
+
+    async function runCmd() {
+      const command = document.getElementById('cmd-input').value.trim();
+      if (!command) return;
+      const res = await fetch('/api/exec', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ state: repoState, command })
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        document.getElementById('cmd-log').textContent = 'Error: ' + err.detail;
+        return;
+      }
+      render(await res.json());
+    }
+
+    document.getElementById('btn-init').addEventListener('click', initRepo);
+    document.getElementById('btn-exec').addEventListener('click', runCmd);
+
+    async function init() {
+      const res = await fetch('/api/presets');
+      const data = await res.json();
+      const sel = document.getElementById('preset-select');
+      for (const [k, v] of Object.entries(data.presets)) {
+        const opt = document.createElement('option');
+        opt.value = k;
+        opt.textContent = v.title;
+        sel.appendChild(opt);
+      }
+      sel.addEventListener('change', initRepo);
+      await initRepo();
+    }
+    init();
+  </script>
+</body>
+</html>

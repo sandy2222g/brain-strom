@@ -64,6 +64,9 @@ def test_validation():
         recommend(MODEL, 10, -1, 0)
     with pytest.raises(OutfitError):
         train(load()[:3])
+    for bad in (float("nan"), float("inf")):
+        with pytest.raises(OutfitError):
+            recommend(MODEL, bad, 0, 0)
 
 
 def test_api():
@@ -73,3 +76,11 @@ def test_api():
     assert c.post("/recommend", json={"temp_c": 99}).status_code == 422
     assert c.get("/evaluation").json()["accuracy"] == 0.85
     assert c.get("/").status_code == 200
+
+
+def test_index_a11y_responsive_and_guards():
+    html = c.get("/").text
+    assert 'for="t"' in html and 'for="w"' in html and 'for="r"' in html
+    assert 'aria-live="polite"' in html
+    assert "AbortController" in html
+    assert "Could not get recommendation. Try again." in html

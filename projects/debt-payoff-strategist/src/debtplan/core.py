@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -16,11 +17,17 @@ class DebtError(ValueError):
 
 
 def load() -> dict[str, Any]:
-    return json.loads(DATA.read_text())
+    try:
+        return json.loads(DATA.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as err:
+        raise DebtError(f"failed to load sample debts: {err}") from err
 
 
 def cents(x: float) -> int:
-    return round(float(x) * 100)
+    val = float(x)
+    if not math.isfinite(val):
+        raise DebtError("amount must be finite")
+    return round(val * 100)
 
 
 def _debts(raw: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -28,10 +35,13 @@ def _debts(raw: list[dict[str, Any]]) -> list[dict[str, Any]]:
         raise DebtError("need at least one debt")
     out = []
     for d in raw:
+        name = d.get("name")
+        if not isinstance(name, str) or not name.strip():
+            raise DebtError("debt name must be a non-empty string")
         bal, apr, mini = cents(d["balance"]), float(d["apr"]), cents(d["minimum"])
-        if bal <= 0 or apr < 0 or mini <= 0:
-            raise DebtError(f"bad numbers for {d['name']!r}")
-        out.append({"name": str(d["name"]), "bal": bal, "apr": apr, "min": mini})
+        if not math.isfinite(apr) or bal <= 0 or apr < 0 or mini <= 0:
+            raise DebtError(f"bad numbers for {name!r}")
+        out.append({"name": name, "bal": bal, "apr": apr, "min": mini})
     if len({d["name"] for d in out}) != len(out):
         raise DebtError("debt names must be unique")
     return out

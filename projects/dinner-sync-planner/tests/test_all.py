@@ -97,3 +97,21 @@ def test_index_has_plan_error_text():
     page = c.get("/").text
     assert "Could not plan dinner" in page
     assert page.count("aria-live") + page.count('role="status"') <= 2
+
+
+def test_duplicate_dish_and_empty_span():
+    with pytest.raises(MealError):
+        validate(CAP, [[Step("Dup", "y", 5, "hands")], [Step("Dup", "z", 5, "hands")]])
+    assert span([]) == 0
+
+
+def test_api_empty_dish_name_rejected():
+    step = {"step": "y", "minutes": 5, "resource": "hands"}
+    bad = {"capacity": {"hands": 1}, "dishes": [{"name": "", "steps": [step]}]}
+    assert c.post("/plan", json=bad).status_code == 422
+
+
+def test_index_contrast_and_safety():
+    html = c.get("/").text
+    assert "--mute:#5f483a" in html
+    assert "esc(s.dish)" in html and "if(!sr.ok)" in html

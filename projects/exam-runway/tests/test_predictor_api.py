@@ -64,3 +64,20 @@ def test_index_has_error_texts_and_dark_scheme():
     assert "Could not plan your runway" in page
     assert "Could not load the sample topics" in page
     assert "prefers-color-scheme: dark" in page
+
+
+def test_api_far_exam_date_rejected():
+    from runway.api import app
+
+    with TestClient(app) as c:
+        bad = {"topics": [{"name": "A"}], "exam_date": "2030-01-01", "start": "2026-01-01"}
+        assert c.post("/plan", json=bad).status_code == 422
+
+
+def test_index_abort_ok_and_fallback_topic():
+    from runway.api import app
+
+    with TestClient(app) as c:
+        html = c.get("/").text
+    assert "--warn:#8f5100" in html
+    assert "AbortController" in html and "addTopic();" in html

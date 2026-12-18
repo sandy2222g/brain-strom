@@ -64,8 +64,8 @@ def metrics() -> dict[str, Any]:
     return state()["metrics"]
 
 
-@app.get("/samples")
-def samples() -> list[dict[str, Any]]:
+@lru_cache(maxsize=1)
+def _samples_cache() -> list[dict[str, Any]]:
     s = state()
     seen: dict[int, int] = {}
     out = []
@@ -74,6 +74,11 @@ def samples() -> list[dict[str, Any]]:
             seen[int(label)] = i
             out.append({"label": int(label), "pixels": [float(v) for v in s["x_test"][i].ravel()]})
     return sorted(out, key=lambda d: d["label"])
+
+
+@app.get("/samples")
+def samples() -> list[dict[str, Any]]:
+    return _samples_cache()
 
 
 @app.post("/predict")
@@ -89,7 +94,10 @@ def predict(body: DrawIn) -> dict[str, Any]:
 
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(ROOT / "static" / "index.html")
+    index_path = ROOT / "static" / "index.html"
+    if not index_path.is_file():
+        raise HTTPException(404, "index.html not found")
+    return FileResponse(index_path)
 
 
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")

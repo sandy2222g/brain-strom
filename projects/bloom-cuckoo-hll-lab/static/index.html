@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bloom, Cuckoo &amp; HLL Lab</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #4ade80;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+    h1 { margin: 0; font-size: 1.25rem; }
+    .tabs { display: flex; gap: 8px; }
+    button {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    button.active { background: var(--accent); color: #0f172a; font-weight: 600; border-color: var(--accent); }
+    button.primary { background: var(--green); color: #0f172a; font-weight: 600; border-color: var(--green); }
+    .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+    select {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 6px;
+    }
+    .view { display: none; }
+    .view.active { display: block; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      overflow: auto;
+      max-height: 68vh;
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 8px;
+      margin: 3px;
+      border-radius: 4px;
+      background: #0b1120;
+      border: 1px solid var(--border);
+      font-family: ui-monospace, monospace;
+      font-size: 0.8rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Probabilistic Data Structures Lab</h1>
+    <div class="tabs">
+      <button class="tab-btn active" data-view="view-acc">1. Accuracy vs. Exact</button>
+      <button class="tab-btn" data-view="view-mem">2. Internal Memory Matrix</button>
+      <button class="tab-btn" data-view="view-events">3. Events &amp; Stream</button>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <label>Preset:</label>
+    <select id="preset-select"></select>
+    <button id="btn-run" class="primary">Run Simulation</button>
+    <span id="sim-summary" style="font-family: ui-monospace, monospace; font-size: 0.85rem; color: var(--accent);"></span>
+  </div>
+
+  <section id="view-acc" class="view active">
+    <div class="panel">
+      <pre id="acc-json" style="margin:0; font-family: ui-monospace, monospace; font-size: 0.85rem;"></pre>
+    </div>
+  </section>
+
+  <section id="view-mem" class="view">
+    <div class="panel">
+      <div id="mem-view"></div>
+    </div>
+  </section>
+
+  <section id="view-events" class="view">
+    <div class="panel">
+      <pre id="events-view" style="margin:0; font-family: ui-monospace, monospace; font-size: 0.85rem;"></pre>
+    </div>
+  </section>
+
+  <script>
+    let presets = {};
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.view).classList.add('active');
+      });
+    });
+
+    async function runSim() {
+      const p = presets[document.getElementById('preset-select').value];
+      const res = await fetch('/api/simulate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ structure: p.structure, params: p.params, stream: p.stream })
+      });
+      const data = await res.json();
+      document.getElementById('sim-summary').textContent =
+        `Estimated: ${data.estimated} | Exact: ${data.exact} | Error: ${data.error_pct}%`;
+
+      document.getElementById('acc-json').textContent = JSON.stringify({
+        structure: p.structure,
+        estimated: data.estimated,
+        exact: data.exact,
+        error_pct: data.error_pct,
+        comparisons: data.internals.comparisons || null
+      }, null, 2);
+
+      const memEl = document.getElementById('mem-view');
+      if (data.internals.registers) {
+        memEl.innerHTML = data.internals.registers.map((r, i) => `<span class="badge">R[${i}]=${r}</span>`).join('');
+      } else if (data.internals.buckets) {
+        memEl.innerHTML = data.internals.buckets.map((b, i) => `<div class="badge">Bucket ${i}: [${b.join(', ')}]</div>`).join('');
+      } else if (data.internals.table) {
+        memEl.innerHTML = `<pre style="margin:0; font-family:ui-monospace,monospace;">${data.internals.table.map(row => row.join('\t')).join('\n')}</pre>`;
+      }
+
+      document.getElementById('events-view').textContent = (data.events || []).join('\n');
+    }
+
+    document.getElementById('btn-run').addEventListener('click', runSim);
+
+    async function init() {
+      const res = await fetch('/api/presets');
+      const data = await res.json();
+      presets = data.presets;
+      const sel = document.getElementById('preset-select');
+      for (const [k, v] of Object.entries(presets)) {
+        const opt = document.createElement('option');
+        opt.value = k;
+        opt.textContent = v.title;
+        sel.appendChild(opt);
+      }
+      sel.addEventListener('change', runSim);
+      await runSim();
+    }
+    init();
+  </script>
+</body>
+</html>

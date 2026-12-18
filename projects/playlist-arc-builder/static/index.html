@@ -66,7 +66,7 @@ ol.tracks { list-style:none; margin:0; padding:0; counter-reset:t; }
     <section class="panel"><p class="label">Energy: target vs playlist</p>
       <svg class="chart" id="chart" viewBox="0 0 520 220" role="img" aria-label="Target energy arc and the playlist's track energies"></svg>
       <div class="stats" id="stats"></div></section>
-    <section class="panel"><p class="label" id="count">Playlist</p><ol class="tracks" id="list"></ol></section>
+    <section class="panel"><p class="label" id="count" role="status" aria-live="polite">Playlist</p><ol class="tracks" id="list"></ol></section>
   </div>
   <p class="note">Invented tracks and artists, synthetic audio features. <a href="/docs">API docs</a></p>
 </main>
@@ -82,7 +82,8 @@ function chart(d) {
   [0, .5, 1].forEach((v) => { const y = T + plotH * (1 - v); s.append(mk("line", { x1: L, x2: W - 8, y1: y, y2: y, stroke: "var(--line)" }), mk("text", { x: 0, y: y + 3 }, v.toFixed(1))); });
   const path = d.arc.map((p, i) => (i ? "L" : "M") + (L + p.x * plotW).toFixed(1) + " " + (T + plotH * (1 - p.y)).toFixed(1)).join(" ");
   s.append(mk("path", { d: path, fill: "none", stroke: "var(--ink)", "stroke-width": 2, "stroke-dasharray": "5 4" }));
-  d.tracks.forEach((t) => { const x0 = L + (t.start_s / d.total_s) * plotW, w = Math.max(3, (t.duration_s / d.total_s) * plotW - 2), h = t.energy * plotH;
+  const span = Math.max(d.total_s, ...d.tracks.map((t) => t.start_s + t.duration_s), 1);
+  d.tracks.forEach((t) => { const x0 = L + (t.start_s / span) * plotW, w = Math.max(3, (t.duration_s / span) * plotW - 2), h = t.energy * plotH;
     const r = mk("rect", { x: x0, y: T + plotH - h, width: w, height: h, rx: 3, fill: "var(--accent)", opacity: .85 }); r.append(mk("title", {}, t.title + " · energy " + t.energy)); s.append(r); });
   s.append(mk("text", { x: L, y: H - 6 }, "0"), mk("text", { x: W - 40, y: H - 6 }, Math.round(d.total_s / 60) + " min"));
 }
@@ -98,17 +99,26 @@ function show(d) {
     if (i) { const rough = t.transition > 0.6, smooth = t.transition < 0.25; li.append(el("div", "join " + (rough ? "rough" : smooth ? "smooth" : ""), (rough ? "Bold change" : smooth ? "Smooth join" : "Gentle join") + " · tempo " + (t.tempo_delta < 1 ? "same" : "±" + Math.round(t.tempo_delta)) + ", key " + (t.key_distance === 0 ? "matches" : t.key_distance <= 0.34 ? "close" : "far"))); }
     ol.append(li); });
 }
+let reqId = 0, ac = null;
 async function build() {
+  if (ac) ac.abort();
+  ac = new AbortController();
+  const id = ++reqId;
   const body = { arc, minutes: +$("min").value, moods: moods.size ? [...moods] : null, seed: 1 };
   try {
-    const r = await fetch("/build", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify(body) }); const d = await r.json();
-    if (!r.ok) { $("count").textContent = d.detail || "Could not build that playlist"; return; } show(d);
-  } catch (e) { $("count").textContent = "Could not build the playlist. Try again."; }
+    const r = await fetch("/build", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify(body), signal: ac.signal });
+    if (id !== reqId) return;
+    const d = await r.json();
+    if (id !== reqId) return;
+    if (!r.ok) { $("chart").textContent = ""; $("stats").textContent = ""; $("list").textContent = ""; $("count").textContent = d.detail || "Could not build that playlist"; return; } show(d);
+  } catch (e) { if (e && e.name === "AbortError") return; if (id === reqId) { $("chart").textContent = ""; $("stats").textContent = ""; $("list").textContent = ""; $("count").textContent = "Could not build the playlist. Try again."; } }
 }
 $("go").addEventListener("click", build); $("min").addEventListener("input", () => { $("o-min").textContent = $("min").value + " min"; });
 (async () => {
   try {
-    const arcs = Object.keys(await (await fetch("/arcs")).json()); allMoods = Object.keys(await (await fetch("/moods")).json());
+    const [ra, rm] = await Promise.all([fetch("/arcs"), fetch("/moods")]);
+    if (!ra.ok || !rm.ok) throw new Error("init");
+    const arcs = Object.keys(await ra.json()); allMoods = Object.keys(await rm.json());
     const draw = () => { chips($("arcs"), arcs, (n) => n === arc, (n) => { arc = n; build(); }); chips($("moods"), allMoods, (n) => moods.has(n), (n) => { moods.has(n) ? moods.delete(n) : moods.add(n); }); };
     draw(); await build();
   } catch (e) { $("count").textContent = "Could not load the arc and mood options. Refresh to try again."; }

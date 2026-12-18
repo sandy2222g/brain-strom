@@ -52,3 +52,14 @@ def test_index_has_error_text_and_live_verdict():
 def test_sample_name_is_utf8():
     with TestClient(app) as c:
         assert "Tomás" in c.get("/sample").text
+
+
+def test_api_cached_sample():
+    with TestClient(app) as c:
+        assert c.get("/sample").json() == c.get("/sample").json()
+
+
+def test_index_abort_and_ok_checks():
+    with TestClient(app) as c:
+        html = c.get("/").text
+    assert "AbortController" in html and "if (!r.ok)" in html

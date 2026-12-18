@@ -19,7 +19,7 @@ Row = tuple[list[float], str]
 
 
 def load(path: Path = DATA) -> list[Row]:
-    with path.open() as fh:
+    with path.open(encoding="utf-8", newline="") as fh:
         return [([float(r[k]) for k in FEATURES], r["outfit"]) for r in csv.DictReader(fh)]
 
 
@@ -85,6 +85,8 @@ def accuracy(model: Model, rows: list[Row]) -> float:
 
 
 def validate(temp_c: float, wind_kph: float, rain_mm: float) -> list[float]:
+    if not (math.isfinite(temp_c) and math.isfinite(wind_kph) and math.isfinite(rain_mm)):
+        raise OutfitError("weather values must be finite numbers")
     if not -60 <= temp_c <= 60:
         raise OutfitError("temp_c must be within -60..60")
     if wind_kph < 0 or rain_mm < 0:

@@ -75,5 +75,24 @@ def test_index_guards_stale_responses():
     assert "const my=++seq" in c.get("/").text
 
 
+def test_search_k_and_load_validation():
+    with pytest.raises(SearchError):
+        Index(D["faqs"]).search("print", k=0)
+
+
+def test_api_search_k_and_metrics_cache():
+    r = c.post("/search", json={"query": "where do I print", "k": 1}).json()
+    assert len(r["results"]) == 1
+    assert c.post("/search", json={"query": "where do I print", "k": 0}).status_code == 422
+    assert c.get("/metrics").json()["queries"] == 32
+
+
+def test_index_accessibility_and_dark_contrast():
+    html = c.get("/").text
+    assert 'aria-label="Search campus FAQs"' in html
+    assert 'aria-live="polite"' in html
+    assert "esc(" in html and "--sc:#b6b2e0" in html
+
+
 def test_index_has_dark_scheme():
     assert "prefers-color-scheme: dark" in c.get("/").text

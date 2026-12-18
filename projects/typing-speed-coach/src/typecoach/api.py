@@ -6,7 +6,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from . import core
 
@@ -15,9 +15,9 @@ STATIC = Path(__file__).resolve().parents[2] / "static" / "index.html"
 
 
 class Attempt(BaseModel):
-    target: str
-    typed: str
-    seconds: float
+    target: str = Field(max_length=2000)
+    typed: str = Field(max_length=2000)
+    seconds: float = Field(gt=0, le=86400)
 
 
 @app.get("/health")

@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TSP Annealing Lab</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #4ade80;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+    h1 { margin: 0; font-size: 1.25rem; }
+    .tabs { display: flex; gap: 8px; }
+    button {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    button.active { background: var(--accent); color: #0f172a; font-weight: 600; border-color: var(--accent); }
+    button.primary { background: var(--green); color: #0f172a; font-weight: 600; border-color: var(--green); }
+    .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+    select, input {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 6px;
+    }
+    .view { display: none; }
+    .view.active { display: block; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      overflow: auto;
+    }
+    canvas { background: #020617; border: 1px solid var(--border); border-radius: 6px; display: block; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>TSP Annealing Lab</h1>
+    <div class="tabs">
+      <button class="tab-btn active" data-view="view-tour">1. 2D City &amp; Tour</button>
+      <button class="tab-btn" data-view="view-cool">2. Cooling &amp; Convergence</button>
+      <button class="tab-btn" data-view="view-info">3. Tour Inspector</button>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <label>Preset:</label>
+    <select id="preset-select"></select>
+    <label>Algorithm:</label>
+    <select id="algo-select">
+      <option value="annealing" selected>Simulated Annealing</option>
+      <option value="two_opt">2-Opt Local Search</option>
+      <option value="nearest_neighbor">Nearest Neighbor</option>
+    </select>
+    <button id="btn-solve" class="primary">Solve TSP</button>
+    <span id="tsp-stats" style="font-family: ui-monospace, monospace; font-size: 0.85rem; color: var(--accent);"></span>
+  </div>
+
+  <section id="view-tour" class="view active">
+    <div class="panel">
+      <p style="margin-top:0; color:var(--muted); font-size:0.85rem;">Click canvas to add a city.</p>
+      <canvas id="tour-canvas" width="600" height="360"></canvas>
+    </div>
+  </section>
+
+  <section id="view-cool" class="view">
+    <div class="panel">
+      <p style="margin-top:0; color:var(--muted); font-size:0.85rem;">Green = Best Length, Blue = Current Length</p>
+      <canvas id="cool-canvas" width="640" height="280"></canvas>
+    </div>
+  </section>
+
+  <section id="view-info" class="view">
+    <div class="panel">
+      <pre id="tour-json" style="margin:0; font-family: ui-monospace, monospace; font-size: 0.82rem;"></pre>
+    </div>
+  </section>
+
+  <script>
+    let cities = [];
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.view).classList.add('active');
+      });
+    });
+
+    function drawTour(tour) {
+      const canvas = document.getElementById('tour-canvas');
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (tour.length > 1) {
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        tour.forEach((idx, i) => {
+          const c = cities[idx];
+          if (i === 0) ctx.moveTo(c.x * 1.8, c.y * 1.1);
+          else ctx.lineTo(c.x * 1.8, c.y * 1.1);
+        });
+        ctx.closePath();
+        ctx.stroke();
+      }
+      cities.forEach(c => {
+        ctx.fillStyle = '#4ade80';
+        ctx.beginPath();
+        ctx.arc(c.x * 1.8, c.y * 1.1, 5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+
+    function drawCooling(trace) {
+      const canvas = document.getElementById('cool-canvas');
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width, H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+      if (!trace.length) return;
+      const vals = trace.flatMap(t => [t.current_len, t.best_len]);
+      const minV = Math.min(...vals), maxV = Math.max(...vals);
+      const span = Math.max(1e-6, maxV - minV);
+
+      const plot = (key, color) => {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        trace.forEach((t, i) => {
+          const x = (i / Math.max(1, trace.length - 1)) * (W - 20) + 10;
+          const y = H - 15 - ((t[key] - minV) / span) * (H - 30);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      };
+      plot('current_len', '#38bdf8');
+      plot('best_len', '#4ade80');
+    }
+
+    async function solve() {
+      const res = await fetch('/api/solve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          cities,
+          algorithm: document.getElementById('algo-select').value,
+          seed: 42,
+          steps: 800
+        })
+      });
+      const data = await res.json();
+      document.getElementById('tsp-stats').textContent =
+        `Best: ${data.best_length} (Initial: ${data.initial_length}, -${data.stats.improvement_pct}%)`;
+      drawTour(data.tour);
+      drawCooling(data.trace);
+      document.getElementById('tour-json').textContent = JSON.stringify({ tour: data.tour, stats: data.stats }, null, 2);
+    }
+
+    document.getElementById('btn-solve').addEventListener('click', solve);
+    document.getElementById('tour-canvas').addEventListener('click', (e) => {
+      const rect = e.target.getBoundingClientRect();
+      cities.push({ x: (e.clientX - rect.left) / 1.8, y: (e.clientY - rect.top) / 1.1 });
+      solve();
+    });
+
+    async function init() {
+      const res = await fetch('/api/presets');
+      const data = await res.json();
+      const sel = document.getElementById('preset-select');
+      for (const [k, v] of Object.entries(data.presets)) {
+        const opt = document.createElement('option');
+        opt.value = k;
+        opt.textContent = v.title;
+        sel.appendChild(opt);
+      }
+      sel.addEventListener('change', () => {
+        cities = data.presets[sel.value].cities.map(c => ({ ...c }));
+        solve();
+      });
+      cities = data.presets.circle_20.cities.map(c => ({ ...c }));
+      await solve();
+    }
+    init();
+  </script>
+</body>
+</html>

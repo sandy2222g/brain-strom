@@ -91,3 +91,25 @@ def test_index_has_error_texts_and_dark_scheme():
     assert "Could not predict this match" in page
     assert 'id="pr" role="status"' in page
     assert "prefers-color-scheme: dark" in page
+
+
+def test_core_validation_edge_cases():
+    from eloleague.core import evaluate, spearman
+
+    with pytest.raises(LeagueError):
+        rate([("A", "B")], k=0)
+    with pytest.raises(LeagueError):
+        spearman([], [])
+    with pytest.raises(LeagueError):
+        evaluate(holdout=0)
+
+
+def test_api_cached_endpoints():
+    assert c.get("/leaderboard").json() == c.get("/leaderboard").json()
+    assert c.get("/evaluation").json() == c.get("/evaluation").json()
+
+
+def test_index_accessibility_mobile_and_safety():
+    html = c.get("/").text
+    assert "--mut:#565d6e" in html
+    assert 'aria-label="Player A"' in html and "AbortController" in html

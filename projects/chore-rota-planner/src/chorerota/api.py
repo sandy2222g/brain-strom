@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -29,12 +30,12 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class PersonIn(BaseModel):
-    name: str = Field(max_length=30)
+    name: str = Field(min_length=1, max_length=30)
     dislike: dict[str, int]
 
 
 class ChoreIn(BaseModel):
-    name: str = Field(max_length=30)
+    name: str = Field(min_length=1, max_length=30)
     effort: int = Field(gt=0, le=20)
 
 
@@ -42,7 +43,7 @@ class RotaIn(BaseModel):
     people: list[PersonIn] = Field(min_length=1, max_length=MAX_PEOPLE)
     chores: list[ChoreIn] = Field(min_length=1, max_length=MAX_PEOPLE)
     weeks: int = Field(default=8, ge=1, le=52)
-    balance: float = Field(default=6.0, ge=0, le=50)
+    balance: float = Field(default=6.0, ge=0, le=50, allow_inf_nan=False)
 
 
 app = FastAPI(title="Chore Rota", version="1.0.0")
@@ -63,9 +64,20 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+@lru_cache(maxsize=1)
+def _sample_cache() -> dict[str, Any]:
+    try:
+        return json.loads(DATA.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as err:
+        raise RotaError(f"failed to load sample: {err}") from err
+
+
 @app.get("/sample")
 def sample() -> dict[str, Any]:
-    return json.loads(DATA.read_text())
+    try:
+        return _sample_cache()
+    except RotaError as err:
+        raise HTTPException(500, str(err)) from err
 
 
 @app.post("/rota")
@@ -86,7 +98,10 @@ def rota(body: RotaIn) -> dict[str, Any]:
 
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(ROOT / "static" / "index.html")
+    index_path = ROOT / "static" / "index.html"
+    if not index_path.is_file():
+        raise HTTPException(404, "index.html not found")
+    return FileResponse(index_path)
 
 
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")

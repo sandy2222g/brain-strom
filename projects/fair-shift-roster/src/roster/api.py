@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections import OrderedDict
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -32,7 +33,7 @@ class SolveRequest(BaseModel):
 
 
 class Cell(BaseModel):
-    staff_id: str
+    staff_id: str = Field(min_length=1, max_length=24)
     day: int = Field(ge=0, le=27)
 
 
@@ -43,11 +44,19 @@ class SwapRequest(BaseModel):
     b: Cell
 
 
-def sample_problem(weeks: int = 1) -> Problem:
+@lru_cache(maxsize=2)
+def _sample_cache(weeks: int) -> Problem:
     path = DATA / ("sample_week.json" if weeks == 1 else "sample_4weeks.json")
     if path.exists():
-        return Problem.model_validate(json.loads(path.read_text()))
+        try:
+            return Problem.model_validate(json.loads(path.read_text(encoding="utf-8")))
+        except (OSError, json.JSONDecodeError, ValueError) as exc:
+            raise HTTPException(status_code=500, detail=f"failed to load sample: {exc}") from exc
     return generate(2024, weeks)
+
+
+def sample_problem(weeks: int = 1) -> Problem:
+    return _sample_cache(weeks)
 
 
 _cache: OrderedDict[str, dict[str, Any]] = OrderedDict()
@@ -91,7 +100,10 @@ def swap(req: SwapRequest) -> dict[str, Any]:
 
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(STATIC / "index.html")
+    index_path = STATIC / "index.html"
+    if not index_path.is_file():
+        raise HTTPException(status_code=404, detail="UI not found")
+    return FileResponse(index_path)
 
 
 if STATIC.exists():

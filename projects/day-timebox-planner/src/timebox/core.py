@@ -9,6 +9,7 @@ enumerating subsets (<= 14 tasks), and compare with the naive "do them in the or
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass
 from itertools import combinations
 from pathlib import Path
@@ -45,22 +46,25 @@ class Placed:
 
 
 def load(path: Path = DATA) -> dict[str, object]:
-    raw = json.loads(path.read_text())
-    return {
-        "day_start": raw["day_start"],
-        "day_end": raw["day_end"],
-        "buffer_min": raw["buffer_min"],
-        "events": [Event(**e) for e in raw["events"]],
-        "tasks": [Task(**t) for t in raw["tasks"]],
-    }
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        return {
+            "day_start": raw["day_start"],
+            "day_end": raw["day_end"],
+            "buffer_min": raw["buffer_min"],
+            "events": [Event(**e) for e in raw["events"]],
+            "tasks": [Task(**t) for t in raw["tasks"]],
+        }
+    except (OSError, json.JSONDecodeError, KeyError, TypeError) as err:
+        raise PlanError(f"failed to load day plan: {err}") from err
 
 
 def free_gaps(day_start: float, day_end: float, events: list[Event]) -> list[tuple[float, float]]:
-    if day_end <= day_start:
+    if not math.isfinite(day_start) or not math.isfinite(day_end) or day_end <= day_start:
         raise PlanError("day must end after it starts")
     cur, gaps = day_start, []
     for e in sorted(events, key=lambda x: x.start):
-        if e.end <= e.start:
+        if not math.isfinite(e.start) or not math.isfinite(e.end) or e.end <= e.start:
             raise PlanError(f"event '{e.title}' ends before it starts")
         if e.start > cur:
             gaps.append((cur, min(e.start, day_end)))
@@ -72,6 +76,8 @@ def free_gaps(day_start: float, day_end: float, events: list[Event]) -> list[tup
 
 def place(tasks: list[Task], gaps: list[tuple[float, float]], buffer_min: int) -> list[Placed] | None:
     """Earliest-deadline-first, whole tasks, first gap that fits. None if some task cannot be placed in time."""
+    if buffer_min < 0:
+        raise PlanError("buffer_min must be non-negative")
     pos = [a for a, _ in gaps]
     out: list[Placed] = []
     order = sorted(tasks, key=lambda t: (t.deadline if t.deadline is not None else 99.0, -t.priority, t.title))
@@ -94,6 +100,10 @@ def place(tasks: list[Task], gaps: list[tuple[float, float]], buffer_min: int) -
 def validate(tasks: list[Task]) -> None:
     if len(tasks) > MAX_TASKS:
         raise PlanError(f"at most {MAX_TASKS} tasks")
+    if any(not isinstance(t.title, str) or not t.title.strip() for t in tasks):
+        raise PlanError("task title must not be empty")
+    if len({t.title for t in tasks}) != len(tasks):
+        raise PlanError("task titles must be unique")
     for t in tasks:
         if t.minutes <= 0 or not 1 <= t.priority <= 5:
             raise PlanError(f"bad task '{t.title}': minutes > 0 and priority 1-5 required")

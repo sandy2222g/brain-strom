@@ -72,3 +72,12 @@ def test_save_load_roundtrip(model: NoShowModel, tmp_path: Path) -> None:
     model.save(path)
     loaded = NoShowModel.load(path)
     assert loaded.predict(RISKY).probability == pytest.approx(model.predict(RISKY).probability)
+
+
+def test_unfitted_model_and_empty_records(model: NoShowModel) -> None:
+    unfitted = NoShowModel()
+    with pytest.raises(RuntimeError):
+        unfitted.predict_proba([SAFE])
+    assert len(model.predict_proba([])) == 0
+    with pytest.raises(ValueError):
+        model.plan_day([SAFE], max_overbook_share=1.5)

@@ -82,3 +82,26 @@ def test_api():
     assert c.get("/check", params={"text": "x", "p": 2}).status_code == 422
     assert c.get("/check", params={"text": "x" * 5001}).status_code == 422
     assert "quik" in c.get("/sample").json()["text"] and c.get("/").status_code == 200
+
+
+def test_long_unknown_word_skips_edits1():
+    b, strict = cached(0.01)[0], cached(STRICT_P)[0]
+    long_word = "a" * 33
+    out = check_text(long_word, b, strict)
+    assert len(out) == 1 and out[0].word == long_word and out[0].suggestions == []
+
+
+def test_strict_filter_cached_separately():
+    from bloomcheck.core import strict_filter
+
+    s1 = strict_filter()
+    s2 = strict_filter()
+    assert s1 is s2
+    assert s1.expected_fp() <= STRICT_P * 1.1
+
+
+def test_index_accessibility_and_error_guards():
+    html = c.get("/").text
+    assert 'for="t"' in html and 'for="p"' in html
+    assert 'role="status"' in html and 'aria-live="polite"' in html
+    assert "AbortController" in html and "esc(" in html

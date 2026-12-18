@@ -1,0 +1,9 @@
+[project]
+name = "markov-decision-gridworld"
+version = "1.0.0"
+description = "Stochastic Gridworld MDP solver with Value Iteration, Policy Iteration, and Tabular Q-Learning"
+requires-python = ">=3.10"
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+]

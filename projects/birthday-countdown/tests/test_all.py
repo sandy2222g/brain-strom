@@ -58,3 +58,22 @@ def test_api():
     assert r["rows"][0]["name"] == "Chloe"
     assert c.get("/").status_code == 200
     assert c.post("/upcoming", json={"today": "x", "people": [{"name": "a", "born": "2000-01-01"}]}).status_code == 422
+
+
+def test_leap_day_when_today_is_leap_day():
+    assert next_birthday(date(2000, 2, 29), date(2024, 2, 29)) == date(2024, 2, 29)
+    assert next_birthday(date(2000, 2, 29), date(2024, 3, 1)) == date(2025, 2, 28)
+
+
+def test_empty_name_and_max_year_validation():
+    with pytest.raises(BirthdayError):
+        upcoming([{"name": "   ", "born": "2000-01-01"}], TODAY)
+    with pytest.raises(BirthdayError):
+        next_birthday(date(2000, 1, 1), date(9999, 12, 31))
+
+
+def test_index_contrast_and_error_guards():
+    html = c.get("/").text
+    assert "--mute:#63594c" in html
+    assert 'role="status"' in html and 'aria-live="polite"' in html
+    assert "getJson(" in html and "esc(" in html

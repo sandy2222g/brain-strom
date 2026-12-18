@@ -27,14 +27,14 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class ItemIn(BaseModel):
-    name: str = Field(max_length=40)
-    kg: float = Field(gt=0, le=1000)
-    litres: float = Field(gt=0, le=5000)
+    name: str = Field(min_length=1, max_length=40)
+    kg: float = Field(gt=0, le=1000, allow_inf_nan=False)
+    litres: float = Field(gt=0, le=5000, allow_inf_nan=False)
 
 
 class PackIn(BaseModel):
-    box_kg: float = Field(gt=0, le=1000)
-    box_litres: float = Field(gt=0, le=5000)
+    box_kg: float = Field(gt=0, le=1000, allow_inf_nan=False)
+    box_litres: float = Field(gt=0, le=5000, allow_inf_nan=False)
     items: list[ItemIn] = Field(min_length=1, max_length=MAX_EXACT_ITEMS)
 
 
@@ -52,7 +52,11 @@ def health() -> dict[str, str]:
 
 @app.get("/sample")
 def sample() -> dict[str, Any]:
-    return json.loads(DATA.read_text())
+    try:
+        data: dict[str, Any] = json.loads(DATA.read_text(encoding="utf-8"))
+        return data
+    except (OSError, json.JSONDecodeError) as err:
+        raise HTTPException(500, f"failed to load sample: {err}") from err
 
 
 @app.post("/pack")
@@ -75,7 +79,10 @@ def pack(body: PackIn) -> dict[str, Any]:
 
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(ROOT / "static" / "index.html")
+    index_path = ROOT / "static" / "index.html"
+    if not index_path.is_file():
+        raise HTTPException(404, detail="UI not found")
+    return FileResponse(index_path)
 
 
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")

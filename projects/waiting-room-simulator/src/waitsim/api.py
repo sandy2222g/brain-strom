@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 from typing import Any
 
@@ -142,8 +143,19 @@ def recommend_staffing(body: RecIn) -> dict[str, Any]:
 
 @app.get("/erlang")
 def erlang(arrivals_per_hour: float, mean_service_min: float, servers: int, target_min: float = 30.0) -> dict[str, Any]:
-    if arrivals_per_hour <= 0 or mean_service_min <= 0 or servers < 1:
-        raise HTTPException(422, "arrivals, service time and servers must be positive")
+    if (
+        not math.isfinite(arrivals_per_hour)
+        or not math.isfinite(mean_service_min)
+        or not math.isfinite(target_min)
+        or arrivals_per_hour <= 0
+        or mean_service_min <= 0
+        or target_min <= 0
+        or not 1 <= servers <= 100
+    ):
+        raise HTTPException(
+            422,
+            "arrivals, service time, target_min must be positive finite numbers and servers in 1..100",
+        )
     load = offered_load(arrivals_per_hour, mean_service_min)
     return {
         "offered_load": round(load, 3),

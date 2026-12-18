@@ -303,9 +303,15 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const pad = (n) => String(n % 24).padStart(2, "0");
 
-async function api(path, body) {
-  const res = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : undefined);
-  if (!res.ok) throw new Error((await res.text()).slice(0, 200));
+async function api(path, body, signal) {
+  const opts = body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal } : { signal };
+  const res = await fetch(path, opts);
+  if (!res.ok) {
+    const txt = await res.text();
+    let msg = txt.slice(0, 200);
+    try { const j = JSON.parse(txt); if (j && typeof j.detail === "string") msg = j.detail; } catch {}
+    throw new Error(msg);
+  }
   return res.json();
 }
 
@@ -325,19 +331,21 @@ function slotName(day, kind) { return dayLabel(day) + (S.problem.days > 7 ? " we
 
 async function load() {
   const token = ++S.token;
+  if (S.loadAbort) S.loadAbort.abort();
+  S.loadAbort = new AbortController();
   const btn = $("solve");
   btn.disabled = true; btn.textContent = "Solving...";
   $("status").textContent = "Solving the roster...";
   try {
-    const problem = await api("/sample?weeks=" + S.weeks);
-    const result = await api("/solve", { problem, seed: Number($("seed").value) || 0 });
+    const problem = await api("/sample?weeks=" + S.weeks, null, S.loadAbort.signal);
+    const result = await api("/solve", { problem, seed: Number($("seed").value) || 0 }, S.loadAbort.signal);
     if (token !== S.token) return;
     S.problem = problem; S.result = result; S.week = 0; S.sel = null;
     closeInspector();
     render();
     $("status").textContent = "Solved in " + result.solver.seconds + " s with " + result.solver.iterations.toLocaleString() + " improvement steps.";
   } catch (e) {
-    $("status").textContent = "Could not solve the roster: " + e.message;
+    if (e.name !== "AbortError" && token === S.token) $("status").textContent = "Could not solve the roster: " + e.message;
   } finally {
     if (token === S.token) { btn.disabled = false; btn.textContent = "Solve roster"; }
   }
@@ -362,7 +370,7 @@ function kpi(t, v, s) { return '<div class="kpi"><dt>' + esc(t) + "</dt><dd>" + 
 
 function renderWeeks() {
   const el = $("weeks");
-  const n = S.problem.days / 7;
+  const n = Math.ceil(S.problem.days / 7);
   el.className = "seg weeks" + (n > 1 ? " on" : "");
   el.innerHTML = Array.from({ length: n }, (_, i) => '<button type="button" data-w="' + i + '" aria-pressed="' + (i === S.week) + '">Week ' + (i + 1) + "</button>").join("");
 }
@@ -540,7 +548,7 @@ document.addEventListener("click", (e) => {
   if (chip) { openInspector(chip.dataset.s, Number(chip.dataset.d)); return; }
   if (e.target.closest("#closeInsp")) {
     const had = S.sel; closeInspector(); renderBoard();
-    if (had) { const c = document.querySelector('.chip[data-s="' + had.staff_id + '"][data-d="' + had.day + '"]'); if (c) c.focus(); }
+    if (had) { const c = document.querySelector('.chip[data-s="' + CSS.escape(had.staff_id) + '"][data-d="' + had.day + '"]'); if (c) c.focus(); }
     return;
   }
   const sw = e.target.closest(".swap");
@@ -569,8 +577,9 @@ $("csv").addEventListener("click", () => {
   const rows = [head].concat(S.problem.staff.map((s) => [s.name].concat(Array.from({ length: S.problem.days }, (_, d) => {
     const a = cells.get(s.id + "|" + d); return a ? a.kind : s.leave.includes(d) ? "leave" : "";
   }))));
-  const blob = new Blob([rows.map((r) => r.map((v) => '"' + String(v).replace(/"/g, '""') + '"').join(",")).join("\n")], { type: "text/csv" });
-  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "roster.csv"; a.click(); URL.revokeObjectURL(a.href);
+  const safeCsv = (v) => { const s = String(v); const q = /^[=+\-@]/.test(s) ? "'" + s : s; return '"' + q.replace(/"/g, '""') + '"'; };
+  const blob = new Blob([rows.map((r) => r.map(safeCsv).join(",")).join("\n")], { type: "text/csv" });
+  const a = document.createElement("a"); const url = URL.createObjectURL(blob); a.href = url; a.download = "roster.csv"; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
 load();
 </script>

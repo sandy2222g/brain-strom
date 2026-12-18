@@ -61,6 +61,8 @@ def test_validation():
         plan(D, [])
     with pytest.raises(MenuError):
         plan(D[:2], DAYS)
+    with pytest.raises(MenuError):
+        plan([D[0], D[0]], ["Mon"])
 
 
 def test_api():
@@ -69,3 +71,12 @@ def test_api():
     assert len(r["plan"]) == 7 and r["list_order_violations"]
     assert c.get("/").status_code == 200
     assert c.post("/plan", json={"dishes": [], "days": ["Mon"]}).status_code == 422
+    assert c.post("/plan", json={"dishes": [D[0], D[0]], "days": ["Mon"]}).status_code == 422
+
+
+def test_index_contrast_dark_mode_and_guards():
+    html = c.get("/").text
+    assert "--mute:#4a5d50" in html
+    assert "prefers-color-scheme:dark" in html
+    assert 'role="status" aria-live="polite"' in html
+    assert "Could not plan the weekly menu. Refresh to try again." in html

@@ -1,0 +1,9 @@
+[project]
+name = "a-star-dijkstra-jps-lab"
+version = "1.0.0"
+description = "2D grid pathfinding lab comparing Dijkstra, A*, and Jump Point Search (JPS)"
+requires-python = ">=3.10"
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+]

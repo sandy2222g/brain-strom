@@ -72,3 +72,26 @@ def test_api():
 def test_api_errors():
     assert c.post("/shop", json={"recipes": ["Nope"], "people": 2}).status_code == 422
     assert c.post("/shop", json={"recipes": ["Lentil curry"], "people": 0}).status_code == 422
+
+
+def test_on_hand_rejects_negative_and_non_finite():
+    packs, _ = load()
+    for bad in (-1, float("nan"), float("inf")):
+        with pytest.raises(CookError):
+            shopping_list({"rice": 100}, packs, on_hand={"rice": bad})
+    assert c.post("/shop", json={"recipes": ["Lentil curry"], "people": 2, "on_hand": {"rice": -1}}).status_code == 422
+
+
+def test_api_on_hand_reduces_total():
+    base = c.post("/shop", json={"recipes": ["Lentil curry"], "people": 4}).json()["total"]
+    less = c.post("/shop", json={"recipes": ["Lentil curry"], "people": 4, "on_hand": {"rice": 1000}}).json()["total"]
+    assert less < base
+
+
+def test_index_contrast_and_error_guards():
+    html = c.get("/").text
+    assert "--pop-ink:#1c1119" in html
+    assert "color:var(--pop-ink)" in html
+    assert "Could not load recipes" in html
+    assert "Could not update the shopping list" in html
+    assert "id!==reqId" in html

@@ -113,3 +113,12 @@ def test_validation(people: list[Person], duration: int) -> None:
 def test_rotation_week_bounds() -> None:
     with pytest.raises(MeetingError):
         rotation(team("UTC", "Europe/Berlin"), date(2026, 11, 16), 1)
+
+
+def test_validation_edge_cases() -> None:
+    with pytest.raises(MeetingError):
+        validate([Person("  ", "UTC"), Person("B", "UTC")], 60)
+    with pytest.raises(MeetingError):
+        best_slots(team("UTC", "Europe/Berlin"), DAY, 60, n=0)
+    with pytest.raises(MeetingError):
+        rotation(team("UTC", "Europe/Berlin"), DAY, 4, pool_size=0)

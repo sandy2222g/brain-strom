@@ -15,7 +15,7 @@ class SleepError(ValueError):
 
 
 def load() -> dict[str, Any]:
-    return json.loads(DATA.read_text())
+    return json.loads(DATA.read_text(encoding="utf-8"))
 
 
 def parse(t: str) -> int:
@@ -49,6 +49,8 @@ def bedtimes(
 
 def fixed_hours_check(bed: str, wake: str, hours: float, latency: int = 15, cycle: int = 90) -> dict[str, Any]:
     """Baseline: 'just sleep 8 hours'. Report where in a cycle the alarm lands."""
+    if latency < 0 or cycle < 30:
+        raise SleepError("bad settings")
     asleep = (parse(wake) - parse(bed) - latency) % DAY
     into = asleep % cycle
     return {"asleep_minutes": asleep, "minutes_into_cycle": into, "mid_cycle": into != 0, "target_hours": hours}
