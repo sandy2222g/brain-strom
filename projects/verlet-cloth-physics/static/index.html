@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Verlet Cloth Physics</title>
+<style>
+:root{--bg:#0d1117;--card:#161b22;--ink:#e6edf3;--mut:#8b949e;--acc:#22d3ee;--warn:#f87171;--line:#30363d}
+@media(prefers-color-scheme:light){:root{--bg:#f6f8fa;--card:#ffffff;--ink:#1f2328;--mut:#59636e;--acc:#0891b2;--warn:#dc2626;--line:#d0d7de}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 ui-monospace,Consolas,monospace}
+main{max-width:980px;margin:0 auto;padding:24px 16px 56px}
+h1{margin:0 0 6px;font-size:26px}h1 span{color:var(--acc)}.sub{color:var(--mut);margin:0 0 18px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;align-items:center}
+select,button,label{font:inherit}select,button{padding:7px 14px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);cursor:pointer}
+.tab[aria-selected=true],#step{background:var(--acc);color:#fff;border-color:var(--acc)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;overflow-x:auto}
+canvas{width:100%;max-width:520px;border:1px solid var(--line);display:block;background:#090d12}
+</style></head><body><main>
+<h1>Verlet Cloth <span>Physics</span></h1>
+<p class="sub">2D Verlet particle cloth with distance constraints, wind, and spring tearing.</p>
+<div class="row">
+  <select id="preset" aria-label="Cloth preset"></select>
+  <button id="step">Step</button>
+  <button id="play">Auto-Run</button>
+  <button id="reset">Reset</button>
+  <button class="tab" data-v="mesh" aria-selected="true">1. Cloth Mesh</button>
+  <button class="tab" data-v="heat" aria-selected="false">2. Tension Heatmap</button>
+  <button class="tab" data-v="stats" aria-selected="false">3. Telemetry</button>
+</div>
+<div class="panel" id="view" role="status" aria-live="polite"></div>
+</main><script>
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let STATE=null,STATS=null,view='mesh',timer=null;
+function draw(){
+  const box=$('view');if(!STATE)return;
+  if(view==='stats'){
+    const s=STATS||{active_springs:STATE.springs.length,torn_springs:0,max_stretch:1};
+    box.innerHTML=`<p><b>Tick:</b> ${STATE.tick}</p><p><b>Active Springs:</b> ${s.active_springs}</p><p><b>Torn Springs:</b> ${s.torn_springs}</p><p><b>Max Stretch Ratio:</b> ${s.max_stretch}</p>`;
+    return;
+  }
+  box.innerHTML='<canvas id="cv" width="420" height="280"></canvas>';
+  const ctx=$('cv').getContext('2d');ctx.clearRect(0,0,420,280);
+  STATE.springs.forEach(s=>{
+    if(s.torn)return;
+    const a=STATE.particles[s.a],b=STATE.particles[s.b];
+    const ratio=Math.hypot(b.x-a.x,b.y-a.y)/s.rest;
+    ctx.strokeStyle=view==='heat'?(ratio>1.3?'#f87171':ratio>1.1?'#fbbf24':'#34d399'):'#38bdf8';
+    ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+  });
+  STATE.particles.forEach(p=>{
+    ctx.fillStyle=p.pinned?'#f87171':'#e6edf3';
+    ctx.beginPath();ctx.arc(p.x,p.y,p.pinned?3.5:2,0,Math.PI*2);ctx.fill();
+  });
+}
+async function init(){
+  clearInterval(timer);timer=null;$('play').textContent='Auto-Run';
+  const r=await fetch('/init',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({preset:$('preset').value})});
+  STATE=await r.json();STATS=null;draw();
+}
+async function step(){
+  if(!STATE)return;
+  const r=await fetch('/step',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({state:STATE,steps:2})});
+  const d=await r.json();STATE=d.state;STATS=d.stats;draw();
+}
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{view=b.dataset.v;document.querySelectorAll('.tab').forEach(x=>x.setAttribute('aria-selected',String(x===b)));draw()});
+$('step').onclick=step;$('reset').onclick=init;$('preset').onchange=init;
+$('play').onclick=()=>{if(timer){clearInterval(timer);timer=null;$('play').textContent='Auto-Run'}else{timer=setInterval(step,80);$('play').textContent='Pause'}};
+fetch('/presets').then(r=>r.json()).then(d=>{$('preset').innerHTML=d.presets.map(p=>`<option value="${esc(p)}">${esc(p)}</option>`).join('');init()});
+</script></body></html>

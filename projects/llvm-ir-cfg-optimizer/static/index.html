@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LLVM IR CFG Optimizer</title>
+<style>
+:root{--bg:#0d1117;--card:#161b22;--ink:#e6edf3;--mut:#8b949e;--acc:#f97316;--ok:#3fb950;--line:#30363d}
+@media(prefers-color-scheme:light){:root{--bg:#f6f8fa;--card:#ffffff;--ink:#1f2328;--mut:#59636e;--acc:#ea580c;--ok:#1a7f37;--line:#d0d7de}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 ui-monospace,Consolas,monospace}
+main{max-width:1060px;margin:0 auto;padding:24px 16px 56px}
+h1{margin:0 0 6px;font-size:26px}h1 span{color:var(--acc)}.sub{color:var(--mut);margin:0 0 18px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;align-items:center}
+select,button,label{font:inherit}select,button{padding:7px 14px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);cursor:pointer}
+.tab[aria-selected=true],#go{background:var(--acc);color:#fff;border-color:var(--acc)}
+textarea{width:100%;height:140px;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;resize:vertical;margin-bottom:12px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;overflow-x:auto}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:700px){.cols{grid-template-columns:1fr}}
+pre{margin:0;white-space:pre-wrap;font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left}
+</style></head><body><main>
+<h1>LLVM IR CFG <span>Optimizer</span></h1>
+<p class="sub">Three-Address Code IR parser, CFG & Dominator Tree builder, and Constant Folding / Copy Prop / DCE.</p>
+<div class="row">
+  <select id="preset" aria-label="IR preset"></select>
+  <label><input type="checkbox" class="pass" value="const_fold" checked> Const Fold</label>
+  <label><input type="checkbox" class="pass" value="copy_prop" checked> Copy Prop</label>
+  <label><input type="checkbox" class="pass" value="dce" checked> DCE</label>
+  <button id="go">Optimize</button>
+</div>
+<textarea id="ir" aria-label="TAC IR source"></textarea>
+<div class="row">
+  <button class="tab" data-v="diff" aria-selected="true">1. IR Diff</button>
+  <button class="tab" data-v="cfg" aria-selected="false">2. CFG & Dominators</button>
+  <button class="tab" data-v="stats" aria-selected="false">3. Pass Telemetry</button>
+</div>
+<div class="panel" id="view" role="status" aria-live="polite"></div>
+</main><script>
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let PRESETS={},LAST=null,view='diff';
+function show(){
+  if(!LAST)return;
+  const box=$('view');
+  if(view==='diff'){
+    box.innerHTML=`<div class="cols"><div><h3>Before</h3><pre>${esc($('ir').value)}</pre></div><div><h3>After</h3><pre>${esc(LAST.optimized_ir)}</pre></div></div>`;
+  }else if(view==='cfg'){
+    box.innerHTML=`<h3>CFG Edges</h3><p>${LAST.cfg_edges.map(e=>`${esc(e[0])} &rarr; ${esc(e[1])}`).join(' | ')||'none'}</p><h3>Immediate Dominators</h3><table><thead><tr><th>Block</th><th>idom</th></tr></thead><tbody>${Object.entries(LAST.dominators).map(([b,d])=>`<tr><td>${esc(b)}</td><td>${esc(d)}</td></tr>`).join('')}</tbody></table>`;
+  }else{
+    const s=LAST.stats;
+    box.innerHTML=`<p><b>Original Instructions:</b> ${s.original_instrs}</p><p><b>Optimized Instructions:</b> ${s.optimized_instrs}</p><p><b>Constants Folded:</b> ${s.folded_consts}</p><p><b>Dead Instructions Removed:</b> ${s.removed_instrs}</p>`;
+  }
+}
+async function run(){
+  const passes=[...document.querySelectorAll('.pass:checked')].map(c=>c.value);
+  const r=await fetch('/optimize',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ir_source:$('ir').value,passes})});
+  const j=await r.json();if(!r.ok){$('view').textContent='Error: '+(j.detail||r.status);return}
+  LAST=j;show();
+}
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{view=b.dataset.v;document.querySelectorAll('.tab').forEach(x=>x.setAttribute('aria-selected',String(x===b)));show()});
+$('go').onclick=run;$('preset').onchange=()=>{$('ir').value=PRESETS[$('preset').value];run()};
+fetch('/presets').then(r=>r.json()).then(d=>{PRESETS=d.presets;$('preset').innerHTML=Object.keys(PRESETS).map(k=>`<option value="${esc(k)}">${esc(k)}</option>`).join('');$('ir').value=PRESETS['constant-chain'];run()});
+</script></body></html>
