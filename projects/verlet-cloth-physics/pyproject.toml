@@ -1,0 +1,9 @@
+[project]
+name = "verlet-cloth-physics"
+version = "1.0.0"
+description = "Interactive 2D Verlet particle cloth simulator with distance constraints, wind, and tearing"
+requires-python = ">=3.10"
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+]
