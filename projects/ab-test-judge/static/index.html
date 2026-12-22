@@ -7,17 +7,17 @@
 <style>
 :root{
   --paper:#eef3f0;--ink:#13241f;--mute:#5b6f68;--card:#ffffff;--line:#cfdcd6;
-  --a:#7c3aed;--b:#0d9488;--ok:#15803d;--no:#64748b;--track:#dde7e2;
+  --a:#7c3aed;--b:#0f766e;--ok:#15803d;--no:#64748b;--track:#dde7e2;--verdict-ink:#ffffff;
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
     --paper:#0d1714;--ink:#e3efea;--mute:#93a9a1;--card:#152420;--line:#29413a;
-    --a:#a78bfa;--b:#2dd4bf;--ok:#4ade80;--no:#94a3b8;--track:#22362f;
+    --a:#a78bfa;--b:#2dd4bf;--ok:#4ade80;--no:#94a3b8;--track:#22362f;--verdict-ink:#0d1714;
   }
 }
 :root[data-theme="dark"]{
   --paper:#0d1714;--ink:#e3efea;--mute:#93a9a1;--card:#152420;--line:#29413a;
-  --a:#a78bfa;--b:#2dd4bf;--ok:#4ade80;--no:#94a3b8;--track:#22362f;
+  --a:#a78bfa;--b:#2dd4bf;--ok:#4ade80;--no:#94a3b8;--track:#22362f;--verdict-ink:#0d1714;
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
@@ -46,7 +46,7 @@ input[type=number]{
 }
 input[type=number]:focus{outline:2px solid var(--b);outline-offset:1px}
 .result{display:flex;flex-direction:column;gap:10px;min-width:0}
-.verdict{border-radius:10px;padding:12px 14px;font-weight:700;color:#fff;background:var(--no)}
+.verdict{border-radius:10px;padding:12px 14px;font-weight:700;color:var(--verdict-ink);background:var(--no)}
 .verdict.ok{background:var(--ok)}
 .rates{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .rate{border:1px solid var(--line);border-radius:10px;padding:8px 10px}
@@ -109,7 +109,7 @@ footer{margin-top:24px;font-size:13px;color:var(--mute)}
     </div>
     <div class="result">
       <p class="big" id="ss-big"></p>
-      <p class="note" id="ss">Visitors needed per version at 80% power and 5% alpha.</p>
+      <p class="note" id="ss" aria-live="polite">Visitors needed per version at 80% power and 5% alpha.</p>
     </div>
   </section>
 
@@ -147,41 +147,67 @@ $('theme').onclick = () => {
   try { localStorage.setItem('abjudge-theme', theme); } catch (e) {}
 };
 
+let goId = 0, sizeId = 0;
+
 async function go(){
+  const id = ++goId;
   const body = JSON.stringify({
     conv_a: +$('ca').value, n_a: +$('na').value,
     conv_b: +$('cb').value, n_b: +$('nb').value
   });
-  const r = await fetch('/analyse', {method: 'POST', headers: {'content-type': 'application/json'}, body});
-  if (!r.ok) {
-    $('v').textContent = 'Check the numbers: conversions cannot exceed visitors.';
+  try {
+    const r = await fetch('/analyse', {method: 'POST', headers: {'content-type': 'application/json'}, body});
+    if (id !== goId) return;
+    if (!r.ok) {
+      $('v').textContent = r.status === 422
+        ? 'Check the numbers: visitors must be at least 1 and 0 <= conversions <= visitors.'
+        : 'Could not analyse the test. Try again.';
+      $('v').className = 'verdict';
+      $('rates').innerHTML = '';
+      $('d').textContent = '';
+      return;
+    }
+    const j = await r.json();
+    if (id !== goId) return;
+    $('v').textContent = j.significant
+      ? 'Yes: B is different from A (p = ' + j.p_value + ')'
+      : 'Not proven (p = ' + j.p_value + ')';
+    $('v').className = 'verdict' + (j.significant ? ' ok' : '');
+    $('rates').innerHTML =
+      '<div class="rate a"><span>A converts</span><b>' + (j.rate_a * 100).toFixed(1) + '%</b></div>' +
+      '<div class="rate b"><span>B converts</span><b>' + (j.rate_b * 100).toFixed(1) + '%</b></div>';
+    $('d').textContent = 'The true lift is likely between ' + (j.ci_low * 100).toFixed(1) +
+      ' and ' + (j.ci_high * 100).toFixed(1) + ' percentage points.';
+  } catch (e) {
+    if (id !== goId) return;
+    $('v').textContent = 'Could not analyse the test. Try again.';
     $('v').className = 'verdict';
     $('rates').innerHTML = '';
     $('d').textContent = '';
-    return;
   }
-  const j = await r.json();
-  $('v').textContent = j.significant
-    ? 'Yes: B is different from A (p = ' + j.p_value + ')'
-    : 'Not proven (p = ' + j.p_value + ')';
-  $('v').className = 'verdict' + (j.significant ? ' ok' : '');
-  $('rates').innerHTML =
-    '<div class="rate a"><span>A converts</span><b>' + (j.rate_a * 100).toFixed(1) + '%</b></div>' +
-    '<div class="rate b"><span>B converts</span><b>' + (j.rate_b * 100).toFixed(1) + '%</b></div>';
-  $('d').textContent = 'The true lift is likely between ' + (j.ci_low * 100).toFixed(1) +
-    ' and ' + (j.ci_high * 100).toFixed(1) + ' percentage points.';
 }
 
 async function size(){
+  const id = ++sizeId;
   const q = new URLSearchParams({base_rate: $('br').value, min_lift: $('ml').value});
-  let j = {};
-  try { j = await (await fetch('/sample-size?' + q.toString())).json(); } catch (e) {}
-  if (j.per_variant) {
+  try {
+    const r = await fetch('/sample-size?' + q.toString());
+    if (id !== sizeId) return;
+    if (!r.ok) {
+      $('ss-big').textContent = '';
+      $('ss').textContent = r.status === 422
+        ? 'Check the numbers: base rate + lift must stay below 100%.'
+        : 'Could not calculate sample size. Try again.';
+      return;
+    }
+    const j = await r.json();
+    if (id !== sizeId) return;
     $('ss-big').textContent = j.per_variant.toLocaleString();
     $('ss').textContent = 'visitors needed per version at 80% power and 5% alpha.';
-  } else {
+  } catch (e) {
+    if (id !== sizeId) return;
     $('ss-big').textContent = '';
-    $('ss').textContent = 'Check the numbers: base rate + lift must stay below 100%.';
+    $('ss').textContent = 'Could not calculate sample size. Try again.';
   }
 }
 
@@ -199,7 +225,7 @@ function renderPeeking(d){
 ['br', 'ml'].forEach(i => $(i).oninput = size);
 go();
 size();
-fetch('/peeking').then(r => r.json()).then(renderPeeking)
+fetch('/peeking').then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json(); }).then(renderPeeking)
   .catch(() => { $('pk').innerHTML = '<p class="note">Simulation unavailable right now.</p>'; });
 </script>
 </body>

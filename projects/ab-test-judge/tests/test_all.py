@@ -56,3 +56,30 @@ def test_api():
     assert 3700 <= c.get("/sample-size", params={"base_rate": 0.1, "min_lift": 0.02}).json()["per_variant"] <= 3900
     assert c.get("/sample-size", params={"base_rate": 0.9, "min_lift": 0.2}).status_code == 422
     assert c.get("/").status_code == 200
+
+
+def test_boundary_zero_and_full_conversions():
+    assert analyse(0, 100, 0, 100)["p_value"] == 1.0
+    assert analyse(100, 100, 100, 100)["z"] == 0.0
+
+
+def test_sample_size_invalid_alpha_power():
+    for alpha, power in [(0.0, 0.8), (1.0, 0.8), (0.05, 0.0), (0.05, 1.0)]:
+        with pytest.raises(ABError):
+            sample_size(0.1, 0.02, alpha=alpha, power=power)
+
+
+def test_peeking_endpoint():
+    r = c.get("/peeking")
+    assert r.status_code == 200
+    rates = r.json()["rates"]
+    assert set(rates.keys()) == {"1", "5", "10"}
+
+
+def test_index_contrast_and_error_guards():
+    page = c.get("/").text
+    assert "--verdict-ink:#0d1714" in page
+    assert "--b:#0f766e" in page
+    assert "goId" in page and "sizeId" in page
+    assert "if (!r.ok)" in page
+    assert 'aria-live="polite"' in page
