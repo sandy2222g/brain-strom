@@ -97,3 +97,26 @@ def test_index_has_sheet_error_texts_and_dark_scheme():
     page = c.get("/").text
     assert "Could not recalculate the sheet" in page and "Sample sheet is unavailable" in page
     assert "prefers-color-scheme: dark" in page
+
+
+def test_non_finite_and_round_overflow():
+    assert val("=10^1000") == "#NUM!"
+    assert val("=ROUND(1.5, 10^309)") == "#NUM!"
+    assert Sheet({"A1": "inf"}).get("A1") == "inf"
+    assert Sheet({"A1": "nan"}).get("A1") == "nan"
+
+
+def test_case_insensitive_formulas():
+    assert val("=sum(a1:a2)", A1="3", A2="4") == 7
+    assert val("=round(avg(a1:a2), 1)", A1="1", A2="2") == 1.5
+
+
+def test_index_accessibility_and_error_guards():
+    page = c.get("/").text
+    assert 'aria-label="Formula bar"' in page
+    assert 'aria-label="Cell ${c}${r}"' in page
+    assert "if(!r.ok)" in page
+    assert "reqId" in page
+    assert "--row-ink" in page
+    assert "min-width:0" in page
+    assert "e.key==='Enter'" in page and "e.key==='Escape'" in page
