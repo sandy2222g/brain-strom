@@ -23,10 +23,17 @@ def pixels_from_bytes(data: bytes) -> list[Pixel]:
     if len(data) > MAX_BYTES:
         raise PaletteError("image larger than 5 MB")
     try:
-        img = Image.open(io.BytesIO(data)).convert("RGB")
+        img = Image.open(io.BytesIO(data))
+        img.thumbnail((MAX_SIDE, MAX_SIDE))
+        if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
+            bg = Image.new("RGBA", img.size, (255, 255, 255, 255))
+            img = Image.alpha_composite(bg, img.convert("RGBA")).convert("RGB")
+        else:
+            img = img.convert("RGB")
+    except Image.DecompressionBombError as err:
+        raise PaletteError("image dimensions too large") from err
     except (UnidentifiedImageError, OSError) as err:
         raise PaletteError("not a readable image") from err
-    img.thumbnail((MAX_SIDE, MAX_SIDE))
     return list(img.getdata())
 
 
