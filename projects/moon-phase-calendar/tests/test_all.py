@@ -84,3 +84,23 @@ def test_index_has_moon_error_texts_and_dark_scheme():
     page = c.get("/").text
     assert "Could not load the moon phases" in page and "Accuracy figures unavailable right now" in page
     assert "prefers-color-scheme: dark" in page
+
+
+def test_year_boundaries():
+    assert len(month_calendar(1900, 1)) == 31
+    assert len(month_calendar(2100, 12)) == 31
+    with pytest.raises(MoonError):
+        month_calendar(1899, 12)
+    with pytest.raises(MoonError):
+        month_calendar(2101, 1)
+
+
+def test_index_contrast_accessibility_and_guards():
+    page = c.get("/").text
+    assert "--mut:#554e78" in page
+    assert "--mut:#b3add0;--ac:#9b87ff" in page
+    assert 'aria-label="Previous month"' in page
+    assert 'aria-label="Next month"' in page
+    assert 'aria-live="polite"' in page
+    assert 'aria-hidden="true"' in page
+    assert "reqId" in page and "if(!r.ok)" in page
