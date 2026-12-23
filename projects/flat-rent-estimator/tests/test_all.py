@@ -77,3 +77,29 @@ def test_api():
     assert c.get("/metrics").json()["test"] == 48
     assert c.post("/estimate", json={"area_m2": 5, "bedrooms": 2, "distance_km": 4, "age_years": 10}).status_code == 422
     assert c.get("/").status_code == 200
+
+
+def test_core_validation_nan_lam_and_split():
+    x, y = load_rows()
+    with pytest.raises(RentError):
+        split(x, y, every=1)
+    with pytest.raises(RentError):
+        fit(x, y, lam=float("nan"))
+    with pytest.raises(RentError):
+        fit(x, y, lam=float("inf"))
+    with pytest.raises(RentError):
+        trained().predict([float("nan"), 2, 3, 10])
+    with pytest.raises(RentError):
+        trained().predict([True, 2, 3, 10])
+
+
+def test_index_res_ok_xss_and_mobile_tabs():
+    html = c.get("/").text
+    assert "if(!res.ok)" in html
+    assert "AbortController" in html
+    assert 'role="status"' in html
+    assert 'for="a"' in html and 'for="g"' in html
+    assert "prefers-color-scheme: dark" in html
+    assert "@media(max-width:520px)" in html
+    bad = '{"area_m2": "nan", "bedrooms": 2, "distance_km": 4, "age_years": 10}'
+    assert c.post("/estimate", content=bad, headers={"content-type": "application/json"}).status_code == 422
