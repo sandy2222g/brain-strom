@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>HTTP Header Auditor</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 820px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    textarea { width: 100%; min-height: 170px; font-family: ui-monospace, monospace; padding: 0.75rem; box-sizing: border-box; }
+    button { margin: 0.75rem 0; padding: 0.5rem 1rem; font-size: 0.95rem; cursor: pointer; }
+    .badge { display: inline-block; padding: 0.35rem 0.8rem; border-radius: 999px; font-weight: 700; background: #e5e7eb; margin: 0.5rem 0; }
+    .cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-top: 0.75rem; }
+    ul { font-family: ui-monospace, monospace; font-size: 0.85rem; padding-left: 1.2rem; }
+  </style>
+</head>
+<body>
+  <h1>HTTP Header Auditor</h1>
+  <textarea id="headers">HTTP/1.1 200 OK
+Strict-Transport-Security: max-age=31536000; includeSubDomains
+X-Content-Type-Options: nosniff
+Server: nginx/1.24</textarea>
+  <div>
+    <button id="auditBtn" type="button">Audit</button>
+  </div>
+  <div id="scoreBadge"></div>
+  <div class="cols" id="results" hidden>
+    <div><h3>Present</h3><ul id="present"></ul></div>
+    <div><h3>Missing</h3><ul id="missing"></ul></div>
+    <div><h3>Warnings</h3><ul id="warnings"></ul></div>
+  </div>
+  <script>
+    function fillList(id, items) {
+      const ul = document.getElementById(id);
+      ul.innerHTML = "";
+      for (const item of items) {
+        const li = document.createElement("li");
+        li.textContent = item;
+        ul.appendChild(li);
+      }
+    }
+
+    document.getElementById("auditBtn").addEventListener("click", async () => {
+      const res = await fetch("/audit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ raw_headers: document.getElementById("headers").value }),
+      });
+      const data = await res.json();
+      document.getElementById("scoreBadge").innerHTML =
+        `<span class="badge">Score: ${data.score}/100 (Grade ${data.grade})</span>`;
+      fillList("present", data.present);
+      fillList("missing", data.missing);
+      fillList("warnings", data.warnings);
+      document.getElementById("results").hidden = false;
+    });
+  </script>
+</body>
+</html>
