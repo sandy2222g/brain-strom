@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>HTTP Cookie Parser</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 820px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    input[type="text"] { width: 100%; font-family: ui-monospace, monospace; padding: 0.55rem 0.7rem; box-sizing: border-box; }
+    .controls { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; margin: 0.75rem 0; }
+    button { padding: 0.4rem 0.85rem; font-size: 0.9rem; cursor: pointer; }
+    .chip { background: #e5e7eb; border: none; border-radius: 999px; font-size: 0.82rem; }
+    table { width: 100%; border-collapse: collapse; margin: 0.5rem 0 1rem; font-family: ui-monospace, monospace; font-size: 0.88rem; }
+    th, td { border: 1px solid #d1d5db; padding: 0.4rem 0.6rem; text-align: left; }
+    th { background: #f3f4f6; }
+    .warn { color: #92400e; font-size: 0.9rem; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>HTTP Cookie Parser</h1>
+  <input id="hdr" type="text" value="Set-Cookie: session=abc123; Path=/; HttpOnly; SameSite=Lax" />
+  <div class="controls">
+    <button id="parseBtn" type="button">Parse</button>
+    <button class="chip" type="button" data-h="Cookie: theme=dark; lang=en">Sample Cookie</button>
+    <button class="chip" type="button" data-h="Set-Cookie: sid=xyz; Path=/; Secure; HttpOnly">Sample Set-Cookie</button>
+  </div>
+  <div id="error" class="error"></div>
+  <div id="mode"></div>
+  <ul id="warnings" class="warn"></ul>
+  <div id="cookiesWrap" hidden>
+    <h3>Cookies</h3>
+    <table><thead><tr><th>Name</th><th>Value</th></tr></thead><tbody id="cookiesBody"></tbody></table>
+  </div>
+  <div id="attrsWrap" hidden>
+    <h3>Attributes</h3>
+    <table><thead><tr><th>Attribute</th><th>Value</th></tr></thead><tbody id="attrsBody"></tbody></table>
+  </div>
+  <script>
+    const hdr = document.getElementById("hdr");
+    const error = document.getElementById("error");
+    const mode = document.getElementById("mode");
+    const warnings = document.getElementById("warnings");
+
+    function fillTable(id, obj) {
+      const body = document.getElementById(id);
+      body.innerHTML = "";
+      for (const [k, v] of Object.entries(obj)) {
+        const tr = document.createElement("tr");
+        const td1 = document.createElement("td");
+        td1.textContent = k;
+        const td2 = document.createElement("td");
+        td2.textContent = String(v);
+        tr.append(td1, td2);
+        body.appendChild(tr);
+      }
+      return Object.keys(obj).length > 0;
+    }
+
+    async function run() {
+      error.textContent = "";
+      mode.textContent = "";
+      warnings.innerHTML = "";
+      document.getElementById("cookiesWrap").hidden = true;
+      document.getElementById("attrsWrap").hidden = true;
+      const res = await fetch("/parse", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ header: hdr.value }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Parse failed";
+        return;
+      }
+      mode.textContent = `Mode: ${data.mode}`;
+      for (const w of data.warnings) {
+        const li = document.createElement("li");
+        li.textContent = w;
+        warnings.appendChild(li);
+      }
+      document.getElementById("cookiesWrap").hidden = !fillTable("cookiesBody", data.cookies);
+      document.getElementById("attrsWrap").hidden = !fillTable("attrsBody", data.attributes);
+    }
+
+    document.getElementById("parseBtn").addEventListener("click", run);
+    for (const chip of document.querySelectorAll(".chip")) {
+      chip.addEventListener("click", () => { hdr.value = chip.dataset.h; run(); });
+    }
+    run();
+  </script>
+</body>
+</html>
