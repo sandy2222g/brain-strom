@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>IP Version Classifier</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 780px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    .row { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; margin-bottom: 0.75rem; }
+    input[type="text"] { flex: 1; min-width: 220px; padding: 0.45rem 0.65rem; font-family: ui-monospace, monospace; }
+    button { padding: 0.45rem 0.9rem; font-size: 0.9rem; cursor: pointer; }
+    .chip { background: #e5e7eb; border: none; border-radius: 999px; font-size: 0.82rem; font-family: ui-monospace, monospace; }
+    .badges { display: flex; gap: 0.4rem; flex-wrap: wrap; margin: 0.75rem 0; }
+    .badge { padding: 0.25rem 0.65rem; border-radius: 999px; font-size: 0.82rem; background: #e5e7eb; }
+    .on { background: #dcfce7; color: #166534; font-weight: 600; }
+    table { width: 100%; border-collapse: collapse; margin-top: 0.75rem; font-family: ui-monospace, monospace; font-size: 0.88rem; }
+    th, td { border: 1px solid #d1d5db; padding: 0.4rem 0.6rem; text-align: left; word-break: break-all; }
+    th { background: #f3f4f6; width: 150px; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>IP Version Classifier</h1>
+  <div class="row">
+    <input id="ip" type="text" value="192.168.1.1" />
+    <button id="classifyBtn" type="button">Classify</button>
+  </div>
+  <div class="row">
+    <button class="chip" type="button" data-ip="127.0.0.1">127.0.0.1</button>
+    <button class="chip" type="button" data-ip="192.168.1.1">192.168.1.1</button>
+    <button class="chip" type="button" data-ip="8.8.8.8">8.8.8.8</button>
+    <button class="chip" type="button" data-ip="::1">::1</button>
+  </div>
+  <div id="error" class="error"></div>
+  <div id="badges" class="badges"></div>
+  <table id="table" hidden><tbody id="tbody"></tbody></table>
+  <script>
+    const ipEl = document.getElementById("ip");
+    const error = document.getElementById("error");
+    const badges = document.getElementById("badges");
+    const table = document.getElementById("table");
+    const tbody = document.getElementById("tbody");
+
+    async function run() {
+      error.textContent = "";
+      badges.innerHTML = "";
+      tbody.innerHTML = "";
+      table.hidden = true;
+      const res = await fetch("/classify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ip: ipEl.value }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Invalid IP";
+        return;
+      }
+      for (const [flag, on] of Object.entries(data.flags)) {
+        const span = document.createElement("span");
+        span.className = on ? "badge on" : "badge";
+        span.textContent = `${flag}: ${on ? "true" : "false"}`;
+        badges.appendChild(span);
+      }
+      for (const [k, v] of [
+        ["IP", data.ip],
+        ["Exploded", data.exploded],
+        ["Version", `IPv${data.version}`],
+        ["Reverse Pointer", data.reverse_pointer],
+      ]) {
+        const tr = document.createElement("tr");
+        const th = document.createElement("th");
+        th.textContent = k;
+        const td = document.createElement("td");
+        td.textContent = String(v);
+        tr.append(th, td);
+        tbody.appendChild(tr);
+      }
+      table.hidden = false;
+    }
+
+    document.getElementById("classifyBtn").addEventListener("click", run);
+    for (const chip of document.querySelectorAll(".chip")) {
+      chip.addEventListener("click", () => { ipEl.value = chip.dataset.ip; run(); });
+    }
+    run();
+  </script>
+</body>
+</html>
