@@ -55,7 +55,7 @@ def convert_curl(command: str, library: str = "httpx") -> dict:
             else:
                 auth = (user_pass, "")
             i += 2
-        elif tok.startswith("http://") or tok.startswith("https://"):
+        elif tok.startswith(("http://", "https://")):
             url = tok
             i += 1
         else:
