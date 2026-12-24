@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Word Wrap Formatter</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 820px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    textarea { width: 100%; min-height: 140px; font-family: ui-monospace, monospace; padding: 0.7rem; box-sizing: border-box; }
+    .controls { display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center; margin: 0.75rem 0; }
+    input[type="number"], input[type="text"] { width: 90px; padding: 0.4rem 0.55rem; font-family: ui-monospace, monospace; }
+    button { padding: 0.45rem 0.9rem; font-size: 0.95rem; cursor: pointer; }
+    pre { background: #f3f4f6; padding: 0.9rem; border-radius: 6px; overflow-x: auto; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>Word Wrap Formatter</h1>
+  <textarea id="input">Writing concise documentation and clean commit messages helps reviewers understand changes quickly.
+
+Blank lines between paragraphs are always preserved when wrapping text.</textarea>
+  <div class="controls">
+    <label for="width">Width:</label>
+    <input id="width" type="number" min="1" max="1000" value="50" />
+    <label for="prefix">Prefix:</label>
+    <input id="prefix" type="text" placeholder="> " />
+    <label><input id="breakLong" type="checkbox" /> Break long words</label>
+    <button id="wrapBtn" type="button">Wrap</button>
+    <button id="copyBtn" type="button">Copy</button>
+    <span id="meta"></span>
+  </div>
+  <div id="error" class="error"></div>
+  <pre id="output" hidden></pre>
+  <script>
+    const error = document.getElementById("error");
+    const meta = document.getElementById("meta");
+    const output = document.getElementById("output");
+
+    async function run() {
+      error.textContent = "";
+      meta.textContent = "";
+      output.hidden = true;
+      const res = await fetch("/wrap", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: document.getElementById("input").value,
+          width: Number(document.getElementById("width").value),
+          prefix: document.getElementById("prefix").value,
+          break_long_words: document.getElementById("breakLong").checked,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Wrap failed";
+        return;
+      }
+      meta.textContent = `${data.lines} lines, max ${data.max_line_length} chars`;
+      output.textContent = data.output;
+      output.hidden = false;
+    }
+
+    document.getElementById("wrapBtn").addEventListener("click", run);
+    document.getElementById("copyBtn").addEventListener("click", () => {
+      if (output.textContent) navigator.clipboard.writeText(output.textContent);
+    });
+    run();
+  </script>
+</body>
+</html>
