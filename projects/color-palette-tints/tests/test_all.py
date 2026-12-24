@@ -38,4 +38,4 @@ def test_api_endpoints():
     assert ok.status_code == 200
     assert ok.json()["complementary"] == "#ff00ff"
 
-    assert client.post("/palette", json={"hex_color": "bad", "steps": 3}).status_code == 400
+    assert client.post("/palette", json={"hex_color": "xyz", "steps": 3}).status_code == 400
