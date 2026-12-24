@@ -39,7 +39,7 @@ def build(name: str, teams: list[str]) -> League:
 
 
 def load(path: Path = DATA) -> League:
-    raw = json.loads(path.read_text())
+    raw = json.loads(path.read_text(encoding="utf-8"))
     return build(raw["name"], raw["teams"])
 
 

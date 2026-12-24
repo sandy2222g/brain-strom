@@ -25,8 +25,8 @@ class TripIn(BaseModel):
     origin: str = Field(max_length=64)
     dest: str = Field(max_length=64)
     flight_day: date
-    bed: float = Field(default=23.0, ge=0, lt=24)
-    wake: float = Field(default=7.0, ge=0, lt=24)
+    bed: float = Field(default=23.0, ge=0, lt=24, allow_inf_nan=False)
+    wake: float = Field(default=7.0, ge=0, lt=24, allow_inf_nan=False)
     pre_days: int = Field(default=3, ge=0, le=7)
 
 
@@ -53,7 +53,8 @@ def make(body: TripIn) -> dict[str, Any]:
 
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(ROOT / "static" / "index.html")
-
-
+    path = ROOT / "static" / "index.html"
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="UI not found")
+    return FileResponse(path)
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")

@@ -11,7 +11,8 @@ textarea{width:100%;height:96px;font:600 20px "Helvetica Neue",Arial;border:4px 
 .top{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap}.top b{font:900 54px "Arial Black",sans-serif;color:var(--blue);line-height:1}.top span{font-weight:700;color:var(--mut)}
 .r{display:grid;grid-template-columns:90px 1fr 50px;gap:10px;align-items:center;margin:6px 0;font-weight:700}.r i{display:block;height:18px;background:var(--pink);border:2px solid #111;min-width:2px}.r:first-of-type i{background:var(--blue)}
 .m{margin-top:18px;font-size:14px;font-weight:600}.m b{background:#fff;padding:0 4px;border:2px solid #111}
-</style></head><body><main>
+@media (prefers-color-scheme: dark){:root{color-scheme:dark}}
+</style></head><body><main aria-live="polite">
 <h1>Which <span>language</span> is this?</h1><p class="s">Type or paste a sentence. English, Spanish, French, German or Italian.</p>
 <div class="chips" id="ch"></div><textarea id="tx" placeholder="Escribe algo, écris quelque chose, schreib etwas…"></textarea>
 <div class="res"><div class="top" id="top"></div><div id="rk"></div></div>
