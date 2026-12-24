@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>IPv4 Range Expander</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 0.75rem; }
+    label { display: block; font-weight: 600; font-size: 0.9rem; margin-bottom: 0.25rem; }
+    input[type="text"] { width: 100%; padding: 0.45rem 0.6rem; font-family: ui-monospace, monospace; box-sizing: border-box; }
+    .actions { display: flex; gap: 0.75rem; margin-bottom: 0.75rem; }
+    button { padding: 0.45rem 0.95rem; font-size: 0.95rem; cursor: pointer; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+    pre { background: #f3f4f6; padding: 0.85rem; border-radius: 6px; overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <h1>IPv4 Range Expander</h1>
+  <div class="row">
+    <div>
+      <label for="startIp">Start IP</label>
+      <input id="startIp" type="text" value="192.168.1.10" />
+    </div>
+    <div>
+      <label for="endIp">End IP</label>
+      <input id="endIp" type="text" value="192.168.1.25" />
+    </div>
+  </div>
+  <div class="actions">
+    <button id="summarizeBtn" type="button">Summarize</button>
+    <button id="copyBtn" type="button">Copy CIDRs</button>
+  </div>
+  <div id="error" class="error"></div>
+  <div id="meta"></div>
+  <pre id="output"></pre>
+  <script>
+    const error = document.getElementById("error");
+    const meta = document.getElementById("meta");
+    const output = document.getElementById("output");
+
+    document.getElementById("summarizeBtn").addEventListener("click", async () => {
+      error.textContent = "";
+      meta.textContent = "";
+      output.textContent = "";
+      const res = await fetch("/summarize", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          start_ip: document.getElementById("startIp").value,
+          end_ip: document.getElementById("endIp").value,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Invalid IP range";
+        return;
+      }
+      meta.textContent = `${data.total_addresses} addresses across ${data.cidr_count} CIDR block(s)`;
+      output.textContent = data.cidrs.join("\n");
+    });
+
+    document.getElementById("copyBtn").addEventListener("click", async () => {
+      if (output.textContent) {
+        await navigator.clipboard.writeText(output.textContent);
+      }
+    });
+  </script>
+</body>
+</html>
