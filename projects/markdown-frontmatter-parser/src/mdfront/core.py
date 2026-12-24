@@ -33,7 +33,7 @@ def _parse_scalar(raw: str) -> Any:
 
 def parse_frontmatter(text: str) -> dict:
     """Split optional ``---`` frontmatter metadata from a Markdown document."""
-    if not (text.startswith("---\n") or text.startswith("---\r\n")):
+    if not text.startswith(("---\n", "---\r\n")):
         return {
             "has_frontmatter": False,
             "metadata": {},
