@@ -28,7 +28,8 @@ tr.sum td{font-weight:700;border-top:2px solid var(--slip-ink);border-bottom:0}
 .flag.bad{background:#fde7dc;color:#9a2f08;border-left:4px solid #c2410c}
 .flag.good{background:#e3f5e6;color:#1f5a28;border-left:4px solid #2f7d3a}
 .m{font-size:13px;color:var(--mute);margin-top:16px}.m b{color:var(--ink)}
-</style></head><body><main>
+@media (prefers-color-scheme: dark){:root{color-scheme:dark}}
+</style></head><body><main aria-live="polite">
 <h1>RECEIPT LINE READER</h1><p class="s">Paste receipt text. It extracts the items, then checks the maths.</p>
 <div class="tabs" id="tabs"></div>
 <div class="grid"><textarea id="tx" spellcheck="false"></textarea>

@@ -1,5 +1,5 @@
 [project]
-name = "transit-pass-chooser"
+name = "reading-pace-planner"
 version = "1.0.0"
 description = "Plan pages per day to finish a book by a deadline, skipping rest days"
 requires-python = ">=3.10"

@@ -79,7 +79,7 @@ def check(items: list[dict[str, object]], totals: dict[str, int]) -> list[str]:
 
 
 def load(path: Path = DATA) -> list[dict[str, object]]:
-    return json.loads(path.read_text())  # type: ignore[no-any-return]
+    return json.loads(path.read_text(encoding="utf-8"))  # type: ignore[no-any-return]
 
 
 NAIVE = re.compile(r"^(?P<name>[A-Za-z][A-Za-z ]*?)\s+(?P<p>\d+\.\d{2})$")

@@ -19,7 +19,7 @@ class ParseError(ValueError):
 
 
 def load() -> dict[str, Any]:
-    return json.loads(DATA.read_text())
+    return json.loads(DATA.read_text(encoding="utf-8"))
 
 
 def _time(text: str) -> tuple[str | None, str]:

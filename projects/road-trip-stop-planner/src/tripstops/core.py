@@ -31,7 +31,7 @@ class Stop:
 
 
 def load(path: Path = DATA) -> tuple[float, list[Stop]]:
-    raw = json.loads(path.read_text())
+    raw = json.loads(path.read_text(encoding="utf-8"))
     return raw["route"]["length_km"], [Stop(**s) for s in raw["stops"]]
 
 
