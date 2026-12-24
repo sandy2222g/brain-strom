@@ -1,5 +1,5 @@
 [project]
-name = "transit-pass-chooser"
+name = "gift-budget-splitter"
 version = "1.0.0"
 description = "Split a gift budget across people to maximise total joy"
 requires-python = ">=3.10"

@@ -26,11 +26,27 @@ class Gift:
 
 
 def build(people: dict[str, list[dict]], budget: int) -> dict[str, list[Gift]]:  # type: ignore[type-arg]
+    if isinstance(budget, bool) or not isinstance(budget, int):
+        raise GiftError("budget must be an integer")
     if not 1 <= len(people) <= MAX_PEOPLE or not 1 <= budget <= 2000:
         raise GiftError("1-20 people and a budget of 1-2000")
     out: dict[str, list[Gift]] = {}
     for person, gifts in people.items():
-        out[person] = [Gift(str(g["name"]), int(g["price"]), int(g["joy"])) for g in gifts]
+        if not isinstance(person, str) or not person.strip():
+            raise GiftError("person name must not be blank")
+        parsed: list[Gift] = []
+        for g in gifts:
+            name = g["name"]
+            price = g["price"]
+            joy = g["joy"]
+            if not isinstance(name, str) or not name.strip():
+                raise GiftError(f"{person}: gift name must not be blank")
+            if isinstance(price, bool) or not isinstance(price, int):
+                raise GiftError(f"{person}: gift price must be an integer")
+            if isinstance(joy, bool) or not isinstance(joy, int):
+                raise GiftError(f"{person}: gift joy must be an integer")
+            parsed.append(Gift(name.strip(), price, joy))
+        out[person] = parsed
         if not out[person] or any(g.price < 1 or not 1 <= g.joy <= 10 for g in out[person]):
             raise GiftError(f"{person}: need gifts with price >= 1 and joy 1-10")
     return out
@@ -70,4 +86,7 @@ def equal_share_plan(people: dict[str, list[Gift]], budget: int) -> tuple[int, i
 
 
 def load(path: Path = DATA) -> dict:  # type: ignore[type-arg]
-    return json.loads(path.read_text())
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as err:
+        raise GiftError(f"could not load gift data: {err}") from err
