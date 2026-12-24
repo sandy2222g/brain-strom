@@ -34,8 +34,11 @@ class Sowing:
 
 
 def load_crops(path: Path = DATA) -> dict[str, Crop]:
-    raw = json.loads(path.read_text())["crops"]
-    return {c["name"]: Crop(**{**c, "companions": tuple(c["companions"]), "avoid": tuple(c["avoid"])}) for c in raw}
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))["crops"]
+        return {c["name"]: Crop(**{**c, "companions": tuple(c["companions"]), "avoid": tuple(c["avoid"])}) for c in raw}
+    except (OSError, json.JSONDecodeError, KeyError, TypeError) as err:
+        raise PlanError(f"could not load crops: {err}") from err
 
 
 def sowing_plan(crop: Crop, last_frost: date, first_frost: date, hot_from: date | None = None) -> list[Sowing]:
@@ -46,6 +49,10 @@ def sowing_plan(crop: Crop, last_frost: date, first_frost: date, hot_from: date 
     """
     if first_frost <= last_frost:
         raise PlanError("first frost must be after last frost")
+    if crop.days_to_harvest <= 0:
+        raise PlanError("days_to_harvest must be positive")
+    if crop.succession_weeks < 0:
+        raise PlanError("succession_weeks must be non-negative")
     start = last_frost + timedelta(weeks=crop.sow_weeks_from_frost)
     step = timedelta(weeks=crop.succession_weeks) if crop.succession_weeks else None
     out: list[Sowing] = []
@@ -99,5 +106,7 @@ def build(
         raise PlanError(f"unknown crops: {', '.join(unknown)}")
     if not names:
         raise PlanError("pick at least one crop")
+    if len(set(names)) != len(names):
+        raise PlanError("duplicate crop names are not allowed")
     plan = {n: sowing_plan(crops[n], last_frost, first_frost, hot_from) for n in names}
     return {"plan": plan, "layout": layout(names, crops, beds), "conflicts": conflicts(names, crops)}

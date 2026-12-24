@@ -34,7 +34,10 @@ def health() -> dict[str, str]:
 
 @app.get("/crops")
 def crops() -> list[str]:
-    return sorted(load_crops())
+    try:
+        return sorted(load_crops())
+    except PlanError as err:
+        raise HTTPException(status_code=500, detail=str(err)) from err
 
 
 @app.post("/plan")
@@ -54,7 +57,10 @@ def plan(body: PlanIn) -> dict[str, Any]:
 
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(ROOT / "static" / "index.html")
+    path = ROOT / "static" / "index.html"
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="UI not found")
+    return FileResponse(path)
 
 
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
