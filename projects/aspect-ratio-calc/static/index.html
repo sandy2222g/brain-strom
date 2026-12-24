@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Aspect Ratio Calculator</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 740px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    .row { display: flex; gap: 0.65rem; flex-wrap: wrap; align-items: end; margin-bottom: 0.75rem; }
+    label { display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 0.2rem; }
+    input[type="number"] { width: 110px; padding: 0.45rem 0.6rem; font-family: ui-monospace, monospace; }
+    button { padding: 0.45rem 0.9rem; font-size: 0.9rem; cursor: pointer; }
+    .chips { display: flex; gap: 0.4rem; margin-bottom: 0.75rem; }
+    .chip { background: #e5e7eb; border: none; border-radius: 999px; padding: 0.25rem 0.7rem; font-size: 0.82rem; }
+    .preview-wrap { margin: 1rem 0; display: flex; justify-content: center; }
+    .box { max-width: 320px; width: 100%; max-height: 220px; background: #dbeafe; border: 2px solid #2563eb; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-family: ui-monospace, monospace; font-weight: 700; color: #1e40af; }
+    pre { background: #f3f4f6; padding: 0.85rem; border-radius: 6px; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>Aspect Ratio Calculator</h1>
+  <div class="row">
+    <div><label for="w">Width</label><input id="w" type="number" min="1" value="1920" /></div>
+    <div><label for="h">Height</label><input id="h" type="number" min="1" value="1080" /></div>
+    <div><label for="tw">Target W</label><input id="tw" type="number" min="1" placeholder="optional" /></div>
+    <div><label for="th">Target H</label><input id="th" type="number" min="1" placeholder="optional" /></div>
+    <button id="calcBtn" type="button">Compute</button>
+  </div>
+  <div class="chips">
+    <button class="chip" type="button" data-w="1920" data-h="1080">1920x1080</button>
+    <button class="chip" type="button" data-w="1080" data-h="1080">1080x1080</button>
+    <button class="chip" type="button" data-w="1080" data-h="1920">1080x1920</button>
+  </div>
+  <div id="error" class="error"></div>
+  <div class="preview-wrap"><div id="box" class="box">16:9</div></div>
+  <pre id="output"></pre>
+  <script>
+    const wEl = document.getElementById("w");
+    const hEl = document.getElementById("h");
+    const twEl = document.getElementById("tw");
+    const thEl = document.getElementById("th");
+    const box = document.getElementById("box");
+    const error = document.getElementById("error");
+    const output = document.getElementById("output");
+
+    async function run() {
+      error.textContent = "";
+      const res = await fetch("/compute", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          width: Number(wEl.value),
+          height: Number(hEl.value),
+          target_width: twEl.value ? Number(twEl.value) : null,
+          target_height: thEl.value ? Number(thEl.value) : null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Invalid dimensions";
+        return;
+      }
+      box.style.aspectRatio = data.css;
+      box.textContent = data.ratio;
+      const lines = [
+        `Ratio:       ${data.ratio} (${data.orientation})`,
+        `Decimal:     ${data.decimal}`,
+        `CSS:         aspect-ratio: ${data.css};`,
+      ];
+      if (data.resized) {
+        lines.push(`Resized:     ${data.resized.width} x ${data.resized.height}`);
+      }
+      output.textContent = lines.join("\n");
+    }
+
+    document.getElementById("calcBtn").addEventListener("click", run);
+    for (const chip of document.querySelectorAll(".chip")) {
+      chip.addEventListener("click", () => {
+        wEl.value = chip.dataset.w;
+        hEl.value = chip.dataset.h;
+        run();
+      });
+    }
+    run();
+  </script>
+</body>
+</html>
