@@ -20,13 +20,13 @@ def diff_dates(start_iso: str, end_iso: str) -> dict:
     delta_days = (end - start).days
     if delta_days > 0:
         direction = "forward"
-        low, high = start, end
+        low = start
     elif delta_days < 0:
         direction = "backward"
-        low, high = end, start
+        low = end
     else:
         direction = "same"
-        low, high = start, end
+        low = start
 
     abs_days = abs(delta_days)
     weeks, remaining_days = divmod(abs_days, 7)
