@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>URL Parts Parser</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 820px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    .row { display: flex; gap: 0.6rem; margin-bottom: 0.85rem; }
+    input[type="text"] { flex: 1; padding: 0.5rem 0.7rem; font-family: ui-monospace, monospace; }
+    button { padding: 0.45rem 0.95rem; font-size: 0.95rem; cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; margin: 0.75rem 0; font-family: ui-monospace, monospace; font-size: 0.9rem; }
+    th, td { border: 1px solid #d1d5db; padding: 0.4rem 0.6rem; text-align: left; word-break: break-all; }
+    th { background: #f3f4f6; width: 140px; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>URL Parts Parser</h1>
+  <div class="row">
+    <input id="urlInput" type="text" value="https://user:pass@example.com:8443/api/v1?a=1&b=two#top" />
+    <button id="parseBtn" type="button">Parse</button>
+  </div>
+  <div id="error" class="error"></div>
+  <table id="partsTable" hidden><tbody id="partsBody"></tbody></table>
+  <div id="paramsWrap" hidden>
+    <h3>Query Parameters</h3>
+    <table><thead><tr><th>Key</th><th>Value</th></tr></thead><tbody id="paramsBody"></tbody></table>
+  </div>
+  <script>
+    const error = document.getElementById("error");
+    const partsTable = document.getElementById("partsTable");
+    const partsBody = document.getElementById("partsBody");
+    const paramsWrap = document.getElementById("paramsWrap");
+    const paramsBody = document.getElementById("paramsBody");
+
+    async function run() {
+      error.textContent = "";
+      partsTable.hidden = true;
+      paramsWrap.hidden = true;
+      const res = await fetch("/parse", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: document.getElementById("urlInput").value }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Invalid URL";
+        return;
+      }
+      partsBody.innerHTML = "";
+      for (const [k, v] of Object.entries(data)) {
+        if (k === "params") continue;
+        const tr = document.createElement("tr");
+        const th = document.createElement("th");
+        th.textContent = k;
+        const td = document.createElement("td");
+        td.textContent = v ?? "";
+        tr.append(th, td);
+        partsBody.appendChild(tr);
+      }
+      partsTable.hidden = false;
+      paramsBody.innerHTML = "";
+      for (const p of data.params) {
+        const tr = document.createElement("tr");
+        const k = document.createElement("td");
+        k.textContent = p.key;
+        const v = document.createElement("td");
+        v.textContent = p.value;
+        tr.append(k, v);
+        paramsBody.appendChild(tr);
+      }
+      paramsWrap.hidden = data.params.length === 0;
+    }
+
+    document.getElementById("parseBtn").addEventListener("click", run);
+    run();
+  </script>
+</body>
+</html>
