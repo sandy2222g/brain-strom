@@ -70,3 +70,20 @@ def test_api():
     assert r["streak"]["current"] > r["strict"]["current"]
     assert c.get("/").status_code == 200
     assert c.post("/streak", json={"done": [], "today": "2026-11-17"}).status_code == 422
+
+
+def test_heatmap_weeks_validation_and_future_date():
+    with pytest.raises(StreakError):
+        heatmap(RAW["done"], TODAY, weeks=0)
+    with pytest.raises(StreakError):
+        runs([], True)
+    with pytest.raises(StreakError):
+        heatmap(["2026-12-01"], TODAY)
+
+
+def test_index_dark_hero_contrast_and_error_handling():
+    html = c.get("/").text
+    assert "--accent-ink" in html
+    assert "if (!sr.ok)" in html and "if (!res.ok)" in html
+    assert "try {" in html and "catch {" in html
+    assert 'role="status"' in html and 'aria-live="polite"' in html
