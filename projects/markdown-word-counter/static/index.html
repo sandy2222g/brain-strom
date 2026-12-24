@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Markdown Word Counter</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 820px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    textarea { width: 100%; min-height: 160px; font-family: ui-monospace, monospace; padding: 0.7rem; box-sizing: border-box; }
+    .row { display: flex; gap: 0.75rem; align-items: center; margin: 0.75rem 0; }
+    input[type="number"] { width: 80px; padding: 0.4rem 0.5rem; }
+    button { padding: 0.45rem 0.95rem; font-size: 0.95rem; cursor: pointer; }
+    .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.6rem; margin-top: 1rem; }
+    .card { background: #f3f4f6; border-radius: 8px; padding: 0.7rem; text-align: center; }
+    .label { font-size: 0.78rem; color: #4b5563; }
+    .val { font-size: 1.3rem; font-weight: 700; margin-top: 0.2rem; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>Markdown Word Counter</h1>
+  <textarea id="input"># Guide
+
+Read the [documentation](https://example.com/docs/long/path) carefully.
+
+```python
+print("ignored from prose count")
+```</textarea>
+  <div class="row">
+    <label for="wpm">WPM:</label>
+    <input id="wpm" type="number" min="1" value="200" />
+    <button id="countBtn" type="button">Count</button>
+  </div>
+  <div id="error" class="error"></div>
+  <div id="grid" class="grid"></div>
+  <script>
+    const error = document.getElementById("error");
+    const grid = document.getElementById("grid");
+
+    async function run() {
+      error.textContent = "";
+      grid.innerHTML = "";
+      const res = await fetch("/count", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: document.getElementById("input").value,
+          wpm: Number(document.getElementById("wpm").value),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Count failed";
+        return;
+      }
+      for (const [label, val] of [
+        ["Prose Words", data.prose_words],
+        ["Raw Words", data.raw_words],
+        ["Code Blocks", data.code_blocks],
+        ["Headings", data.headings],
+        ["Read (min)", data.reading_minutes],
+      ]) {
+        const card = document.createElement("div");
+        card.className = "card";
+        card.innerHTML = `<div class="label">${label}</div><div class="val">${val}</div>`;
+        grid.appendChild(card);
+      }
+    }
+
+    document.getElementById("countBtn").addEventListener("click", run);
+    run();
+  </script>
+</body>
+</html>
