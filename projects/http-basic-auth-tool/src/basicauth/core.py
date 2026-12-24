@@ -10,7 +10,7 @@ def encode_basic(username: str, password: str) -> dict:
     """Encode ``username`` and ``password`` into an HTTP Basic auth header."""
     if ":" in username:
         raise ValueError("username must not contain ':'")
-    raw = f"{username}:{password}".encode("utf-8")
+    raw = f"{username}:{password}".encode()
     token = base64.b64encode(raw).decode("ascii")
     header = f"Authorization: Basic {token}"
     return {
