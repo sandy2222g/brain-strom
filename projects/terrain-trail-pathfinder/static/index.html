@@ -10,7 +10,8 @@ main{max-width:1060px;margin:auto}h1{font:700 36px "Rockwell","Georgia",serif;ma
 .k{margin:0 0 12px}.k b{font:700 32px "Rockwell",serif;display:block;color:var(--rust);line-height:1.1}.k small{color:var(--mut)}
 .leg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;margin-top:10px;color:var(--mut)}.leg i{display:inline-block;width:14px;height:14px;vertical-align:middle;margin-right:4px;border:1px solid #0003}
 table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:4px 6px;text-align:right;border-bottom:1px solid #ddd3b8}td:first-child,th:first-child{text-align:left}th{font-size:11px;text-transform:uppercase;color:var(--mut)}tr.on td{font-weight:700;background:#efe6c8}
-</style></head><body><main>
+@media (prefers-color-scheme: dark){:root{color-scheme:dark}}
+</style></head><body><main aria-live="polite">
 <h1>Terrain <span>Trail</span> Pathfinder</h1><p class="s">Three ways to cross the same map. Roads cost 1, sand 3, hills 5; walls and water block the way.</p>
 <div class="bar" id="bar"><span>Map</span><span id="sp" style="margin-left:18px">Algorithm</span></div>
 <div class="g"><div class="card"><svg id="sv"></svg><div class="leg"><span><i style="background:#d9d3bd"></i>road</span><span><i style="background:#e8c36a"></i>sand</span><span><i style="background:#a98d5f"></i>hill</span><span><i style="background:#4a90b8"></i>water</span><span><i style="background:#3a3a3a"></i>wall</span><span><i style="background:#c4561d55"></i>cells examined</span><span><i style="background:#c4561d"></i>route</span></div></div>

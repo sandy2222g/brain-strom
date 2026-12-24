@@ -76,4 +76,4 @@ def plan(j: Job) -> dict[str, float | int]:
 
 
 def load(path: Path = DATA) -> dict:  # type: ignore[type-arg]
-    return json.loads(path.read_text())
+    return json.loads(path.read_text(encoding="utf-8"))

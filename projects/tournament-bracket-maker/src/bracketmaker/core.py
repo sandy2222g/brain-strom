@@ -20,7 +20,7 @@ class Team:
 
 
 def load_teams(path: Path = DATA) -> list[Team]:
-    return [Team(n, float(r)) for n, r in json.loads(path.read_text())["teams"]]
+    return [Team(n, float(r)) for n, r in json.loads(path.read_text(encoding="utf-8"))["teams"]]
 
 
 def seed_order(size: int) -> list[int]:

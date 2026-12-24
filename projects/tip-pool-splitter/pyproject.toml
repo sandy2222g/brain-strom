@@ -1,5 +1,5 @@
 [project]
-name = "transit-pass-chooser"
+name = "tip-pool-splitter"
 version = "1.0.0"
 description = "Split a tip pool by hours to the exact cent using largest remainder"
 requires-python = ">=3.10"

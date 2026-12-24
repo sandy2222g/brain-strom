@@ -23,11 +23,11 @@ class InitIn(BaseModel):
 
 class StepIn(BaseModel):
     state: dict[str, Any]
-    dt: float = Field(default=0.016, gt=0.001, le=0.05)
-    gravity: float = Field(default=420.0, ge=0, le=2000)
-    wind: float = Field(default=60.0, ge=-500, le=500)
+    dt: float = Field(default=0.016, gt=0.001, le=0.05, allow_inf_nan=False)
+    gravity: float = Field(default=420.0, ge=0, le=2000, allow_inf_nan=False)
+    wind: float = Field(default=60.0, ge=-500, le=500, allow_inf_nan=False)
     iterations: int = Field(default=4, ge=1, le=12)
-    tear_ratio: float = Field(default=2.2, ge=1.2, le=10.0)
+    tear_ratio: float = Field(default=2.2, ge=1.2, le=10.0, allow_inf_nan=False)
     steps: int = Field(default=1, ge=1, le=20)
 
 

@@ -11,7 +11,8 @@ h2{font-size:13px;letter-spacing:3px;text-transform:uppercase;color:var(--go);ma
 .leg{font-size:13px;margin:6px 0 0}.leg i{display:inline-block;width:12px;height:12px;margin:0 4px 0 12px;vertical-align:middle}
 .sum{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.sum div{background:var(--card);border:1px solid var(--ln);padding:12px;text-align:center}.sum b{display:block;font-size:28px;color:var(--bu)}.sum small{font-size:13px}
 @media(max-width:700px){.sum{grid-template-columns:1fr}.row{grid-template-columns:1fr}}
-</style></head><body><main>
+@media (prefers-color-scheme: dark){:root{color-scheme:dark}}
+</style></head><body><main aria-live="polite">
 <div class="top"><h1>Bracket maker</h1><label>Teams <select id="n"></select></label></div>
 <h2>Round one, seeded 1 to <span id="sz"></span></h2><div class="draw" id="dr"></div>
 <h2>Who wins the trophy? Chance by format</h2><div class="sum" id="sum"></div>
