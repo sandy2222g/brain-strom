@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Markdown Callout Builder</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 780px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    .row { display: flex; gap: 0.65rem; flex-wrap: wrap; align-items: center; margin-bottom: 0.75rem; }
+    input[type="text"], textarea { font-family: ui-monospace, monospace; padding: 0.5rem 0.7rem; box-sizing: border-box; }
+    input[type="text"] { flex: 1; min-width: 180px; }
+    textarea { width: 100%; min-height: 120px; }
+    button, select { padding: 0.45rem 0.9rem; font-size: 0.95rem; cursor: pointer; }
+    pre { background: #f3f4f6; padding: 0.9rem; border-radius: 6px; overflow-x: auto; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>Markdown Callout Builder</h1>
+  <div class="row">
+    <select id="kind">
+      <option value="note" selected>NOTE</option>
+      <option value="tip">TIP</option>
+      <option value="important">IMPORTANT</option>
+      <option value="warning">WARNING</option>
+      <option value="caution">CAUTION</option>
+    </select>
+    <input id="title" type="text" placeholder="Optional bold title" />
+  </div>
+  <textarea id="body">Keep pull requests small and focused.
+Include tests for every behavior change.</textarea>
+  <div class="row" style="margin-top: 0.75rem;">
+    <button id="buildBtn" type="button">Build</button>
+    <button id="copyBtn" type="button">Copy Markdown</button>
+  </div>
+  <div id="error" class="error"></div>
+  <pre id="output" hidden></pre>
+  <script>
+    const error = document.getElementById("error");
+    const output = document.getElementById("output");
+
+    async function run() {
+      error.textContent = "";
+      output.hidden = true;
+      const res = await fetch("/build", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind: document.getElementById("kind").value,
+          title: document.getElementById("title").value,
+          body: document.getElementById("body").value,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Build failed";
+        return;
+      }
+      output.textContent = data.markdown;
+      output.hidden = false;
+    }
+
+    document.getElementById("buildBtn").addEventListener("click", run);
+    document.getElementById("copyBtn").addEventListener("click", () => {
+      if (output.textContent) navigator.clipboard.writeText(output.textContent);
+    });
+    run();
+  </script>
+</body>
+</html>
