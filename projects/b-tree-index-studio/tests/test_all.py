@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-from fastapi.testclient import TestClient
-
 from b_tree_index_studio.api import app
 from b_tree_index_studio.core import init_tree, run_op
+from fastapi.testclient import TestClient
 
 client = TestClient(app)
 
