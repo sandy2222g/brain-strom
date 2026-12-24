@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Markdown Frontmatter Parser</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 860px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    textarea { width: 100%; min-height: 170px; font-family: ui-monospace, monospace; padding: 0.7rem; box-sizing: border-box; }
+    button { margin: 0.75rem 0; padding: 0.45rem 0.95rem; font-size: 0.95rem; cursor: pointer; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    pre { background: #f3f4f6; padding: 0.85rem; border-radius: 6px; overflow-x: auto; min-height: 5rem; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>Markdown Frontmatter Parser</h1>
+  <textarea id="input">---
+title: "Release Notes"
+draft: false
+version: 2
+tags: [python, fastapi, tools]
+---
+# Release Notes
+
+All checks passed cleanly.</textarea>
+  <div><button id="parseBtn" type="button">Parse</button></div>
+  <div id="error" class="error"></div>
+  <div class="grid" id="result" hidden>
+    <div><h3>Metadata (JSON)</h3><pre id="meta"></pre></div>
+    <div><h3>Body</h3><pre id="body"></pre></div>
+  </div>
+  <script>
+    const error = document.getElementById("error");
+    const result = document.getElementById("result");
+
+    async function run() {
+      error.textContent = "";
+      result.hidden = true;
+      const res = await fetch("/parse", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: document.getElementById("input").value }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Parse failed";
+        return;
+      }
+      document.getElementById("meta").textContent = JSON.stringify(data.metadata, null, 2);
+      document.getElementById("body").textContent = data.body;
+      result.hidden = false;
+    }
+
+    document.getElementById("parseBtn").addEventListener("click", run);
+    run();
+  </script>
+</body>
+</html>
