@@ -1,8 +1,7 @@
 import pytest
-from fastapi.testclient import TestClient
-
 from circuitstudio.api import app
 from circuitstudio.core import CircuitError, Gate, simulate, timing_diagram, truth_table
+from fastapi.testclient import TestClient
 
 c = TestClient(app)
 
