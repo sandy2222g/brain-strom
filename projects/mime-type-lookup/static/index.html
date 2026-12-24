@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MIME Type Lookup</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    .row { display: flex; gap: 0.65rem; align-items: center; margin-bottom: 0.75rem; }
+    input[type="text"] { flex: 1; padding: 0.45rem 0.65rem; font-family: ui-monospace, monospace; }
+    button { padding: 0.45rem 0.95rem; font-size: 0.95rem; cursor: pointer; }
+    pre { background: #f3f4f6; padding: 0.85rem; border-radius: 6px; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>MIME Type Lookup</h1>
+  <h2>By Filename or Extension</h2>
+  <div class="row">
+    <input id="fileInput" type="text" value="image.svg" />
+    <button id="fileBtn" type="button">Lookup</button>
+  </div>
+  <div id="fileErr" class="error"></div>
+  <pre id="fileOut" hidden></pre>
+
+  <h2>By MIME Type</h2>
+  <div class="row">
+    <input id="mimeInput" type="text" value="application/json" />
+    <button id="mimeBtn" type="button">Reverse Lookup</button>
+  </div>
+  <div id="mimeErr" class="error"></div>
+  <pre id="mimeOut" hidden></pre>
+
+  <script>
+    async function postLookup(url, body, errId, outId) {
+      const err = document.getElementById(errId);
+      const out = document.getElementById(outId);
+      err.textContent = "";
+      out.hidden = true;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        err.textContent = data.detail || "Lookup failed";
+        return;
+      }
+      out.textContent = JSON.stringify(data, null, 2);
+      out.hidden = false;
+    }
+
+    document.getElementById("fileBtn").addEventListener("click", () =>
+      postLookup("/by-filename", { filename: document.getElementById("fileInput").value }, "fileErr", "fileOut")
+    );
+    document.getElementById("mimeBtn").addEventListener("click", () =>
+      postLookup("/by-mime", { mime_type: document.getElementById("mimeInput").value }, "mimeErr", "mimeOut")
+    );
+    document.getElementById("fileBtn").click();
+    document.getElementById("mimeBtn").click();
+  </script>
+</body>
+</html>
