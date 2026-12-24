@@ -1,5 +1,4 @@
 import pytest
-
 from tipsplit.core import split_bill
 
 
@@ -49,6 +48,13 @@ def test_negative_total_rejected():
 def test_invalid_tip_rejected(tip):
     with pytest.raises(ValueError):
         split_bill(1000, 2, tip)
+
+
+def test_non_numeric_tip_raises_type_error():
+    with pytest.raises(TypeError):
+        split_bill(1000, 2, "10")
+    with pytest.raises(TypeError):
+        split_bill(1000, 2, True)
 
 
 @pytest.mark.parametrize(
