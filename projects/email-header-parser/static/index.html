@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Email Header Parser</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 860px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    textarea { width: 100%; min-height: 170px; font-family: ui-monospace, monospace; padding: 0.7rem; box-sizing: border-box; }
+    button { margin: 0.75rem 0; padding: 0.45rem 0.95rem; font-size: 0.95rem; cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; margin: 0.75rem 0; font-family: ui-monospace, monospace; font-size: 0.88rem; }
+    th, td { border: 1px solid #d1d5db; padding: 0.45rem 0.6rem; text-align: left; }
+    th { background: #f3f4f6; width: 140px; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+    ol { font-family: ui-monospace, monospace; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <h1>Email Header Parser</h1>
+  <textarea id="headers">Received: from mail.example.com (mail.example.com [192.0.2.1])
+	by mx.local.test with ESMTPS; Thu, 24 Dec 2026 12:00:00 +0000
+From: Ada Lovelace &lt;ada@example.com&gt;
+To: team@example.com
+Subject: Launch Update
+Date: Thu, 24 Dec 2026 12:00:00 +0000
+Message-ID: &lt;123@example.com&gt;
+Authentication-Results: mx.local.test; spf=pass; dkim=pass</textarea>
+  <div><button id="parseBtn" type="button">Parse Headers</button></div>
+  <div id="error" class="error"></div>
+  <table id="summary" hidden><tbody id="summaryBody"></tbody></table>
+  <div id="hopsWrap" hidden>
+    <h3>Received Hops</h3>
+    <ol id="hops"></ol>
+  </div>
+  <script>
+    const error = document.getElementById("error");
+    const summary = document.getElementById("summary");
+    const summaryBody = document.getElementById("summaryBody");
+    const hopsWrap = document.getElementById("hopsWrap");
+    const hops = document.getElementById("hops");
+
+    document.getElementById("parseBtn").addEventListener("click", async () => {
+      error.textContent = "";
+      summary.hidden = true;
+      hopsWrap.hidden = true;
+      const res = await fetch("/parse", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ raw_headers: document.getElementById("headers").value }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Failed to parse headers";
+        return;
+      }
+      summaryBody.innerHTML = "";
+      for (const [k, v] of [
+        ["From", data.from],
+        ["To", data.to],
+        ["Subject", data.subject],
+        ["Date", data.date],
+        ["Message-ID", data.message_id],
+        ["Reply-To", data.reply_to],
+        ["Header Count", data.header_count],
+      ]) {
+        const tr = document.createElement("tr");
+        const th = document.createElement("th");
+        th.textContent = k;
+        const td = document.createElement("td");
+        td.textContent = v ?? "-";
+        tr.append(th, td);
+        summaryBody.appendChild(tr);
+      }
+      summary.hidden = false;
+      hops.innerHTML = "";
+      for (const hop of data.received_hops) {
+        const li = document.createElement("li");
+        li.textContent = hop;
+        hops.appendChild(li);
+      }
+      hopsWrap.hidden = false;
+    });
+  </script>
+</body>
+</html>
