@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Number Base Converter</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    .row { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; margin-bottom: 0.75rem; }
+    input[type="text"] { flex: 1; min-width: 180px; padding: 0.5rem 0.7rem; font-family: ui-monospace, monospace; font-size: 1rem; }
+    input[type="number"] { width: 70px; padding: 0.45rem 0.5rem; }
+    button { padding: 0.45rem 0.95rem; font-size: 0.95rem; cursor: pointer; }
+    .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.75rem; margin-top: 1rem; }
+    .card { background: #f3f4f6; border-radius: 8px; padding: 0.75rem; }
+    .label { font-size: 0.8rem; color: #4b5563; }
+    .val { font-family: ui-monospace, monospace; font-size: 1.05rem; margin-top: 0.2rem; word-break: break-all; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>Number Base Converter</h1>
+  <div class="row">
+    <input id="value" type="text" value="255" />
+    <label>From <input id="fromBase" type="number" min="2" max="36" value="10" /></label>
+    <label>To <input id="toBase" type="number" min="2" max="36" value="16" /></label>
+    <button id="convertBtn" type="button">Convert</button>
+  </div>
+  <div id="error" class="error"></div>
+  <div id="grid" class="grid"></div>
+  <script>
+    const error = document.getElementById("error");
+    const grid = document.getElementById("grid");
+
+    async function run() {
+      error.textContent = "";
+      grid.innerHTML = "";
+      const toBase = Number(document.getElementById("toBase").value);
+      const res = await fetch("/convert", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          value: document.getElementById("value").value,
+          from_base: Number(document.getElementById("fromBase").value),
+          to_base: toBase,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Conversion failed";
+        return;
+      }
+      for (const [label, value] of [
+        [`Target (base ${toBase})`, data.converted],
+        ["Decimal (10)", data.decimal],
+        ["Binary (2)", data.binary],
+        ["Octal (8)", data.octal],
+        ["Hex (16)", data.hex],
+      ]) {
+        const card = document.createElement("div");
+        card.className = "card";
+        const l = document.createElement("div");
+        l.className = "label";
+        l.textContent = label;
+        const v = document.createElement("div");
+        v.className = "val";
+        v.textContent = String(value);
+        card.append(l, v);
+        grid.appendChild(card);
+      }
+    }
+
+    document.getElementById("convertBtn").addEventListener("click", run);
+    run();
+  </script>
+</body>
+</html>
