@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from fastapi.testclient import TestClient
-
 from wave_function_collapse_studio.api import app
 from wave_function_collapse_studio.core import PRESETS, generate_wfc
 
