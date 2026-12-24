@@ -1,7 +1,6 @@
-from fastapi.testclient import TestClient
-
 from bvh_raytracer_studio.api import PRESETS, app
 from bvh_raytracer_studio.core import Sphere, Vec3, render_scene
+from fastapi.testclient import TestClient
 
 c = TestClient(app)
 

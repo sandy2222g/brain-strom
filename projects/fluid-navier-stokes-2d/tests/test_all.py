@@ -5,7 +5,6 @@ from __future__ import annotations
 import math
 
 from fastapi.testclient import TestClient
-
 from fluid_navier_stokes_2d.api import app
 from fluid_navier_stokes_2d.core import init_fluid, project_velocity, step_fluid
 
