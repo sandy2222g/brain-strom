@@ -124,7 +124,7 @@ def group_pick(
 
 
 def load(path: Path = DATA) -> dict[str, object]:
-    return json.loads(path.read_text())
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def evaluate_groups(

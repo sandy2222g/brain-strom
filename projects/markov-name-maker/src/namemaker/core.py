@@ -16,7 +16,7 @@ class MakerError(ValueError):
 
 
 def load_names(path: Path = DATA) -> list[str]:
-    return [n.strip().lower() for n in path.read_text().splitlines() if n.strip()]
+    return [n.strip().lower() for n in path.read_text(encoding="utf-8").splitlines() if n.strip()]
 
 
 def split(names: list[str], every: int = 5) -> tuple[list[str], list[str]]:

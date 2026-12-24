@@ -13,7 +13,7 @@ h2{font-size:13px;letter-spacing:2px;text-transform:uppercase;margin:0 0 8px;col
 .sum{background:#fffde7;border:1px dashed #d4c26a;padding:10px 14px;margin-bottom:16px;font-size:15px}
 .legend{font-size:12px;font-family:Arial,sans-serif;opacity:.75;margin-top:10px}.m{font-size:13px;margin-top:20px;font-family:Arial,sans-serif;opacity:.8}
 @media (prefers-color-scheme: dark){:root{--bg:#1c1917;--ink:#f0e9dc;--mark:#6b5e12;--pen:#ff8fb3;--line:#3a332b}.doc,.act,.sum,select{background:#262220}.sum{border-color:#8a7c3e}select{color:var(--ink)}button{background:var(--ink);color:#1c1917}}
-</style></head><body><main>
+</style></head><body><main aria-live="polite">
 <h1>Meeting Notes Summarizer</h1><p class="s">TextRank picks the sentences that matter; a pattern finds who owes what.</p>
 <div class="top"><select id="sel" aria-label="Meeting"></select><button id="go">Summarise</button></div>
 <div class="cols"><div><h2>Transcript</h2><div class="doc" id="doc"></div><p class="legend"><span style="background:var(--mark)">highlight</span> = chosen by TextRank &nbsp; <span style="text-decoration:underline wavy #90a4ae">wavy</span> = first three sentences (baseline)</p></div>

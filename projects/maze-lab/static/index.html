@@ -11,6 +11,7 @@ button{cursor:pointer;color:var(--amber)}button:hover{background:var(--amber);co
 table{width:100%;border-collapse:collapse;margin-top:22px;font-size:14px}th{color:var(--teal);text-transform:uppercase;font-size:12px;letter-spacing:1px}td,th{padding:5px 8px;border-bottom:1px dashed #5a5242;text-align:right}th:first-child,td:first-child{text-align:left}
 .note{opacity:.7;font-size:13px}
 @media(max-width:480px){table{font-size:11px}th{font-size:9px;letter-spacing:0}td,th{padding:3px 2px}}
+@media (prefers-color-scheme: dark){:root{color-scheme:dark}}
 </style></head><body><main>
 <h1>Maze lab</h1><p class="sub">Three ways to carve a maze, three ways to solve it. Same size, very different personalities.</p>
 <div class="bar"><select id="alg"></select><label>seed <input id="seed" type="number" value="1"></label><button id="go">new maze</button><span id="stat" aria-live="polite"></span></div>
