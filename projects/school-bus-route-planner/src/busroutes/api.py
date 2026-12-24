@@ -25,7 +25,7 @@ class Params(BaseModel):
     stops: int = Field(default=120, ge=10, le=400)
     buses: int = Field(default=8, ge=1, le=40)
     capacity: int = Field(default=36, ge=8, le=80)
-    ride_limit_min: float = Field(default=45.0, ge=10, le=120)
+    ride_limit_min: float = Field(default=45.0, ge=10, le=120, allow_inf_nan=False)
     bell_min: int = Field(default=8 * 60 + 15, ge=5 * 60, le=11 * 60)
     close_roads: list[str] = Field(default_factory=list, max_length=10)
 
@@ -150,4 +150,7 @@ if STATIC.is_dir():
 
     @app.get("/")
     def index() -> FileResponse:
-        return FileResponse(STATIC / "index.html")
+        path = STATIC / "index.html"
+        if not path.is_file():
+            raise HTTPException(status_code=404, detail="UI not found")
+        return FileResponse(path)

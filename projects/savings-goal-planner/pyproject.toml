@@ -1,5 +1,5 @@
 [project]
-name = "transit-pass-chooser"
+name = "savings-goal-planner"
 version = "1.0.0"
 description = "Months to a savings goal and the monthly deposit needed to hit it by a date"
 requires-python = ">=3.10"

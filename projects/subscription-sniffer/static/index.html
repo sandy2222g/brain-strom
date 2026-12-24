@@ -66,6 +66,7 @@ input:focus-visible, button:focus-visible, a:focus-visible { outline:2px solid v
 .enter { animation:enter 900ms cubic-bezier(.22,1,.36,1) both; } @keyframes enter { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
 @media (prefers-reduced-motion: reduce) { .enter { animation:none; } * { transition:none !important; } }
 [hidden] { display:none !important; }
+@media (prefers-color-scheme: dark){:root{color-scheme:dark}}
 </style>
 </head>
 <body>
@@ -76,7 +77,7 @@ input:focus-visible, button:focus-visible, a:focus-visible { outline:2px solid v
       <h1>You pay <em id="monthly">$0</em> a month for subscriptions</h1>
       <p class="lead" id="lead">Reading the sample statement.</p>
       <div class="upload" style="margin-top:18px"><input id="file" type="file" accept=".csv" aria-label="Bank statement CSV"><button class="btn" id="go" type="button">Check my statement</button></div>
-      <p id="msg" role="alert"></p>
+      <p id="msg" role="alert" aria-live="polite"></p>
     </div>
     <div><p class="label" style="margin-bottom:6px">Subscription spend by month</p><svg class="chart" id="chart" viewBox="0 0 520 170" role="img" aria-label="Monthly subscription spend"></svg></div>
   </section>

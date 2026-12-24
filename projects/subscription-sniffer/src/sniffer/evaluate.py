@@ -10,7 +10,7 @@ from sniffer.io import parse_csv
 
 
 def evaluate(path: Path) -> dict[str, Any]:
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8")
     truth = {r["merchant"] for r in csv.DictReader(text.splitlines()) if r["kind"] in {"subscription", "bill"}}
     found = {r.merchant for r in detect(parse_csv(text))}
     tp = len(truth & found)

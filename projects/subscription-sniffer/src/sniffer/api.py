@@ -69,7 +69,7 @@ def metrics() -> dict[str, Any]:
 
 @app.get("/sample")
 def sample() -> dict[str, Any]:
-    return analyze(parse_csv((DATA / "transactions.csv").read_text()), app.state.cats)
+    return analyze(parse_csv((DATA / "transactions.csv").read_text(encoding="utf-8")), app.state.cats)
 
 
 @app.post("/analyze")
@@ -99,7 +99,8 @@ app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(ROOT / "static" / "index.html")
-
-
+    path = ROOT / "static" / "index.html"
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="UI not found")
+    return FileResponse(path)
 __all__ = ["app", "Txn"]

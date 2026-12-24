@@ -14,9 +14,10 @@ button{background:var(--ink);color:#fff;border:0;padding:10px 20px;font-weight:7
 ul{list-style:none;padding:0;margin:14px 0 0}li{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0}
 li i{font-style:normal;color:var(--mute)}.bar{height:10px;background:var(--line);margin-top:12px}.bar b{display:block;height:100%;background:var(--o)}
 .win{margin-top:22px;font-size:18px;font-weight:700}#err{color:#c00}
+@media (prefers-color-scheme: dark){:root{color-scheme:dark}}
 </style></head><body><main>
 <h1>Free the space.<br><span>Keep what matters.</span></h1><p class="s">Delete the least valuable files that still free what you need.</p>
-<div class="ctl"><div><label>Space needed (MB)</label><input id="t" type="number"></div><button id="go">Pick files</button><span id="err"></span></div>
+<div class="ctl"><div><label>Space needed (MB)</label><input id="t" type="number"></div><button id="go">Pick files</button><span id="err" aria-live="polite"></span></div>
 <div class="cols"><div class="opt"><h2>Optimal</h2><div class="big" id="ov"></div><div class="bar"><b id="ob"></b></div><ul id="ol"></ul></div>
 <div><h2>Delete biggest first</h2><div class="big" id="bv"></div><div class="bar"><b id="bb" style="background:#111"></b></div><ul id="bl"></ul></div></div>
 <p class="win" id="win"></p></main>
