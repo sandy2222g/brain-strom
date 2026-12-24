@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>HTML Table to CSV</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 860px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    textarea { width: 100%; min-height: 160px; font-family: ui-monospace, monospace; padding: 0.7rem; box-sizing: border-box; }
+    button { margin: 0.75rem 0.5rem 0.75rem 0; padding: 0.45rem 0.95rem; font-size: 0.95rem; cursor: pointer; }
+    pre { background: #f3f4f6; padding: 0.85rem; border-radius: 6px; overflow-x: auto; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>HTML Table to CSV</h1>
+  <textarea id="input">&lt;table&gt;
+  &lt;tr&gt;&lt;th&gt;Name&lt;/th&gt;&lt;th&gt;Score&lt;/th&gt;&lt;/tr&gt;
+  &lt;tr&gt;&lt;td&gt;Ada&lt;/td&gt;&lt;td&gt;98&lt;/td&gt;&lt;/tr&gt;
+  &lt;tr&gt;&lt;td&gt;Grace&lt;/td&gt;&lt;td&gt;99&lt;/td&gt;&lt;/tr&gt;
+&lt;/table&gt;</textarea>
+  <div>
+    <button id="extractBtn" type="button">Extract</button>
+    <button id="copyBtn" type="button">Copy First CSV</button>
+  </div>
+  <div id="error" class="error"></div>
+  <div id="meta"></div>
+  <div id="output"></div>
+  <script>
+    let firstCsv = "";
+
+    async function run() {
+      const error = document.getElementById("error");
+      const meta = document.getElementById("meta");
+      const output = document.getElementById("output");
+      error.textContent = "";
+      meta.textContent = "";
+      output.innerHTML = "";
+      firstCsv = "";
+      const res = await fetch("/extract", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ html_text: document.getElementById("input").value }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Extraction failed";
+        return;
+      }
+      meta.textContent = `Found ${data.table_count} table(s)`;
+      if (data.tables.length) firstCsv = data.tables[0].csv;
+      data.tables.forEach((tbl, idx) => {
+        const h = document.createElement("h3");
+        h.textContent = `Table ${idx + 1} (${tbl.rows} rows x ${tbl.cols} cols)`;
+        const pre = document.createElement("pre");
+        pre.textContent = tbl.csv;
+        output.append(h, pre);
+      });
+    }
+
+    document.getElementById("extractBtn").addEventListener("click", run);
+    document.getElementById("copyBtn").addEventListener("click", () => {
+      if (firstCsv) navigator.clipboard.writeText(firstCsv);
+    });
+    run();
+  </script>
+</body>
+</html>
