@@ -36,7 +36,7 @@ def _human(byte_count: int, units: tuple[tuple[str, int], ...]) -> str:
 def convert_bytes(value: float, unit: str = "B") -> dict:
     """Convert ``value`` in ``unit`` into exact bytes plus SI and IEC tables."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError("value must be a number")
+        raise TypeError("value must be a number")
     if not math.isfinite(value) or value < 0:
         raise ValueError("value must be finite and >= 0")
 
