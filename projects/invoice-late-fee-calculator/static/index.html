@@ -1,0 +1,28 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Invoice Late Fee Calculator</title>
+<style>
+:root{--bg:#f1f5f9;--card:#fff;--ink:#0f172a;--mute:#475569;--acc:#0284c7;--line:#cbd5e1}
+@media(prefers-color-scheme:dark){:root{--bg:#0f172a;--card:#1e293b;--ink:#f1f5f9;--mute:#94a3b8;--acc:#38bdf8;--line:#334155}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;padding:24px}
+main{max-width:720px;margin:auto}h1{margin:0 0 8px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+label{display:grid;gap:4px;font-size:.85rem;color:var(--mute);margin-bottom:8px}
+input{padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit}
+button{padding:10px 16px;border:0;border-radius:8px;background:var(--acc);color:#fff;font-weight:600;cursor:pointer}
+.big{font-size:2.2rem;font-weight:700;color:var(--acc)}@media(max-width:600px){.grid{grid-template-columns:1fr}}
+</style></head><body><main><h1>Invoice Late Fee Calculator</h1><div class="grid">
+<div class="card"><label>Amount<input id="amt" type="number" value="1000"></label>
+<label>Due date<input id="due" type="date" value="2026-11-01"></label>
+<label>Today<input id="tod" type="date" value="2026-12-01"></label>
+<label>Flat fee<input id="fee" type="number" value="25"></label>
+<label>Annual rate %<input id="rate" type="number" value="12"></label>
+<label>Grace days<input id="grace" type="number" value="5"></label>
+<button type="button" id="go">Calculate</button></div>
+<div class="card" id="out" aria-live="polite"></div></div></main>
+<script>
+const $=i=>document.getElementById(i);
+async function go(){try{const r=await fetch("/api/late-fee",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({amount:+$("amt").value,due_date:$("due").value,today:$("tod").value,flat_fee:+$("fee").value,annual_rate_pct:+$("rate").value,grace_days:+$("grace").value})});
+const j=await r.json();if(!r.ok){$("out").textContent=j.detail||"Invalid input.";return}
+$("out").innerHTML=`<div class="big">$${j.total.toFixed(2)}</div><p>Days late: ${j.days_late}<br>Flat fee: $${j.flat_fee.toFixed(2)}<br>Interest: $${j.interest.toFixed(2)}</p>`}catch{$("out").textContent="Could not calculate late fee."}}
+$("go").onclick=go;go();
+</script></body></html>

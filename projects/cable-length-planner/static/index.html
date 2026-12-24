@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cable Length Planner</title>
+<style>
+:root{--bg:#14532d;--card:#166534;--ink:#fef9c3;--acc:#facc15;--line:#22c55e}
+@media(prefers-color-scheme:light){:root{--bg:#f0fdf4;--card:#fff;--ink:#14532d;--acc:#ca8a04;--line:#bbf7d0}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;padding:24px}
+main{max-width:680px;margin:auto}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:12px}
+button{padding:8px 16px;border:0;border-radius:8px;background:var(--acc);color:#14532d;font-weight:700;cursor:pointer}
+</style></head><body><main><h1>Cable Length Planner</h1>
+<div class="card"><button type="button" id="go">Calculate sample run</button></div>
+<div class="card" id="out" aria-live="polite"></div></main>
+<script>
+async function go(){try{const r=await fetch("/api/plan",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({segments:[{len:12,bends:2},{len:8,bends:1}],slack_pct:10,waste_pct:5,bend_allowance:0.25,spool_len:20})});
+const j=await r.json();if(!r.ok){out.textContent=j.detail||"Error";return}
+out.textContent=`Cut length: ${j.cut_length} m (${j.spool_count} spool(s)) — base ${j.base_length} m + bends ${j.bend_total} m`;}catch{out.textContent="Could not calculate cable length."}}
+go();document.getElementById("go").onclick=go;
+</script></body></html>

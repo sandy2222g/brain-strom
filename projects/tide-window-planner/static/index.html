@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tide Window Planner</title>
+<style>
+:root{--bg:#082f49;--card:#0c4a6e;--ink:#f0f9ff;--acc:#fb7185}
+@media(prefers-color-scheme:light){:root{--bg:#f0f9ff;--card:#fff;--ink:#082f49;--acc:#e11d48}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;padding:24px}
+main{max-width:680px;margin:auto}.card{background:var(--card);border-radius:12px;padding:16px;margin-top:12px}
+</style></head><body><main><h1>Tide Window Planner</h1><div class="card" id="out" aria-live="polite"></div></main>
+<script>
+(async()=>{try{const r=await fetch("/api/window",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({points:[{time:0,height:0.5},{time:6,height:2.4},{time:12,height:0.4}],min_depth:1.5})});
+const j=await r.json();if(!r.ok){out.textContent=j.detail||"Error";return}
+out.textContent="Safe launch windows: "+j.windows.map(w=>`${w.start}h - ${w.end}h`).join(", ");}catch{out.textContent="Could not compute tide windows."}})();
+</script></body></html>

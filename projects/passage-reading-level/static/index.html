@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Passage Reading Level</title>
+<style>
+:root{--bg:#f8fafc;--card:#fff;--ink:#0f172a;--acc:#3730a3;--line:#cbd5e1}
+@media(prefers-color-scheme:dark){:root{--bg:#0f172a;--card:#1e293b;--ink:#f8fafc;--acc:#818cf8;--line:#334155}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;padding:24px}
+main{max-width:720px;margin:auto}textarea{width:100%;height:120px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit}
+button{margin-top:8px;padding:8px 16px;border:0;border-radius:8px;background:var(--acc);color:#fff;font-weight:600;cursor:pointer}
+</style></head><body><main><h1>Passage Reading Level</h1>
+<textarea id="t">The cat sat on the mat. Reading simple sentences is easy and enjoyable.</textarea>
+<button type="button" id="go">Analyze</button><p id="out" aria-live="polite"></p></main>
+<script>
+async function go(){try{const r=await fetch("/api/readability",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:t.value})});
+const j=await r.json();if(!r.ok){out.textContent=j.detail||"Error";return}
+out.textContent=`Flesch: ${j.flesch} | FK Grade: ${j.fk_grade} (${j.words} words, ${j.sentences} sentences)`;}catch{out.textContent="Could not analyze text."}}
+go();document.getElementById("go").onclick=go;
+</script></body></html>

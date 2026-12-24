@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stock Sizes Cutlist</title>
+<style>
+:root{--bg:#1e3a5f;--card:#274c77;--ink:#f8fafc;--acc:#cbd5e1}
+@media(prefers-color-scheme:light){:root{--bg:#f1f5f9;--card:#fff;--ink:#1e3a5f;--acc:#334155}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;padding:24px}
+main{max-width:680px;margin:auto}
+</style></head><body><main><h1>Stock Sizes Cutlist</h1><div id="out" aria-live="polite"></div></main>
+<script>
+(async()=>{try{const r=await fetch("/api/pack",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({stock_lengths:[2400,3000],cuts:[1200,900,800,700,600],kerf:3})});
+const j=await r.json();if(!r.ok){out.textContent=j.detail||"Error";return}
+out.textContent=`Boards needed: ${j.boards} (total waste: ${j.total_waste} mm)`;}catch{out.textContent="Could not pack cutlist."}})();
+</script></body></html>
