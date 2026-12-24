@@ -74,3 +74,20 @@ def test_api():
 def test_api_errors():
     assert c.post("/plan", json={"exercises": ["x"], "days": 3}).status_code == 422
     assert c.post("/plan", json={"exercises": ALL, "days": 9}).status_code == 422
+
+
+def test_rejects_duplicate_exercises_and_bad_budget():
+    with pytest.raises(PlanError):
+        plan(["Squat", "Squat"], 3, 45)
+    with pytest.raises(PlanError):
+        plan(["Squat"], 3, 0)
+    with pytest.raises(PlanError):
+        plan(["Squat"], 3, True)
+    assert c.post("/plan", json={"exercises": ["Squat", "Squat"], "days": 3}).status_code == 422
+
+
+def test_index_resilience_abort_and_rest_contrast():
+    html = c.get("/").text
+    assert "AbortController" in html
+    assert "if (!res.ok)" in html
+    assert "opacity:.6" not in html

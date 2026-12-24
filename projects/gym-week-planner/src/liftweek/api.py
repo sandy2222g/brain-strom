@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class PlanIn(BaseModel):
-    exercises: list[str] = Field(min_length=1, max_length=30)
+    exercises: list[Annotated[str, Field(min_length=1, max_length=60)]] = Field(min_length=1, max_length=30)
     days: int = Field(default=3, ge=1, le=7)
     minutes_per_day: int = Field(default=45, ge=10, le=180)
 
@@ -31,7 +31,10 @@ def health() -> dict[str, str]:
 
 @app.get("/exercises")
 def exercises() -> list[dict[str, Any]]:
-    return [{"name": e.name, "muscles": list(e.muscles), "minutes": e.minutes} for e in load().values()]
+    try:
+        return [{"name": e.name, "muscles": list(e.muscles), "minutes": e.minutes} for e in load().values()]
+    except (PlanError, OSError) as err:
+        raise HTTPException(status_code=500, detail=str(err)) from err
 
 
 @app.post("/plan")
@@ -44,7 +47,10 @@ def make(body: PlanIn) -> dict[str, Any]:
 
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(ROOT / "static" / "index.html")
+    path = ROOT / "static" / "index.html"
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="UI not found")
+    return FileResponse(path)
 
 
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
