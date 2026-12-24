@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Markdown Heading Outline</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 860px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    textarea { width: 100%; min-height: 170px; font-family: ui-monospace, monospace; padding: 0.7rem; box-sizing: border-box; }
+    .controls { display: flex; gap: 0.7rem; align-items: center; margin: 0.75rem 0; }
+    button { padding: 0.45rem 0.95rem; font-size: 0.95rem; cursor: pointer; }
+    pre { background: #f3f4f6; padding: 0.9rem; border-radius: 6px; overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <h1>Markdown Heading Outline</h1>
+  <textarea id="input"># Project Guide
+
+## Setup
+```bash
+# Not a heading!
+echo hi
+```
+
+## Usage
+### Usage
+### Examples</textarea>
+  <div class="controls">
+    <button id="extractBtn" type="button">Extract Outline</button>
+    <button id="copyBtn" type="button">Copy TOC</button>
+    <span id="meta"></span>
+  </div>
+  <pre id="output" hidden></pre>
+  <script>
+    const meta = document.getElementById("meta");
+    const output = document.getElementById("output");
+
+    async function run() {
+      const res = await fetch("/outline", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ markdown_text: document.getElementById("input").value }),
+      });
+      const data = await res.json();
+      meta.textContent = `${data.count} heading(s)`;
+      output.textContent = data.toc_markdown;
+      output.hidden = false;
+    }
+
+    document.getElementById("extractBtn").addEventListener("click", run);
+    document.getElementById("copyBtn").addEventListener("click", () => {
+      if (output.textContent) navigator.clipboard.writeText(output.textContent);
+    });
+    run();
+  </script>
+</body>
+</html>
