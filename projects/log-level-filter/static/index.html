@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Log Level Filter</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    textarea { width: 100%; min-height: 150px; font-family: ui-monospace, monospace; padding: 0.7rem; box-sizing: border-box; }
+    .controls { display: flex; gap: 0.65rem; flex-wrap: wrap; align-items: center; margin: 0.75rem 0; }
+    input[type="text"], select, button { padding: 0.45rem 0.7rem; font-size: 0.9rem; }
+    button { cursor: pointer; }
+    .badges { display: flex; gap: 0.45rem; flex-wrap: wrap; margin: 0.5rem 0; }
+    .badge { padding: 0.25rem 0.65rem; border-radius: 999px; background: #e5e7eb; font-size: 0.82rem; }
+    ul { list-style: none; padding: 0; font-family: ui-monospace, monospace; font-size: 0.85rem; }
+    li { padding: 0.3rem 0.55rem; border-radius: 4px; margin-bottom: 0.25rem; background: #f3f4f6; }
+    .ERROR, .CRITICAL { background: #fee2e2; color: #991b1b; }
+    .WARNING { background: #fef3c7; color: #92400e; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>Log Level Filter</h1>
+  <textarea id="input">2026-12-24 12:00:01 DEBUG connecting to db
+2026-12-24 12:00:02 INFO server started on :8000
+2026-12-24 12:00:03 WARN slow query detected
+2026-12-24 12:00:04 ERROR failed to write cache
+2026-12-24 12:00:05 FATAL out of memory</textarea>
+  <div class="controls">
+    <select id="minLevel">
+      <option value="DEBUG">DEBUG</option>
+      <option value="INFO">INFO</option>
+      <option value="WARNING" selected>WARNING</option>
+      <option value="ERROR">ERROR</option>
+      <option value="CRITICAL">CRITICAL</option>
+    </select>
+    <input id="query" type="text" placeholder="Filter substring..." />
+    <button id="filterBtn" type="button">Filter</button>
+  </div>
+  <div id="error" class="error"></div>
+  <div id="badges" class="badges"></div>
+  <ul id="output"></ul>
+  <script>
+    const error = document.getElementById("error");
+    const badges = document.getElementById("badges");
+    const output = document.getElementById("output");
+
+    async function run() {
+      error.textContent = "";
+      badges.innerHTML = "";
+      output.innerHTML = "";
+      const res = await fetch("/filter", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: document.getElementById("input").value,
+          min_level: document.getElementById("minLevel").value,
+          query: document.getElementById("query").value,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Filter failed";
+        return;
+      }
+      badges.innerHTML = `<span class="badge">Matched: ${data.matched_count}/${data.total_lines}</span>`;
+      for (const [k, v] of Object.entries(data.counts)) {
+        badges.innerHTML += `<span class="badge">${k}: ${v}</span>`;
+      }
+      for (const item of data.lines) {
+        const li = document.createElement("li");
+        li.className = item.level;
+        li.textContent = `${item.line_no}: ${item.text}`;
+        output.appendChild(li);
+      }
+    }
+
+    document.getElementById("filterBtn").addEventListener("click", run);
+    run();
+  </script>
+</body>
+</html>
