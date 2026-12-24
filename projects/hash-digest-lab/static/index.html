@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Hash Digest Lab</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 860px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    textarea { width: 100%; min-height: 110px; font-family: ui-monospace, monospace; padding: 0.7rem; box-sizing: border-box; }
+    input[type="text"] { flex: 1; font-family: ui-monospace, monospace; padding: 0.45rem 0.6rem; }
+    .row { display: flex; gap: 0.6rem; align-items: center; margin: 0.75rem 0; }
+    button, select { padding: 0.45rem 0.9rem; font-size: 0.95rem; cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; margin: 0.75rem 0; font-family: ui-monospace, monospace; font-size: 0.85rem; }
+    th, td { border: 1px solid #d1d5db; padding: 0.45rem 0.6rem; text-align: left; word-break: break-all; }
+    th { background: #f3f4f6; width: 95px; }
+    .ok { color: #166534; font-weight: 700; }
+    .bad { color: #991b1b; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <h1>Hash Digest Lab</h1>
+  <textarea id="input">hello</textarea>
+  <div class="row">
+    <button id="computeBtn" type="button">Compute Digests</button>
+    <span id="meta"></span>
+  </div>
+  <table id="digestTable" hidden>
+    <tbody id="digestBody"></tbody>
+  </table>
+  <h2>Verify Digest</h2>
+  <div class="row">
+    <select id="algo">
+      <option value="md5">md5</option>
+      <option value="sha1">sha1</option>
+      <option value="sha256" selected>sha256</option>
+      <option value="sha512">sha512</option>
+      <option value="blake2b">blake2b</option>
+    </select>
+    <input id="expected" type="text" placeholder="Paste expected hex digest..." />
+    <button id="verifyBtn" type="button">Verify</button>
+  </div>
+  <div id="verifyResult"></div>
+  <script>
+    document.getElementById("computeBtn").addEventListener("click", async () => {
+      const res = await fetch("/digest", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: document.getElementById("input").value }),
+      });
+      const data = await res.json();
+      document.getElementById("meta").textContent = `${data.input_bytes} bytes`;
+      const body = document.getElementById("digestBody");
+      body.innerHTML = "";
+      for (const [algo, hex] of Object.entries(data.digests)) {
+        const tr = document.createElement("tr");
+        const th = document.createElement("th");
+        th.textContent = algo;
+        const td = document.createElement("td");
+        td.textContent = hex;
+        tr.append(th, td);
+        body.appendChild(tr);
+      }
+      document.getElementById("digestTable").hidden = false;
+    });
+
+    document.getElementById("verifyBtn").addEventListener("click", async () => {
+      const res = await fetch("/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: document.getElementById("input").value,
+          expected_hex: document.getElementById("expected").value,
+          algorithm: document.getElementById("algo").value,
+        }),
+      });
+      const data = await res.json();
+      const out = document.getElementById("verifyResult");
+      if (!res.ok) {
+        out.className = "bad";
+        out.textContent = data.detail || "Verification failed";
+        return;
+      }
+      out.className = data.matched ? "ok" : "bad";
+      out.textContent = data.matched ? `MATCH (${data.algorithm})` : `MISMATCH (${data.algorithm})`;
+    });
+  </script>
+</body>
+</html>
