@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
@@ -17,7 +17,7 @@ STORE = load()
 
 
 class RouteIn(BaseModel):
-    items: list[str] = Field(min_length=1, max_length=40)
+    items: list[Annotated[str, Field(min_length=1, max_length=60)]] = Field(min_length=1, max_length=40)
 
 
 app = FastAPI(title="Grocery Aisle Route", version="1.0.0")
@@ -56,7 +56,10 @@ def route(body: RouteIn) -> dict[str, Any]:
 
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(ROOT / "static" / "index.html")
+    path = ROOT / "static" / "index.html"
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="UI not found")
+    return FileResponse(path)
 
 
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")

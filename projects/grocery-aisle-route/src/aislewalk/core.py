@@ -40,14 +40,17 @@ class Store:
 
 
 def load(path: Path = DATA) -> Store:
-    raw = json.loads(path.read_text())
-    return Store(
-        raw["aisles"],
-        raw["depth"],
-        raw["aisle_gap"],
-        raw["aisle_names"],
-        {k: tuple(v) for k, v in raw["items"].items()},
-    )
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        return Store(
+            raw["aisles"],
+            raw["depth"],
+            raw["aisle_gap"],
+            raw["aisle_names"],
+            {k: tuple(v) for k, v in raw["items"].items()},
+        )
+    except (OSError, json.JSONDecodeError, KeyError, TypeError) as err:
+        raise RouteError(f"could not load store data: {err}") from err
 
 
 def dist(store: Store, a: tuple[int, int], b: tuple[int, int]) -> int:
@@ -76,6 +79,8 @@ def check_items(store: Store, items: list[str]) -> list[str]:
 
 def exact_order(store: Store, items: list[str]) -> list[str]:
     """Held-Karp: O(n^2 * 2^n) shortest path from entrance through all items to checkout."""
+    if not items:
+        raise RouteError("shopping list is empty")
     n = len(items)
     pts = [store.items[i] for i in items]
     d = [[dist(store, pts[i], pts[j]) for j in range(n)] for i in range(n)]
