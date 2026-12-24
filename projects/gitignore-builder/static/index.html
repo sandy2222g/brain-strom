@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Gitignore Builder</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 820px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    .chips { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 0.75rem 0; }
+    .chip { padding: 0.35rem 0.8rem; border-radius: 999px; border: 1px solid #d1d5db; background: #fff; cursor: pointer; font-size: 0.9rem; }
+    .chip.on { background: #1d4ed8; color: #fff; border-color: #1d4ed8; }
+    textarea { width: 100%; min-height: 80px; font-family: ui-monospace, monospace; padding: 0.65rem; box-sizing: border-box; }
+    .controls { display: flex; gap: 0.7rem; align-items: center; margin: 0.75rem 0; }
+    button { padding: 0.45rem 0.95rem; font-size: 0.95rem; cursor: pointer; }
+    pre { background: #f3f4f6; padding: 0.9rem; border-radius: 6px; overflow-x: auto; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>Gitignore Builder</h1>
+  <div id="chips" class="chips"></div>
+  <label for="extra"><strong>Extra custom rules (one per line)</strong></label>
+  <textarea id="extra" placeholder="*.log&#10;secrets/"></textarea>
+  <div class="controls">
+    <button id="buildBtn" type="button">Build .gitignore</button>
+    <button id="copyBtn" type="button">Copy</button>
+    <span id="meta"></span>
+  </div>
+  <div id="error" class="error"></div>
+  <pre id="output" hidden></pre>
+  <script>
+    const selected = new Set(["python", "vscode"]);
+    const chips = document.getElementById("chips");
+    const error = document.getElementById("error");
+    const meta = document.getElementById("meta");
+    const output = document.getElementById("output");
+
+    async function loadTemplates() {
+      const res = await fetch("/templates");
+      const data = await res.json();
+      for (const name of data.templates) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = selected.has(name) ? "chip on" : "chip";
+        btn.textContent = name;
+        btn.addEventListener("click", () => {
+          if (selected.has(name)) {
+            selected.delete(name);
+            btn.classList.remove("on");
+          } else {
+            selected.add(name);
+            btn.classList.add("on");
+          }
+        });
+        chips.appendChild(btn);
+      }
+      build();
+    }
+
+    async function build() {
+      error.textContent = "";
+      meta.textContent = "";
+      output.hidden = true;
+      const res = await fetch("/build", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          templates: Array.from(selected),
+          extra_text: document.getElementById("extra").value,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Build failed";
+        return;
+      }
+      meta.textContent = `${data.rule_count} rules`;
+      output.textContent = data.content;
+      output.hidden = false;
+    }
+
+    document.getElementById("buildBtn").addEventListener("click", build);
+    document.getElementById("copyBtn").addEventListener("click", () => {
+      if (output.textContent) navigator.clipboard.writeText(output.textContent);
+    });
+    loadTemplates();
+  </script>
+</body>
+</html>
