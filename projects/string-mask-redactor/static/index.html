@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>String Mask Redactor</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 820px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    textarea { width: 100%; min-height: 140px; font-family: ui-monospace, monospace; padding: 0.7rem; box-sizing: border-box; }
+    .controls { display: flex; gap: 0.85rem; flex-wrap: wrap; align-items: center; margin: 0.75rem 0; }
+    button { padding: 0.45rem 0.95rem; font-size: 0.95rem; cursor: pointer; }
+    pre { background: #f3f4f6; padding: 0.9rem; border-radius: 6px; overflow-x: auto; min-height: 4rem; }
+  </style>
+</head>
+<body>
+  <h1>String Mask Redactor</h1>
+  <textarea id="input">User alice@example.com logged in from 192.168.1.42 using Bearer eyJhbGciOiJIUzI1NiJ9.abc</textarea>
+  <div class="controls">
+    <label><input id="emails" type="checkbox" checked /> Emails</label>
+    <label><input id="ips" type="checkbox" checked /> IPv4</label>
+    <label><input id="tokens" type="checkbox" checked /> Tokens</label>
+    <button id="redactBtn" type="button">Redact</button>
+    <button id="copyBtn" type="button">Copy Output</button>
+    <span id="meta"></span>
+  </div>
+  <pre id="output" hidden></pre>
+  <script>
+    const output = document.getElementById("output");
+    const meta = document.getElementById("meta");
+
+    async function run() {
+      const res = await fetch("/redact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: document.getElementById("input").value,
+          mask_emails: document.getElementById("emails").checked,
+          mask_ips: document.getElementById("ips").checked,
+          mask_tokens: document.getElementById("tokens").checked,
+        }),
+      });
+      const data = await res.json();
+      meta.textContent = `${data.total_redactions} redaction(s) (emails: ${data.counts.emails}, ips: ${data.counts.ips}, tokens: ${data.counts.tokens})`;
+      output.textContent = data.redacted;
+      output.hidden = false;
+    }
+
+    document.getElementById("redactBtn").addEventListener("click", run);
+    document.getElementById("copyBtn").addEventListener("click", () => {
+      if (output.textContent) navigator.clipboard.writeText(output.textContent);
+    });
+    run();
+  </script>
+</body>
+</html>
