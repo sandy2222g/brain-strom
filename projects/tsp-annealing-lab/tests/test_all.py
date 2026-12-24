@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from fastapi.testclient import TestClient
-
 from tsp_annealing_lab.api import app
 from tsp_annealing_lab.core import PRESETS, solve_tsp
 
