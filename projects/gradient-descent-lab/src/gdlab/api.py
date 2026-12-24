@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from functools import lru_cache
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
@@ -36,11 +37,19 @@ def run(lr: float = 0.03, steps: int = 400, scale: bool = False) -> dict[str, ob
             "best_loss": round(mse(XS, YS, W0, B0), 4)}
 
 
+@lru_cache(maxsize=1)
+def _cached_experiment() -> list[dict[str, object]]:
+    return experiment(XS, YS, LRS)
+
+
 @app.get("/experiment")
 def table() -> dict[str, object]:
-    return {"rows": experiment(XS, YS, LRS)}
+    return {"rows": _cached_experiment()}
 
 
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(STATIC / "index.html")
+    path = STATIC / "index.html"
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="UI not found")
+    return FileResponse(path)

@@ -23,6 +23,8 @@ def mse(xs: list[float], ys: list[float], w: float, b: float) -> float:
 
 def closed_form(xs: list[float], ys: list[float]) -> tuple[float, float]:
     """The exact least-squares line: the answer gradient descent is trying to reach."""
+    if not xs or len(xs) != len(ys):
+        raise GDError("xs and ys must be non-empty and the same length")
     n = len(xs)
     mx, my = sum(xs) / n, sum(ys) / n
     var = sum((x - mx) ** 2 for x in xs)
@@ -42,8 +44,10 @@ class Run:
 
 
 def descend(xs: list[float], ys: list[float], lr: float, steps: int = 400, scale: bool = False) -> Run:
-    if lr <= 0 or not 1 <= steps <= 5000:
-        raise GDError("lr must be positive and steps 1-5000")
+    if isinstance(lr, bool) or not math.isfinite(lr) or lr <= 0:
+        raise GDError("lr must be a finite positive number")
+    if isinstance(steps, bool) or not 1 <= steps <= 5000:
+        raise GDError("steps must be 1-5000")
     n = len(xs)
     mean, sd = (sum(xs) / n, math.sqrt(sum((x - sum(xs) / n) ** 2 for x in xs) / n)) if scale else (0.0, 1.0)
     z = [(x - mean) / sd for x in xs]
