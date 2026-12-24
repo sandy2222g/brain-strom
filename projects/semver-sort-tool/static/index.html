@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SemVer Sort Tool</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    textarea { width: 100%; min-height: 150px; font-family: ui-monospace, monospace; padding: 0.7rem; box-sizing: border-box; }
+    .controls { display: flex; gap: 0.9rem; align-items: center; margin: 0.75rem 0; }
+    button { padding: 0.45rem 0.95rem; font-size: 0.95rem; cursor: pointer; }
+    .badges { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 0.5rem 0; }
+    .badge { padding: 0.25rem 0.65rem; border-radius: 999px; background: #e5e7eb; font-size: 0.85rem; }
+    pre { background: #f3f4f6; padding: 0.9rem; border-radius: 6px; overflow-x: auto; }
+    .warn { color: #92400e; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>SemVer Sort Tool</h1>
+  <textarea id="input">1.10.0
+1.2.0
+1.0.0-alpha.2
+1.0.0-alpha.1
+1.0.0
+v2.0.0
+invalid-ver</textarea>
+  <div class="controls">
+    <label><input id="desc" type="checkbox" /> Descending</label>
+    <label><input id="uniq" type="checkbox" checked /> Unique</label>
+    <button id="sortBtn" type="button">Sort</button>
+  </div>
+  <div id="badges" class="badges"></div>
+  <div id="invalid" class="warn"></div>
+  <pre id="output" hidden></pre>
+  <script>
+    async function run() {
+      const res = await fetch("/sort", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: document.getElementById("input").value,
+          descending: document.getElementById("desc").checked,
+          unique: document.getElementById("uniq").checked,
+        }),
+      });
+      const data = await res.json();
+      document.getElementById("badges").innerHTML =
+        `<span class="badge">Count: ${data.count}</span>` +
+        `<span class="badge">Oldest: ${data.oldest ?? "-"}</span>` +
+        `<span class="badge">Latest: ${data.latest ?? "-"}</span>`;
+      document.getElementById("invalid").textContent = data.invalid.length
+        ? `Invalid ignored: ${data.invalid.join(", ")}`
+        : "";
+      const out = document.getElementById("output");
+      out.textContent = data.sorted.join("\n");
+      out.hidden = false;
+    }
+
+    document.getElementById("sortBtn").addEventListener("click", run);
+    run();
+  </script>
+</body>
+</html>
