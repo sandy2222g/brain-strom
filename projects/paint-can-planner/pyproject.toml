@@ -1,5 +1,5 @@
 [project]
-name = "transit-pass-chooser"
+name = "paint-can-planner"
 version = "1.0.0"
 description = "Cheapest combination of paint tins for a room-painting job"
 requires-python = ">=3.10"

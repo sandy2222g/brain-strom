@@ -1,5 +1,5 @@
 [project]
-name = "transit-pass-chooser"
+name = "plank-cutting-planner"
 version = "1.0.0"
 description = "Cut a plank into pieces for maximum sale value using rod-cutting DP"
 requires-python = ">=3.10"

@@ -19,7 +19,7 @@ class TextError(ValueError):
 
 
 def load_swaps(path: Path = DATA) -> dict[str, str]:
-    return json.loads(path.read_text())["swaps"]
+    return json.loads(path.read_text(encoding="utf-8"))["swaps"]
 
 
 def sentences(text: str) -> list[str]:
