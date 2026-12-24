@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>UUID Inspector</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 780px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    .row { display: flex; gap: 0.6rem; align-items: center; margin-bottom: 0.75rem; }
+    input[type="text"] { flex: 1; padding: 0.45rem 0.6rem; font-family: ui-monospace, monospace; }
+    input[type="number"] { width: 80px; padding: 0.45rem 0.6rem; }
+    button { padding: 0.45rem 0.95rem; font-size: 0.95rem; cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; margin: 0.75rem 0; font-family: ui-monospace, monospace; font-size: 0.9rem; }
+    th, td { border: 1px solid #d1d5db; padding: 0.45rem 0.6rem; text-align: left; word-break: break-all; }
+    th { background: #f3f4f6; width: 130px; }
+    pre { background: #f3f4f6; padding: 0.8rem; border-radius: 6px; overflow-x: auto; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>UUID Inspector</h1>
+  <div class="row">
+    <input id="uuidInput" type="text" value="550e8400-e29b-41d4-a716-446655440000" />
+    <button id="inspectBtn" type="button">Inspect</button>
+  </div>
+  <div id="error" class="error"></div>
+  <table id="resultTable" hidden>
+    <tbody id="resultBody"></tbody>
+  </table>
+  <h2>Generate UUIDv4 Batch</h2>
+  <div class="row">
+    <label for="count">Count:</label>
+    <input id="count" type="number" min="1" max="100" value="5" />
+    <button id="genBtn" type="button">Generate</button>
+  </div>
+  <pre id="genOutput"></pre>
+  <script>
+    const error = document.getElementById("error");
+    const table = document.getElementById("resultTable");
+    const body = document.getElementById("resultBody");
+
+    document.getElementById("inspectBtn").addEventListener("click", async () => {
+      error.textContent = "";
+      table.hidden = true;
+      const res = await fetch("/inspect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ value: document.getElementById("uuidInput").value }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Invalid UUID";
+        return;
+      }
+      body.innerHTML = "";
+      for (const [k, v] of Object.entries(data)) {
+        const tr = document.createElement("tr");
+        const th = document.createElement("th");
+        th.textContent = k;
+        const td = document.createElement("td");
+        td.textContent = String(v);
+        tr.append(th, td);
+        body.appendChild(tr);
+      }
+      table.hidden = false;
+    });
+
+    document.getElementById("genBtn").addEventListener("click", async () => {
+      error.textContent = "";
+      const count = Number(document.getElementById("count").value);
+      const res = await fetch(`/generate?count=${encodeURIComponent(count)}`);
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Invalid count";
+        return;
+      }
+      document.getElementById("genOutput").textContent = data.uuids.join("\n");
+    });
+  </script>
+</body>
+</html>
