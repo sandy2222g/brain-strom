@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Markdown Table Formatter</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 820px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    textarea { width: 100%; min-height: 150px; font-family: ui-monospace, monospace; padding: 0.75rem; box-sizing: border-box; }
+    .controls { display: flex; gap: 0.75rem; align-items: center; margin: 0.75rem 0; }
+    button, select { padding: 0.45rem 0.9rem; font-size: 0.95rem; cursor: pointer; }
+    pre { background: #f3f4f6; padding: 0.9rem; overflow-x: auto; border-radius: 6px; min-height: 4rem; }
+    .error { color: #b91c1c; font-size: 0.9rem; min-height: 1.2rem; }
+  </style>
+</head>
+<body>
+  <h1>Markdown Table Formatter</h1>
+  <p>Paste CSV, TSV, or pipe-separated rows below and convert them to a GitHub-Flavored Markdown table.</p>
+  <textarea id="input" placeholder="name,role,city&#10;Ada,Engineer,London&#10;Grace,Admiral,New York"></textarea>
+  <div class="controls">
+    <label for="align">Align:</label>
+    <select id="align">
+      <option value="left">Left</option>
+      <option value="center">Center</option>
+      <option value="right">Right</option>
+    </select>
+    <button id="formatBtn" type="button">Format</button>
+    <button id="copyBtn" type="button">Copy</button>
+    <span id="meta"></span>
+  </div>
+  <div id="error" class="error"></div>
+  <pre id="output"></pre>
+  <script>
+    const input = document.getElementById("input");
+    const align = document.getElementById("align");
+    const output = document.getElementById("output");
+    const error = document.getElementById("error");
+    const meta = document.getElementById("meta");
+
+    document.getElementById("formatBtn").addEventListener("click", async () => {
+      error.textContent = "";
+      meta.textContent = "";
+      const res = await fetch("/format", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ raw_text: input.value, align: align.value }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Failed to format table";
+        output.textContent = "";
+        return;
+      }
+      output.textContent = data.markdown;
+      meta.textContent = `${data.rows} rows x ${data.cols} cols`;
+    });
+
+    document.getElementById("copyBtn").addEventListener("click", async () => {
+      if (output.textContent) {
+        await navigator.clipboard.writeText(output.textContent);
+      }
+    });
+  </script>
+</body>
+</html>
