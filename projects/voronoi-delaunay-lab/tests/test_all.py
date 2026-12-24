@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from fastapi.testclient import TestClient
-
 from voronoi_delaunay_lab.api import app
 from voronoi_delaunay_lab.core import PRESETS, compute_delaunay_voronoi, in_circumcircle
 
