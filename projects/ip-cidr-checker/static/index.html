@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>IP CIDR Checker</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    label { display: block; font-weight: 600; font-size: 0.9rem; margin: 0.75rem 0 0.25rem; }
+    input[type="text"], textarea { width: 100%; font-family: ui-monospace, monospace; padding: 0.55rem 0.7rem; box-sizing: border-box; }
+    textarea { min-height: 130px; }
+    button { margin: 0.75rem 0; padding: 0.45rem 0.95rem; font-size: 0.95rem; cursor: pointer; }
+    .ok { display: inline-block; padding: 0.25rem 0.65rem; border-radius: 999px; background: #dcfce7; color: #166534; font-weight: 600; }
+    .no { display: inline-block; padding: 0.25rem 0.65rem; border-radius: 999px; background: #fee2e2; color: #991b1b; font-weight: 600; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+    .warn { color: #92400e; font-size: 0.9rem; }
+    ul { font-family: ui-monospace, monospace; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>IP CIDR Checker</h1>
+  <label for="ipInput">IP Address (IPv4 or IPv6)</label>
+  <input id="ipInput" type="text" value="192.168.1.42" />
+  <label for="cidrsInput">CIDR Blocks (one per line or comma-separated)</label>
+  <textarea id="cidrsInput">10.0.0.0/8
+192.168.1.0/24
+2001:db8::/32</textarea>
+  <button id="checkBtn" type="button">Check</button>
+  <div id="error" class="error"></div>
+  <div id="status"></div>
+  <ul id="matches"></ul>
+  <div id="invalid" class="warn"></div>
+  <script>
+    const error = document.getElementById("error");
+    const status = document.getElementById("status");
+    const matches = document.getElementById("matches");
+    const invalid = document.getElementById("invalid");
+
+    document.getElementById("checkBtn").addEventListener("click", async () => {
+      error.textContent = "";
+      status.innerHTML = "";
+      matches.innerHTML = "";
+      invalid.textContent = "";
+      const res = await fetch("/check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ip: document.getElementById("ipInput").value,
+          cidrs_text: document.getElementById("cidrsInput").value,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Invalid input";
+        return;
+      }
+      status.innerHTML = data.matched
+        ? `<span class="ok">Matched (IPv${data.version})</span>`
+        : `<span class="no">No Match (IPv${data.version})</span>`;
+      for (const m of data.matches) {
+        const li = document.createElement("li");
+        li.textContent = m;
+        matches.appendChild(li);
+      }
+      if (data.invalid_cidrs.length) {
+        invalid.textContent = `Invalid CIDRs ignored: ${data.invalid_cidrs.join(", ")}`;
+      }
+    });
+  </script>
+</body>
+</html>
