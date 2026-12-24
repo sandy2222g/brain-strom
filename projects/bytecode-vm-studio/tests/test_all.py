@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import pytest
-from fastapi.testclient import TestClient
-
 from bytecode_vm_studio.api import app
 from bytecode_vm_studio.core import (
     CompileError,
@@ -12,6 +10,7 @@ from bytecode_vm_studio.core import (
     compile_source,
     run_source,
 )
+from fastapi.testclient import TestClient
 
 client = TestClient(app)
 
