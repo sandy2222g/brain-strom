@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Color Contrast Checker</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem; }
+    .picker { display: flex; gap: 0.5rem; align-items: center; }
+    input[type="text"] { padding: 0.45rem 0.6rem; font-family: ui-monospace, monospace; width: 120px; }
+    button { padding: 0.45rem 0.95rem; font-size: 0.95rem; cursor: pointer; }
+    .preview { padding: 1.25rem; border-radius: 8px; border: 1px solid #d1d5db; margin: 1rem 0; }
+    .badges { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.75rem; }
+    .pass { background: #dcfce7; color: #166534; padding: 0.25rem 0.6rem; border-radius: 999px; font-size: 0.85rem; }
+    .fail { background: #fee2e2; color: #991b1b; padding: 0.25rem 0.6rem; border-radius: 999px; font-size: 0.85rem; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>Color Contrast Checker</h1>
+  <div class="row">
+    <div>
+      <label for="fgHex"><strong>Foreground</strong></label>
+      <div class="picker">
+        <input id="fgColor" type="color" value="#1f2937" />
+        <input id="fgHex" type="text" value="#1f2937" />
+      </div>
+    </div>
+    <div>
+      <label for="bgHex"><strong>Background</strong></label>
+      <div class="picker">
+        <input id="bgColor" type="color" value="#ffffff" />
+        <input id="bgHex" type="text" value="#ffffff" />
+      </div>
+    </div>
+  </div>
+  <button id="checkBtn" type="button">Check Contrast</button>
+  <div id="error" class="error"></div>
+  <div id="preview" class="preview">
+    <div style="font-size: 1.4rem; font-weight: 700;">Large Sample Heading</div>
+    <div>Normal body text preview for readability and WCAG contrast verification.</div>
+  </div>
+  <div id="ratio"></div>
+  <div id="badges" class="badges"></div>
+  <script>
+    const fgColor = document.getElementById("fgColor");
+    const bgColor = document.getElementById("bgColor");
+    const fgHex = document.getElementById("fgHex");
+    const bgHex = document.getElementById("bgHex");
+    const preview = document.getElementById("preview");
+    const ratio = document.getElementById("ratio");
+    const badges = document.getElementById("badges");
+    const error = document.getElementById("error");
+
+    fgColor.addEventListener("input", () => { fgHex.value = fgColor.value; check(); });
+    bgColor.addEventListener("input", () => { bgHex.value = bgColor.value; check(); });
+
+    async function check() {
+      error.textContent = "";
+      const res = await fetch("/check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fg: fgHex.value, bg: bgHex.value }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Invalid color";
+        return;
+      }
+      preview.style.color = data.fg;
+      preview.style.backgroundColor = data.bg;
+      ratio.innerHTML = `<strong>Ratio: ${data.ratio}:1</strong>`;
+      badges.innerHTML = "";
+      for (const [label, ok] of [
+        ["AA Normal (4.5:1)", data.aa_normal],
+        ["AA Large (3:1)", data.aa_large],
+        ["AAA Normal (7:1)", data.aaa_normal],
+        ["AAA Large (4.5:1)", data.aaa_large],
+      ]) {
+        const span = document.createElement("span");
+        span.className = ok ? "pass" : "fail";
+        span.textContent = `${label}: ${ok ? "PASS" : "FAIL"}`;
+        badges.appendChild(span);
+      }
+    }
+
+    document.getElementById("checkBtn").addEventListener("click", check);
+    check();
+  </script>
+</body>
+</html>
