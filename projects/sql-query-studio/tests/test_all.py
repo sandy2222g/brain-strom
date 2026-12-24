@@ -1,6 +1,5 @@
 import pytest
 from fastapi.testclient import TestClient
-
 from sqlstudio.api import app
 from sqlstudio.core import SqlError, explain_query, inspect_schema, run_query
 
