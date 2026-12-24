@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-from fastapi.testclient import TestClient
-
 from cpu_pipeline_sim.api import app
 from cpu_pipeline_sim.core import PRESETS, simulate_pipeline
+from fastapi.testclient import TestClient
 
 client = TestClient(app)
 
