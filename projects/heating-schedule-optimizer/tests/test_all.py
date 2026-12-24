@@ -95,3 +95,20 @@ def test_api_validation():
 
 def test_page_shows_error_message_when_plan_fails():
     assert "Could not plan the heating" in c.get("/").text
+
+
+def test_validate_nan_loss_and_simulate_length():
+    with pytest.raises(HeatError):
+        validate(Day(House(float("nan"), 2.0, 3.0, 17.0), [1.0], [0.1], []))
+    with pytest.raises(HeatError):
+        validate(Day(House(1.2, 2.0, 3.0, 17.0), [1.0], [0.1], []))
+    with pytest.raises(HeatError):
+        simulate(D, [False])
+
+
+def test_index_res_ok_contrast_and_dynamic_hours():
+    html = c.get("/").text
+    assert "dr.ok" in html and "pr.ok" in html
+    assert "day.price.length" in html
+    assert "AbortController" in html
+    assert "#1e7a42" in html and "var(--mute)" in html
