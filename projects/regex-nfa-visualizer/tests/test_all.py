@@ -1,6 +1,5 @@
 import pytest
 from fastapi.testclient import TestClient
-
 from regexnfa.api import app
 from regexnfa.core import RegexError, compile_nfa, trace_match
 

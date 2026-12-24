@@ -8,7 +8,6 @@ from typing import Any
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
-
 from regexnfa.core import RegexError, trace_match
 
 ROOT = Path(__file__).resolve().parents[2]
