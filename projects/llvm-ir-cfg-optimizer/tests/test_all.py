@@ -1,6 +1,5 @@
 import pytest
 from fastapi.testclient import TestClient
-
 from llvm_ir_cfg_optimizer.api import PRESETS, app
 from llvm_ir_cfg_optimizer.core import IRError, optimize_ir
 
