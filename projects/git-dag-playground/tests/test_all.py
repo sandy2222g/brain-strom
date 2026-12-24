@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from fastapi.testclient import TestClient
-
 from git_dag_playground.api import app
 from git_dag_playground.core import exec_command, init_repo
 
