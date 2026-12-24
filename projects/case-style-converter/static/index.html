@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Case Style Converter</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 780px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    .row { display: flex; gap: 0.6rem; margin-bottom: 1rem; }
+    input[type="text"] { flex: 1; padding: 0.5rem 0.7rem; font-family: ui-monospace, monospace; font-size: 1rem; }
+    button { padding: 0.45rem 0.9rem; font-size: 0.9rem; cursor: pointer; }
+    .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.75rem; }
+    .card { background: #f3f4f6; border-radius: 8px; padding: 0.75rem; }
+    .label { font-size: 0.8rem; color: #4b5563; margin-bottom: 0.3rem; }
+    .val { font-family: ui-monospace, monospace; word-break: break-all; margin-bottom: 0.4rem; }
+    .error { color: #b91c1c; font-size: 0.9rem; margin-bottom: 0.5rem; }
+  </style>
+</head>
+<body>
+  <h1>Case Style Converter</h1>
+  <div class="row">
+    <input id="input" type="text" value="HTTPServerErrorHandler" />
+    <button id="convertBtn" type="button">Convert</button>
+  </div>
+  <div id="error" class="error"></div>
+  <div id="grid" class="grid"></div>
+  <script>
+    const error = document.getElementById("error");
+    const grid = document.getElementById("grid");
+
+    async function run() {
+      error.textContent = "";
+      grid.innerHTML = "";
+      const res = await fetch("/convert", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: document.getElementById("input").value }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Invalid input";
+        return;
+      }
+      for (const [style, value] of Object.entries(data)) {
+        const card = document.createElement("div");
+        card.className = "card";
+        const label = document.createElement("div");
+        label.className = "label";
+        label.textContent = style;
+        const val = document.createElement("div");
+        val.className = "val";
+        val.textContent = value;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = "Copy";
+        btn.addEventListener("click", () => navigator.clipboard.writeText(value));
+        card.append(label, val, btn);
+        grid.appendChild(card);
+      }
+    }
+
+    document.getElementById("convertBtn").addEventListener("click", run);
+    run();
+  </script>
+</body>
+</html>
