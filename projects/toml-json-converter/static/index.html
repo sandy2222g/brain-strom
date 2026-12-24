@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TOML to JSON Converter</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 820px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    textarea { width: 100%; min-height: 170px; font-family: ui-monospace, monospace; padding: 0.75rem; box-sizing: border-box; }
+    .controls { display: flex; gap: 0.75rem; align-items: center; margin: 0.75rem 0; }
+    button, select { padding: 0.45rem 0.9rem; font-size: 0.95rem; cursor: pointer; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+    pre { background: #f3f4f6; padding: 0.9rem; border-radius: 6px; overflow-x: auto; min-height: 4rem; }
+  </style>
+</head>
+<body>
+  <h1>TOML to JSON Converter</h1>
+  <textarea id="tomlInput">[app]
+name = "demo"
+ports = [8000, 8080]
+released = 2026-12-24</textarea>
+  <div class="controls">
+    <label for="indent">Indent:</label>
+    <select id="indent">
+      <option value="2" selected>2</option>
+      <option value="4">4</option>
+      <option value="0">Compact (0)</option>
+    </select>
+    <button id="convertBtn" type="button">Convert</button>
+    <button id="copyBtn" type="button">Copy JSON</button>
+    <span id="meta"></span>
+  </div>
+  <div id="error" class="error"></div>
+  <pre id="output"></pre>
+  <script>
+    const error = document.getElementById("error");
+    const output = document.getElementById("output");
+    const meta = document.getElementById("meta");
+
+    document.getElementById("convertBtn").addEventListener("click", async () => {
+      error.textContent = "";
+      meta.textContent = "";
+      output.textContent = "";
+      const res = await fetch("/convert", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          toml_text: document.getElementById("tomlInput").value,
+          indent: Number(document.getElementById("indent").value),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Conversion failed";
+        return;
+      }
+      output.textContent = data.json;
+      meta.textContent = `${data.key_count} keys`;
+    });
+
+    document.getElementById("copyBtn").addEventListener("click", async () => {
+      if (output.textContent) {
+        await navigator.clipboard.writeText(output.textContent);
+      }
+    });
+  </script>
+</body>
+</html>
