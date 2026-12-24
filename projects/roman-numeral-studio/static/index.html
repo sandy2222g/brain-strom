@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Roman Numeral Studio</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 680px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    .row { display: flex; gap: 0.6rem; align-items: center; margin-bottom: 0.75rem; }
+    input[type="text"] { flex: 1; padding: 0.5rem 0.7rem; font-family: ui-monospace, monospace; font-size: 1rem; }
+    select, button { padding: 0.45rem 0.9rem; font-size: 0.95rem; cursor: pointer; }
+    .result { background: #f3f4f6; border-radius: 8px; padding: 1.25rem; font-family: ui-monospace, monospace; font-size: 1.6rem; font-weight: 700; text-align: center; margin-top: 1rem; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>Roman Numeral Studio</h1>
+  <div class="row">
+    <select id="mode">
+      <option value="to_roman" selected>Integer -&gt; Roman</option>
+      <option value="to_int">Roman -&gt; Integer</option>
+    </select>
+    <input id="valueInput" type="text" value="2026" />
+    <button id="convertBtn" type="button">Convert</button>
+    <button id="copyBtn" type="button">Copy</button>
+  </div>
+  <div id="error" class="error"></div>
+  <div id="result" class="result">MMXXVI</div>
+  <script>
+    const error = document.getElementById("error");
+    const result = document.getElementById("result");
+
+    async function run() {
+      error.textContent = "";
+      const res = await fetch("/convert", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          value: document.getElementById("valueInput").value,
+          mode: document.getElementById("mode").value,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Conversion failed";
+        result.textContent = "";
+        return;
+      }
+      result.textContent = String(data.output);
+    }
+
+    document.getElementById("convertBtn").addEventListener("click", run);
+    document.getElementById("copyBtn").addEventListener("click", () => {
+      if (result.textContent) navigator.clipboard.writeText(result.textContent);
+    });
+  </script>
+</body>
+</html>
