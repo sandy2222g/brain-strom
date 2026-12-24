@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import math
 
-from fastapi.testclient import TestClient
-
 from boids_flocking_sim.api import app
 from boids_flocking_sim.core import (
     _toroidal_delta,
@@ -14,6 +12,7 @@ from boids_flocking_sim.core import (
     query_neighbors_spatial,
     step_flock,
 )
+from fastapi.testclient import TestClient
 
 client = TestClient(app)
 
