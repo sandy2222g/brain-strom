@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from fastapi.testclient import TestClient
-
 from othello_mcts_arena.api import app
 from othello_mcts_arena.core import (
     PRESETS,
