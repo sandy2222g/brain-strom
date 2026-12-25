@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Markdown Frontmatter Generator</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin-top: 0.65rem; }
+    input[type="text"], input[type="date"], textarea { width: 100%; padding: 0.45rem 0.65rem; box-sizing: border-box; font-family: ui-monospace, monospace; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+    .actions { display: flex; gap: 0.75rem; align-items: center; margin: 0.85rem 0; }
+    button { padding: 0.45rem 0.95rem; font-size: 0.95rem; cursor: pointer; }
+    pre { background: #f3f4f6; padding: 0.9rem; border-radius: 6px; overflow-x: auto; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>Markdown Frontmatter Generator</h1>
+  <label for="title">Title</label>
+  <input id="title" type="text" value="Release Notes: v1.0" />
+  <div class="row">
+    <div><label for="date">Date</label><input id="date" type="date" value="2026-12-25" /></div>
+    <div><label for="author">Author</label><input id="author" type="text" value="Ada Lovelace" /></div>
+  </div>
+  <label for="tags">Tags (comma-separated)</label>
+  <input id="tags" type="text" value="python, fastapi, release" />
+  <label for="desc">Description</label>
+  <textarea id="desc" rows="2">Summary of changes #v1</textarea>
+  <div class="actions">
+    <label style="margin:0;font-weight:400;"><input id="draft" type="checkbox" /> Draft</label>
+    <button id="genBtn" type="button">Generate</button>
+    <button id="copyBtn" type="button">Copy</button>
+  </div>
+  <div id="error" class="error"></div>
+  <pre id="output" hidden></pre>
+  <script>
+    const error = document.getElementById("error");
+    const output = document.getElementById("output");
+
+    async function run() {
+      error.textContent = "";
+      output.hidden = true;
+      const tags = document.getElementById("tags").value.split(",").map((t) => t.trim()).filter(Boolean);
+      const res = await fetch("/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: document.getElementById("title").value,
+          date: document.getElementById("date").value,
+          author: document.getElementById("author").value,
+          tags,
+          draft: document.getElementById("draft").checked,
+          description: document.getElementById("desc").value,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Generation failed";
+        return;
+      }
+      output.textContent = data.frontmatter;
+      output.hidden = false;
+    }
+
+    document.getElementById("genBtn").addEventListener("click", run);
+    document.getElementById("copyBtn").addEventListener("click", () => {
+      if (output.textContent) navigator.clipboard.writeText(output.textContent);
+    });
+    run();
+  </script>
+</body>
+</html>
