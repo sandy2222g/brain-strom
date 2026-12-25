@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>HTTP ETag Checker</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin-top: 0.65rem; }
+    input[type="text"] { width: 100%; padding: 0.5rem 0.7rem; box-sizing: border-box; font-family: ui-monospace, monospace; }
+    .row { display: flex; gap: 0.8rem; align-items: center; margin: 0.85rem 0; }
+    button { padding: 0.45rem 0.95rem; font-size: 0.95rem; cursor: pointer; }
+    .ok { display: inline-block; padding: 0.3rem 0.75rem; border-radius: 999px; background: #dcfce7; color: #166534; font-weight: 700; }
+    .miss { display: inline-block; padding: 0.3rem 0.75rem; border-radius: 999px; background: #dbeafe; color: #1e40af; font-weight: 700; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>HTTP ETag Checker</h1>
+  <label for="cur">Current ETag</label>
+  <input id="cur" type="text" value='W/"abc123"' />
+  <label for="inm">If-None-Match</label>
+  <input id="inm" type="text" value='"xyz", "abc123"' />
+  <div class="row">
+    <label style="margin:0;font-weight:400;"><input id="strong" type="checkbox" /> Strong comparison</label>
+    <button id="checkBtn" type="button">Check</button>
+  </div>
+  <div id="error" class="error"></div>
+  <div id="status"></div>
+  <script>
+    const error = document.getElementById("error");
+    const status = document.getElementById("status");
+
+    async function run() {
+      error.textContent = "";
+      status.innerHTML = "";
+      const res = await fetch("/check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          current_etag: document.getElementById("cur").value,
+          if_none_match: document.getElementById("inm").value,
+          strong: document.getElementById("strong").checked,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Invalid ETag";
+        return;
+      }
+      status.innerHTML = data.matched
+        ? `<span class="ok">304 Not Modified (${data.comparison} match)</span>`
+        : `<span class="miss">200 OK (no ${data.comparison} match)</span>`;
+    }
+
+    document.getElementById("checkBtn").addEventListener("click", run);
+    run();
+  </script>
+</body>
+</html>
