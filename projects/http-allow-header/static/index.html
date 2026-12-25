@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HTTP Allow Header Builder</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    h1 { font-size: 1.5rem; margin-bottom: 0.5rem; }
+    .chips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0; }
+    .chip { padding: 0.35rem 0.7rem; border: 1px solid #cbd5e1; border-radius: 999px; cursor: pointer; background: #fff; font-family: ui-monospace, monospace; }
+    .chip.active { background: #2563eb; color: #fff; border-color: #2563eb; }
+    .controls { display: flex; gap: 0.75rem; margin: 0.75rem 0; }
+    button.action { padding: 0.45rem 0.9rem; border: 1px solid #2563eb; background: #2563eb; color: #fff; border-radius: 6px; cursor: pointer; }
+    button.secondary { background: #fff; color: #2563eb; }
+    .error { color: #b91c1c; font-size: 0.9rem; margin: 0.4rem 0; }
+    pre { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 0.75rem; overflow-x: auto; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>HTTP Allow Header Builder</h1>
+  <div class="chips" id="chips">
+    <button class="chip active" data-m="GET">GET</button>
+    <button class="chip active" data-m="HEAD">HEAD</button>
+    <button class="chip" data-m="POST">POST</button>
+    <button class="chip" data-m="PUT">PUT</button>
+    <button class="chip" data-m="DELETE">DELETE</button>
+    <button class="chip" data-m="CONNECT">CONNECT</button>
+    <button class="chip active" data-m="OPTIONS">OPTIONS</button>
+    <button class="chip" data-m="TRACE">TRACE</button>
+    <button class="chip" data-m="PATCH">PATCH</button>
+  </div>
+  <div class="controls">
+    <button class="action" id="buildBtn">Build Header</button>
+    <button class="action secondary" id="copyBtn">Copy</button>
+  </div>
+  <div id="error" class="error"></div>
+  <pre id="output"></pre>
+  <script>
+    for (const chip of document.querySelectorAll(".chip")) {
+      chip.addEventListener("click", () => chip.classList.toggle("active"));
+    }
+    const errorEl = document.getElementById("error");
+    const outputEl = document.getElementById("output");
+    document.getElementById("buildBtn").addEventListener("click", async () => {
+      errorEl.textContent = "";
+      outputEl.textContent = "";
+      const methods = Array.from(document.querySelectorAll(".chip.active")).map((c) => c.dataset.m);
+      const res = await fetch("/build", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ methods }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        errorEl.textContent = data.detail || "Build failed";
+        return;
+      }
+      outputEl.textContent = "Allow: " + data.header;
+    });
+    document.getElementById("copyBtn").addEventListener("click", async () => {
+      if (outputEl.textContent) {
+        await navigator.clipboard.writeText(outputEl.textContent);
+      }
+    });
+  </script>
+</body>
+</html>
