@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Markdown Code Extractor</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 860px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    textarea { width: 100%; min-height: 170px; font-family: ui-monospace, monospace; padding: 0.7rem; box-sizing: border-box; }
+    .row { display: flex; gap: 0.65rem; flex-wrap: wrap; align-items: center; margin: 0.75rem 0; }
+    input[type="text"] { width: 180px; padding: 0.45rem 0.65rem; font-family: ui-monospace, monospace; }
+    button { padding: 0.45rem 0.95rem; font-size: 0.95rem; cursor: pointer; }
+    .card { background: #f3f4f6; border-radius: 8px; padding: 0.85rem; margin-bottom: 0.75rem; }
+    .head { display: flex; justify-content: space-between; align-items: center; font-size: 0.85rem; color: #4b5563; margin-bottom: 0.4rem; }
+    pre { margin: 0; overflow-x: auto; font-family: ui-monospace, monospace; font-size: 0.88rem; }
+  </style>
+</head>
+<body>
+  <h1>Markdown Code Extractor</h1>
+  <textarea id="input"># Examples
+
+```python
+print("hello")
+```
+
+~~~bash
+echo "world"
+~~~</textarea>
+  <div class="row">
+    <input id="lang" type="text" placeholder="Filter language (e.g. python)" />
+    <button id="extractBtn" type="button">Extract</button>
+    <span id="meta"></span>
+  </div>
+  <div id="output"></div>
+  <script>
+    async function run() {
+      const res = await fetch("/extract", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          markdown_text: document.getElementById("input").value,
+          language: document.getElementById("lang").value,
+        }),
+      });
+      const data = await res.json();
+      document.getElementById("meta").textContent = `${data.count} block(s) · languages: ${data.languages.join(", ") || "none"}`;
+      const out = document.getElementById("output");
+      out.innerHTML = "";
+      for (const b of data.blocks) {
+        const card = document.createElement("div");
+        card.className = "card";
+        const head = document.createElement("div");
+        head.className = "head";
+        const info = document.createElement("span");
+        info.textContent = `#${b.index} · ${b.language} · ${b.lines} line(s) (starts line ${b.start_line})`;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = "Copy";
+        btn.addEventListener("click", () => navigator.clipboard.writeText(b.code));
+        head.append(info, btn);
+        const pre = document.createElement("pre");
+        pre.textContent = b.code;
+        card.append(head, pre);
+        out.appendChild(card);
+      }
+    }
+
+    document.getElementById("extractBtn").addEventListener("click", run);
+    run();
+  </script>
+</body>
+</html>
