@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JSON Keys Filter</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --error: #f87171;
+      --border: #334155;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f1f5f9;
+        --card: #ffffff;
+        --text: #0f172a;
+        --muted: #475569;
+        --accent: #0284c7;
+        --error: #dc2626;
+        --border: #cbd5e1;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 2rem 1rem;
+    }
+    .container { max-width: 780px; margin: 0 auto; }
+    h1 { margin: 0 0 0.25rem; font-size: 1.75rem; }
+    p.sub { margin: 0 0 1.5rem; color: var(--muted); }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.25rem;
+      margin-bottom: 1.25rem;
+    }
+    label { display: block; font-weight: 600; margin: 0.75rem 0 0.35rem; font-size: 0.9rem; }
+    label:first-child { margin-top: 0; }
+    textarea, input[type="text"], select {
+      padding: 0.6rem 0.7rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.9rem;
+    }
+    textarea, input[type="text"] { width: 100%; }
+    textarea { min-height: 120px; }
+    .actions {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+      margin-top: 0.75rem;
+      flex-wrap: wrap;
+    }
+    button {
+      padding: 0.6rem 1rem;
+      border: none;
+      border-radius: 6px;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .meta { color: var(--muted); font-size: 0.9rem; margin-left: auto; }
+    .error { color: var(--error); margin-top: 0.5rem; font-size: 0.9rem; }
+    pre {
+      margin: 0.75rem 0 0;
+      padding: 0.75rem;
+      border-radius: 6px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      overflow-x: auto;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>JSON Keys Filter</h1>
+    <p class="sub">Include or exclude top-level keys from a JSON object.</p>
+
+    <div class="card">
+      <label for="json-input">JSON Object</label>
+      <textarea id="json-input">{"id": 1, "name": "Alice", "email": "a@example.com", "role": "admin"}</textarea>
+      <label for="keys-input">Keys (comma-separated)</label>
+      <input id="keys-input" type="text" value="id, name" />
+      <div class="actions">
+        <select id="mode">
+          <option value="include">Include</option>
+          <option value="exclude">Exclude</option>
+        </select>
+        <button id="filter-btn" type="button">Filter</button>
+        <button id="copy-btn" type="button" class="secondary" hidden>Copy JSON</button>
+        <span id="meta" class="meta"></span>
+      </div>
+      <div id="err" class="error"></div>
+      <pre id="out" hidden></pre>
+    </div>
+  </div>
+
+  <script>
+    const jsonEl = document.getElementById("json-input");
+    const keysEl = document.getElementById("keys-input");
+    const modeEl = document.getElementById("mode");
+    const btn = document.getElementById("filter-btn");
+    const copyBtn = document.getElementById("copy-btn");
+    const metaEl = document.getElementById("meta");
+    const errEl = document.getElementById("err");
+    const outEl = document.getElementById("out");
+    let lastJson = "";
+
+    btn.addEventListener("click", async () => {
+      errEl.textContent = "";
+      metaEl.textContent = "";
+      outEl.hidden = true;
+      copyBtn.hidden = true;
+      let data;
+      try {
+        data = JSON.parse(jsonEl.value);
+      } catch (e) {
+        errEl.textContent = "Invalid JSON: " + e.message;
+        return;
+      }
+      const keys = keysEl.value.split(",").map((k) => k.trim()).filter(Boolean);
+      const res = await fetch("/filter", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ data, keys, mode: modeEl.value }),
+      });
+      const body = await res.json();
+      if (!res.ok) {
+        errEl.textContent = body.detail || "Filter failed.";
+        return;
+      }
+      lastJson = JSON.stringify(body.result, null, 2);
+      outEl.textContent = lastJson;
+      outEl.hidden = false;
+      copyBtn.hidden = false;
+      metaEl.textContent = `Kept ${body.kept}, removed ${body.removed}`;
+    });
+
+    copyBtn.addEventListener("click", async () => {
+      if (!lastJson) return;
+      await navigator.clipboard.writeText(lastJson);
+      copyBtn.textContent = "Copied!";
+      setTimeout(() => { copyBtn.textContent = "Copy JSON"; }, 1200);
+    });
+  </script>
+</body>
+</html>
