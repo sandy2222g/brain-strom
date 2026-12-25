@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HTTP Referrer-Policy Reference</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 920px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    h1 { font-size: 1.5rem; margin-bottom: 0.5rem; }
+    input[type="text"] { width: 100%; max-width: 340px; padding: 0.45rem 0.6rem; border: 1px solid #cbd5e1; border-radius: 6px; margin-bottom: 0.75rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { border: 1px solid #e2e8f0; padding: 0.45rem 0.6rem; text-align: left; }
+    th { background: #f8fafc; }
+    .badge { display: inline-block; padding: 0.1rem 0.45rem; border-radius: 999px; font-size: 0.78rem; }
+    .strict, .high { background: #dcfce7; color: #166534; }
+    .moderate { background: #fef3c7; color: #92400e; }
+    .low { background: #fee2e2; color: #991b1b; }
+  </style>
+</head>
+<body>
+  <h1>HTTP Referrer-Policy Reference</h1>
+  <input type="text" id="filter" placeholder="Filter policies..." />
+  <table>
+    <thead>
+      <tr><th>Policy</th><th>Privacy</th><th>Downgrade</th><th>Cross-origin</th><th>Description</th></tr>
+    </thead>
+    <tbody id="tbody"></tbody>
+  </table>
+  <script>
+    let allPolicies = [];
+    const tbody = document.getElementById("tbody");
+
+    function render(query) {
+      const q = (query || "").trim().toLowerCase();
+      tbody.innerHTML = allPolicies
+        .filter((p) => !q || p.policy.includes(q) || p.description.toLowerCase().includes(q))
+        .map((p) => `<tr><td><code>${p.policy}</code></td><td><span class="badge ${p.privacy_level}">${p.privacy_level}</span></td><td>${p.sends_on_downgrade ? "Yes" : "No"}</td><td>${p.cross_origin}</td><td>${p.description}</td></tr>`)
+        .join("");
+    }
+
+    document.getElementById("filter").addEventListener("input", (e) => render(e.target.value));
+    fetch("/policies").then((r) => r.json()).then((d) => { allPolicies = d.policies; render(""); });
+  </script>
+</body>
+</html>
