@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Palindrome &amp; Anagram Checker</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    .row { display: flex; gap: 0.65rem; flex-wrap: wrap; align-items: center; margin-bottom: 0.75rem; }
+    input[type="text"] { flex: 1; min-width: 180px; padding: 0.45rem 0.65rem; font-size: 0.95rem; }
+    button { padding: 0.45rem 0.95rem; font-size: 0.95rem; cursor: pointer; }
+    .ok { color: #166534; font-weight: 700; }
+    .no { color: #991b1b; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <h1>Palindrome &amp; Anagram Checker</h1>
+  <h2>Palindrome</h2>
+  <div class="row">
+    <input id="palInput" type="text" value="A man, a plan, a canal: Panama" />
+    <button id="palBtn" type="button">Check</button>
+  </div>
+  <div id="palOut"></div>
+
+  <h2>Anagram</h2>
+  <div class="row">
+    <input id="leftInput" type="text" value="Listen" />
+    <input id="rightInput" type="text" value="Silent" />
+    <button id="anaBtn" type="button">Check</button>
+  </div>
+  <div id="anaOut"></div>
+
+  <script>
+    document.getElementById("palBtn").addEventListener("click", async () => {
+      const out = document.getElementById("palOut");
+      const res = await fetch("/palindrome", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: document.getElementById("palInput").value }),
+      });
+      const data = await res.json();
+      if (!res.ok) { out.className = "no"; out.textContent = data.detail; return; }
+      out.className = data.is_palindrome ? "ok" : "no";
+      out.textContent = data.is_palindrome
+        ? `Palindrome! (${data.normalized})`
+        : `Not a palindrome (${data.normalized} vs ${data.reversed})`;
+    });
+
+    document.getElementById("anaBtn").addEventListener("click", async () => {
+      const out = document.getElementById("anaOut");
+      const res = await fetch("/anagram", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          left: document.getElementById("leftInput").value,
+          right: document.getElementById("rightInput").value,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) { out.className = "no"; out.textContent = data.detail; return; }
+      out.className = data.is_anagram ? "ok" : "no";
+      out.textContent = data.is_anagram
+        ? `Anagram! (${data.left_normalized} / ${data.right_normalized})`
+        : `Not an anagram (${data.left_normalized} vs ${data.right_normalized})`;
+    });
+  </script>
+</body>
+</html>
