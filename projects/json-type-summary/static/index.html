@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JSON Type Summary</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --error: #f87171;
+      --border: #334155;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f1f5f9;
+        --card: #ffffff;
+        --text: #0f172a;
+        --muted: #475569;
+        --accent: #0284c7;
+        --error: #dc2626;
+        --border: #cbd5e1;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 2rem 1rem;
+    }
+    .container { max-width: 780px; margin: 0 auto; }
+    h1 { margin: 0 0 0.25rem; font-size: 1.75rem; }
+    p.sub { margin: 0 0 1.5rem; color: var(--muted); }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.25rem;
+      margin-bottom: 1.25rem;
+    }
+    textarea {
+      width: 100%;
+      min-height: 160px;
+      padding: 0.75rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.9rem;
+    }
+    button {
+      margin-top: 0.75rem;
+      padding: 0.6rem 1rem;
+      border: none;
+      border-radius: 6px;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .error { color: var(--error); margin-top: 0.5rem; font-size: 0.9rem; }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+    .stat {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.75rem;
+    }
+    .stat .label { color: var(--muted); font-size: 0.8rem; }
+    .stat .val { font-size: 1.25rem; font-weight: 700; margin-top: 0.2rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td {
+      text-align: left;
+      padding: 0.45rem 0.6rem;
+      border-bottom: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>JSON Type Summary</h1>
+    <p class="sub">Inspect node counts by JSON type, total nodes, and maximum nesting depth.</p>
+
+    <div class="card">
+      <textarea id="json-input">{
+  "name": "demo",
+  "active": true,
+  "count": 3,
+  "score": 9.5,
+  "notes": null,
+  "tags": ["a", "b"]
+}</textarea>
+      <button id="summarize-btn" type="button">Summarize</button>
+      <div id="err" class="error"></div>
+    </div>
+
+    <div id="results" class="card" hidden>
+      <div class="stats">
+        <div class="stat"><div class="label">Root Type</div><div id="root-type" class="val"></div></div>
+        <div class="stat"><div class="label">Max Depth</div><div id="max-depth" class="val"></div></div>
+        <div class="stat"><div class="label">Total Nodes</div><div id="total-nodes" class="val"></div></div>
+      </div>
+      <table>
+        <thead><tr><th>Type</th><th>Count</th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const inputEl = document.getElementById("json-input");
+    const btn = document.getElementById("summarize-btn");
+    const errEl = document.getElementById("err");
+    const resultsEl = document.getElementById("results");
+    const tbodyEl = document.getElementById("tbody");
+
+    btn.addEventListener("click", async () => {
+      errEl.textContent = "";
+      resultsEl.hidden = true;
+      const res = await fetch("/summarize", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ raw_json: inputEl.value }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        errEl.textContent = data.detail || "Invalid JSON.";
+        return;
+      }
+      document.getElementById("root-type").textContent = data.root_type;
+      document.getElementById("max-depth").textContent = data.max_depth;
+      document.getElementById("total-nodes").textContent = data.total_nodes;
+      tbodyEl.innerHTML = "";
+      for (const [type, count] of Object.entries(data.counts)) {
+        const tr = document.createElement("tr");
+        const tdT = document.createElement("td");
+        tdT.textContent = type;
+        const tdC = document.createElement("td");
+        tdC.textContent = count;
+        tr.append(tdT, tdC);
+        tbodyEl.appendChild(tr);
+      }
+      resultsEl.hidden = false;
+    });
+  </script>
+</body>
+</html>
