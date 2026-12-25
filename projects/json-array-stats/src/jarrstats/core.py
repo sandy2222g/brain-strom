@@ -15,7 +15,7 @@ def compute_stats(values: list[Any]) -> dict:
     nums: list[float] = []
     for item in values:
         if isinstance(item, bool) or not isinstance(item, (int, float)):
-            raise ValueError(f"non-numeric value in array: {item!r}")
+            raise TypeError(f"non-numeric value in array: {item!r}")
         if not math.isfinite(item):
             raise ValueError(f"non-finite value in array: {item!r}")
         nums.append(float(item))

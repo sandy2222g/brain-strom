@@ -31,5 +31,5 @@ def index() -> str:
 def stats_endpoint(payload: StatsRequest) -> dict:
     try:
         return compute_stats(payload.values)
-    except ValueError as exc:
+    except (ValueError, TypeError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

@@ -26,11 +26,11 @@ def test_compute_stats_multi_and_single():
 def test_invalid_values_raise():
     with pytest.raises(ValueError):
         compute_stats([])
-    with pytest.raises(ValueError):
+    with pytest.raises(TypeError):
         compute_stats([1, True])
     with pytest.raises(ValueError):
         compute_stats([1, math.nan])
-    with pytest.raises(ValueError):
+    with pytest.raises(TypeError):
         compute_stats([1, "2"])
 
 
