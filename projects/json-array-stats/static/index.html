@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>JSON Array Stats</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 780px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    textarea { width: 100%; min-height: 110px; font-family: ui-monospace, monospace; padding: 0.7rem; box-sizing: border-box; }
+    button { margin: 0.75rem 0; padding: 0.45rem 0.95rem; font-size: 0.95rem; cursor: pointer; }
+    .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.65rem; margin-top: 0.75rem; }
+    .card { background: #f3f4f6; border-radius: 8px; padding: 0.7rem; text-align: center; }
+    .label { font-size: 0.78rem; color: #4b5563; }
+    .val { font-family: ui-monospace, monospace; font-size: 1.2rem; font-weight: 700; margin-top: 0.2rem; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>JSON Array Stats</h1>
+  <textarea id="input">[10, 20, 30, 40, 50]</textarea>
+  <div><button id="calcBtn" type="button">Compute</button></div>
+  <div id="error" class="error"></div>
+  <div id="grid" class="grid"></div>
+  <script>
+    const error = document.getElementById("error");
+    const grid = document.getElementById("grid");
+
+    async function run() {
+      error.textContent = "";
+      grid.innerHTML = "";
+      let parsed;
+      try {
+        parsed = JSON.parse(document.getElementById("input").value);
+      } catch (err) {
+        error.textContent = `Invalid JSON: ${err.message}`;
+        return;
+      }
+      if (!Array.isArray(parsed)) {
+        error.textContent = "Input must be a JSON array";
+        return;
+      }
+      const res = await fetch("/stats", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ values: parsed }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Computation failed";
+        return;
+      }
+      for (const [k, v] of Object.entries(data)) {
+        const card = document.createElement("div");
+        card.className = "card";
+        card.innerHTML = `<div class="label">${k}</div><div class="val">${v}</div>`;
+        grid.appendChild(card);
+      }
+    }
+
+    document.getElementById("calcBtn").addEventListener("click", run);
+    run();
+  </script>
+</body>
+</html>
