@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>HTTP CORS Header Builder</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 780px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin-top: 0.65rem; }
+    input[type="text"], input[type="number"] { width: 100%; padding: 0.45rem 0.65rem; box-sizing: border-box; font-family: ui-monospace, monospace; }
+    .row { display: flex; gap: 0.65rem; flex-wrap: wrap; align-items: center; margin: 0.75rem 0; }
+    button { padding: 0.45rem 0.9rem; font-size: 0.9rem; cursor: pointer; }
+    .chip { border: 1px solid #d1d5db; background: #fff; border-radius: 999px; padding: 0.25rem 0.7rem; font-size: 0.82rem; }
+    .chip.on { background: #1d4ed8; color: #fff; border-color: #1d4ed8; }
+    pre { background: #f3f4f6; padding: 0.9rem; border-radius: 6px; overflow-x: auto; }
+    .warn { color: #92400e; font-size: 0.9rem; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>HTTP CORS Header Builder</h1>
+  <label for="origin">Origin</label>
+  <input id="origin" type="text" value="https://app.example.com" />
+  <label>Methods</label>
+  <div id="methods" class="row"></div>
+  <label for="headers">Allow Headers (comma-separated)</label>
+  <input id="headers" type="text" value="Content-Type, Authorization" />
+  <div class="row">
+    <label style="margin:0;font-weight:400;"><input id="creds" type="checkbox" /> Allow Credentials</label>
+    <label style="margin:0;">Max Age (s): <input id="maxAge" type="number" min="0" value="600" style="width:100px;display:inline-block;" /></label>
+    <button id="buildBtn" type="button">Build</button>
+    <button id="copyBtn" type="button">Copy Headers</button>
+  </div>
+  <div id="error" class="error"></div>
+  <ul id="warnings" class="warn"></ul>
+  <pre id="output" hidden></pre>
+  <script>
+    const allMethods = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
+    const selected = new Set(["GET", "POST", "PUT", "DELETE", "OPTIONS"]);
+    const methodsEl = document.getElementById("methods");
+    for (const m of allMethods) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = selected.has(m) ? "chip on" : "chip";
+      btn.textContent = m;
+      btn.addEventListener("click", () => {
+        if (selected.has(m)) { selected.delete(m); btn.classList.remove("on"); }
+        else { selected.add(m); btn.classList.add("on"); }
+      });
+      methodsEl.appendChild(btn);
+    }
+
+    const error = document.getElementById("error");
+    const warnings = document.getElementById("warnings");
+    const output = document.getElementById("output");
+
+    async function run() {
+      error.textContent = "";
+      warnings.innerHTML = "";
+      output.hidden = true;
+      const headers = document.getElementById("headers").value.split(",").map((h) => h.trim()).filter(Boolean);
+      const res = await fetch("/build", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          origin: document.getElementById("origin").value,
+          methods: Array.from(selected),
+          headers,
+          allow_credentials: document.getElementById("creds").checked,
+          max_age: Number(document.getElementById("maxAge").value),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Build failed";
+        return;
+      }
+      for (const w of data.warnings) {
+        const li = document.createElement("li");
+        li.textContent = w;
+        warnings.appendChild(li);
+      }
+      output.textContent = data.raw;
+      output.hidden = false;
+    }
+
+    document.getElementById("buildBtn").addEventListener("click", run);
+    document.getElementById("copyBtn").addEventListener("click", () => {
+      if (output.textContent) navigator.clipboard.writeText(output.textContent);
+    });
+    run();
+  </script>
+</body>
+</html>
