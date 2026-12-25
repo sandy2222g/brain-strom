@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>HTTP Content Negotiator</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 780px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin-top: 0.65rem; }
+    input[type="text"] { width: 100%; padding: 0.5rem 0.7rem; box-sizing: border-box; font-family: ui-monospace, monospace; }
+    button { margin: 0.75rem 0; padding: 0.45rem 0.95rem; font-size: 0.95rem; cursor: pointer; }
+    .ok { display: inline-block; padding: 0.25rem 0.7rem; border-radius: 999px; background: #dcfce7; color: #166534; font-weight: 700; }
+    .no { display: inline-block; padding: 0.25rem 0.7rem; border-radius: 999px; background: #fee2e2; color: #991b1b; font-weight: 700; }
+    table { width: 100%; border-collapse: collapse; margin-top: 0.75rem; font-family: ui-monospace, monospace; font-size: 0.88rem; }
+    th, td { border: 1px solid #d1d5db; padding: 0.4rem 0.6rem; text-align: left; }
+    th { background: #f3f4f6; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>HTTP Content Negotiator</h1>
+  <label for="accept">Accept Header</label>
+  <input id="accept" type="text" value="text/html, application/json;q=0.9, */*;q=0.1" />
+  <label for="avail">Available Media Types (comma-separated)</label>
+  <input id="avail" type="text" value="application/json, text/plain" />
+  <button id="negBtn" type="button">Negotiate</button>
+  <div id="error" class="error"></div>
+  <div id="status"></div>
+  <table id="table" hidden>
+    <thead><tr><th>Media Range</th><th>q</th></tr></thead>
+    <tbody id="tbody"></tbody>
+  </table>
+  <script>
+    const error = document.getElementById("error");
+    const status = document.getElementById("status");
+    const table = document.getElementById("table");
+    const tbody = document.getElementById("tbody");
+
+    async function run() {
+      error.textContent = "";
+      status.innerHTML = "";
+      tbody.innerHTML = "";
+      table.hidden = true;
+      const available = document.getElementById("avail").value.split(",").map((s) => s.trim()).filter(Boolean);
+      const res = await fetch("/negotiate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          accept_header: document.getElementById("accept").value,
+          available,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Negotiation failed";
+        return;
+      }
+      status.innerHTML = data.selected
+        ? `<span class="ok">Selected: ${data.selected}</span>`
+        : `<span class="no">406 Not Acceptable (no match)</span>`;
+      for (const item of data.parsed_accept) {
+        const tr = document.createElement("tr");
+        const td1 = document.createElement("td");
+        td1.textContent = item.type;
+        const td2 = document.createElement("td");
+        td2.textContent = String(item.q);
+        tr.append(td1, td2);
+        tbody.appendChild(tr);
+      }
+      table.hidden = data.parsed_accept.length === 0;
+    }
+
+    document.getElementById("negBtn").addEventListener("click", run);
+    run();
+  </script>
+</body>
+</html>
