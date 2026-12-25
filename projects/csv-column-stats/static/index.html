@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CSV Column Stats</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 820px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    h1 { font-size: 1.5rem; margin-bottom: 0.5rem; }
+    textarea { width: 100%; min-height: 150px; font-family: ui-monospace, monospace; padding: 0.6rem; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; }
+    .row { display: flex; gap: 0.6rem; margin: 0.75rem 0; align-items: center; }
+    input[type="text"] { flex: 1; padding: 0.45rem 0.6rem; border: 1px solid #cbd5e1; border-radius: 6px; }
+    button { padding: 0.45rem 0.9rem; border: 1px solid #2563eb; background: #2563eb; color: #fff; border-radius: 6px; cursor: pointer; }
+    .error { color: #b91c1c; font-size: 0.9rem; margin: 0.4rem 0; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 0.6rem; margin-top: 0.75rem; }
+    .card { border: 1px solid #e2e8f0; border-radius: 6px; padding: 0.6rem; background: #f8fafc; }
+    .label { font-size: 0.8rem; color: #64748b; }
+    .val { font-size: 1.1rem; font-weight: 600; margin-top: 0.15rem; }
+  </style>
+</head>
+<body>
+  <h1>CSV Column Stats</h1>
+  <textarea id="csv">item,price,category
+apple,1.5,fruit
+banana,0.75,fruit
+carrot,,veg
+pear,2.25,fruit</textarea>
+  <div class="row">
+    <input type="text" id="column" value="price" placeholder="Column name" />
+    <button id="runBtn">Compute</button>
+  </div>
+  <div id="error" class="error"></div>
+  <div id="output"></div>
+  <script>
+    document.getElementById("runBtn").addEventListener("click", async () => {
+      const errorEl = document.getElementById("error");
+      const outputEl = document.getElementById("output");
+      errorEl.textContent = "";
+      outputEl.innerHTML = "";
+      const res = await fetch("/stats", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          csv_text: document.getElementById("csv").value,
+          column: document.getElementById("column").value,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        errorEl.textContent = data.detail || "Request failed";
+        return;
+      }
+      const cards = [
+        ["Non-null", data.non_null],
+        ["Nulls", data.nulls],
+        ["Unique", data.unique],
+      ];
+      if (data.numeric) {
+        cards.push(["Sum", data.sum], ["Mean", data.mean], ["Median", data.median], ["Min", data.min], ["Max", data.max]);
+      }
+      outputEl.innerHTML = `<div class="grid">${cards.map(([l, v]) => `<div class="card"><div class="label">${l}</div><div class="val">${v}</div></div>`).join("")}</div>`;
+    });
+  </script>
+</body>
+</html>
