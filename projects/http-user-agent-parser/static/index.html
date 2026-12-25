@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>HTTP User-Agent Parser</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 820px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    input[type="text"] { width: 100%; padding: 0.55rem 0.7rem; font-family: ui-monospace, monospace; box-sizing: border-box; }
+    .row { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 0.75rem 0; }
+    button { padding: 0.45rem 0.9rem; font-size: 0.9rem; cursor: pointer; }
+    .chip { background: #e5e7eb; border: none; border-radius: 999px; font-size: 0.82rem; }
+    .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.65rem; margin-top: 0.75rem; }
+    .card { background: #f3f4f6; border-radius: 8px; padding: 0.7rem; text-align: center; }
+    .label { font-size: 0.78rem; color: #4b5563; }
+    .val { font-size: 1.1rem; font-weight: 700; margin-top: 0.2rem; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>HTTP User-Agent Parser</h1>
+  <input id="ua" type="text" value="Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36" />
+  <div class="row">
+    <button id="parseBtn" type="button">Parse</button>
+    <button class="chip" type="button" data-ua="Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:121.0) Gecko/20100101 Firefox/121.0">Firefox/Win</button>
+    <button class="chip" type="button" data-ua="Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36">Android</button>
+    <button class="chip" type="button" data-ua="curl/8.4.0">curl</button>
+    <button class="chip" type="button" data-ua="Googlebot/2.1 (+http://www.google.com/bot.html)">Googlebot</button>
+  </div>
+  <div id="error" class="error"></div>
+  <div id="grid" class="grid"></div>
+  <script>
+    const uaEl = document.getElementById("ua");
+    const error = document.getElementById("error");
+    const grid = document.getElementById("grid");
+
+    async function run() {
+      error.textContent = "";
+      grid.innerHTML = "";
+      const res = await fetch("/parse", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ user_agent: uaEl.value }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Invalid User-Agent";
+        return;
+      }
+      for (const [label, val] of [
+        ["Browser", data.browser_version ? `${data.browser} ${data.browser_version}` : data.browser],
+        ["OS", data.os],
+        ["Device", data.device],
+        ["Is Bot", data.is_bot ? "Yes" : "No"],
+      ]) {
+        const card = document.createElement("div");
+        card.className = "card";
+        card.innerHTML = `<div class="label">${label}</div><div class="val">${val}</div>`;
+        grid.appendChild(card);
+      }
+    }
+
+    document.getElementById("parseBtn").addEventListener("click", run);
+    for (const chip of document.querySelectorAll(".chip")) {
+      chip.addEventListener("click", () => { uaEl.value = chip.dataset.ua; run(); });
+    }
+    run();
+  </script>
+</body>
+</html>
