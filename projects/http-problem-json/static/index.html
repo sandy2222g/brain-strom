@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HTTP Problem JSON Builder</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    h1 { font-size: 1.5rem; margin-bottom: 0.5rem; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; margin: 0.75rem 0; }
+    label { display: flex; flex-direction: column; font-size: 0.88rem; gap: 0.2rem; }
+    input { padding: 0.4rem 0.6rem; border: 1px solid #cbd5e1; border-radius: 6px; }
+    .controls { display: flex; gap: 0.75rem; margin: 0.75rem 0; }
+    button { padding: 0.45rem 0.9rem; border: 1px solid #2563eb; background: #2563eb; color: #fff; border-radius: 6px; cursor: pointer; }
+    button.secondary { background: #fff; color: #2563eb; }
+    .error { color: #b91c1c; font-size: 0.9rem; margin: 0.4rem 0; }
+    pre { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 0.75rem; overflow-x: auto; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>HTTP Problem JSON Builder</h1>
+  <div class="grid">
+    <label>Status (400-599) <input type="number" id="status" value="404" min="400" max="599" /></label>
+    <label>Title (optional) <input type="text" id="title" placeholder="Auto from status" /></label>
+    <label>Type URI <input type="text" id="typeUri" value="about:blank" /></label>
+    <label>Instance (optional) <input type="text" id="instance" placeholder="/orders/123" /></label>
+  </div>
+  <label>Detail (optional) <input type="text" id="detail" value="Order 123 was not found." /></label>
+  <div class="controls">
+    <button id="buildBtn">Build</button>
+    <button id="copyBtn" class="secondary">Copy JSON</button>
+  </div>
+  <div id="error" class="error"></div>
+  <pre id="output"></pre>
+  <script>
+    const errorEl = document.getElementById("error");
+    const outputEl = document.getElementById("output");
+    document.getElementById("buildBtn").addEventListener("click", async () => {
+      errorEl.textContent = "";
+      outputEl.textContent = "";
+      const res = await fetch("/build", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          status: Number(document.getElementById("status").value),
+          title: document.getElementById("title").value,
+          detail: document.getElementById("detail").value,
+          type_uri: document.getElementById("typeUri").value,
+          instance: document.getElementById("instance").value,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        errorEl.textContent = data.detail || "Build failed";
+        return;
+      }
+      outputEl.textContent = JSON.stringify(data, null, 2);
+    });
+    document.getElementById("copyBtn").addEventListener("click", async () => {
+      if (outputEl.textContent) {
+        await navigator.clipboard.writeText(outputEl.textContent);
+      }
+    });
+  </script>
+</body>
+</html>
