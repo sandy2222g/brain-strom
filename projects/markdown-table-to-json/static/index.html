@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Markdown Table to JSON</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 820px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    textarea { width: 100%; min-height: 140px; font-family: ui-monospace, monospace; padding: 0.7rem; box-sizing: border-box; }
+    .row { display: flex; gap: 0.65rem; align-items: center; margin: 0.75rem 0; }
+    button { padding: 0.45rem 0.95rem; font-size: 0.95rem; cursor: pointer; }
+    pre { background: #f3f4f6; padding: 0.9rem; border-radius: 6px; overflow-x: auto; min-height: 4rem; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>Markdown Table to JSON</h1>
+  <textarea id="input">| Name  | Role     | Score |
+| :---- | :------: | ----: |
+| Ada   | Engineer | 98    |
+| Grace | Admiral  | 99    |</textarea>
+  <div class="row">
+    <button id="convBtn" type="button">Convert</button>
+    <button id="copyBtn" type="button">Copy JSON</button>
+    <span id="meta"></span>
+  </div>
+  <div id="error" class="error"></div>
+  <pre id="output" hidden></pre>
+  <script>
+    const error = document.getElementById("error");
+    const output = document.getElementById("output");
+    const meta = document.getElementById("meta");
+
+    async function run() {
+      error.textContent = "";
+      output.hidden = true;
+      meta.textContent = "";
+      const res = await fetch("/parse", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ markdown_text: document.getElementById("input").value }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Invalid table";
+        return;
+      }
+      meta.textContent = `${data.row_count} row(s), ${data.headers.length} column(s)`;
+      output.textContent = data.json;
+      output.hidden = false;
+    }
+
+    document.getElementById("convBtn").addEventListener("click", run);
+    document.getElementById("copyBtn").addEventListener("click", () => {
+      if (output.textContent) navigator.clipboard.writeText(output.textContent);
+    });
+    run();
+  </script>
+</body>
+</html>
