@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HTTP Authorization Parser</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 780px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    h1 { font-size: 1.5rem; margin-bottom: 0.5rem; }
+    .presets { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.75rem; }
+    .chip { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; padding: 0.25rem 0.6rem; border-radius: 999px; font-size: 0.8rem; cursor: pointer; }
+    .row { display: flex; gap: 0.6rem; margin-bottom: 0.75rem; }
+    input[type="text"] { flex: 1; padding: 0.45rem 0.6rem; font-family: ui-monospace, monospace; border: 1px solid #cbd5e1; border-radius: 6px; }
+    button { padding: 0.45rem 0.9rem; border: 1px solid #2563eb; background: #2563eb; color: #fff; border-radius: 6px; cursor: pointer; }
+    .badge { display: inline-block; background: #dbeafe; color: #1e40af; padding: 0.15rem 0.55rem; border-radius: 999px; font-size: 0.85rem; }
+    .error { color: #b91c1c; font-size: 0.9rem; margin: 0.4rem 0; }
+    table { width: 100%; border-collapse: collapse; margin-top: 0.75rem; font-size: 0.9rem; }
+    th, td { border: 1px solid #e2e8f0; padding: 0.4rem 0.6rem; text-align: left; }
+    th { background: #f8fafc; }
+  </style>
+</head>
+<body>
+  <h1>HTTP Authorization Parser</h1>
+  <div class="presets">
+    <button class="chip" data-val="Bearer aaa.bbb.ccc">Bearer JWT</button>
+    <button class="chip" data-val="Basic QWxhZGRpbjpvcGVuIHNlc2FtZQ==">Basic Sample</button>
+    <button class="chip" data-val="Authorization: Bearer tok_12345">Prefixed Bearer</button>
+  </div>
+  <div class="row">
+    <input type="text" id="header" value="Bearer aaa.bbb.ccc" />
+    <button id="parseBtn">Parse</button>
+  </div>
+  <div id="error" class="error"></div>
+  <div id="result"></div>
+  <script>
+    const headerEl = document.getElementById("header");
+    const errorEl = document.getElementById("error");
+    const resultEl = document.getElementById("result");
+
+    for (const chip of document.querySelectorAll(".chip")) {
+      chip.addEventListener("click", () => { headerEl.value = chip.dataset.val; });
+    }
+
+    document.getElementById("parseBtn").addEventListener("click", async () => {
+      errorEl.textContent = "";
+      resultEl.innerHTML = "";
+      const res = await fetch("/parse", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ header: headerEl.value }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        errorEl.textContent = data.detail || "Parse failed";
+        return;
+      }
+      const rows = Object.entries(data.details).map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join("");
+      resultEl.innerHTML = `<p><span class="badge">${data.scheme}</span> &nbsp; Token length: <strong>${data.token_length}</strong></p><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody>${rows}</tbody></table>`;
+    });
+  </script>
+</body>
+</html>
