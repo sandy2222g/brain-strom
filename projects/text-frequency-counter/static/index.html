@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Text Frequency Counter</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 860px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    textarea { width: 100%; min-height: 140px; padding: 0.7rem; box-sizing: border-box; font-size: 0.95rem; }
+    .controls { display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center; margin: 0.75rem 0; }
+    input[type="number"] { width: 70px; padding: 0.4rem 0.5rem; }
+    button { padding: 0.45rem 0.95rem; font-size: 0.95rem; cursor: pointer; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 0.75rem; }
+    table { width: 100%; border-collapse: collapse; font-family: ui-monospace, monospace; font-size: 0.88rem; }
+    th, td { border: 1px solid #d1d5db; padding: 0.4rem 0.6rem; text-align: left; }
+    th { background: #f3f4f6; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>Text Frequency Counter</h1>
+  <textarea id="input">the quick brown fox jumps over the lazy dog and the quick fox runs fast</textarea>
+  <div class="controls">
+    <label for="topN">Top N:</label>
+    <input id="topN" type="number" min="1" max="100" value="10" />
+    <label><input id="stop" type="checkbox" /> Ignore stopwords</label>
+    <button id="runBtn" type="button">Analyze</button>
+    <span id="meta"></span>
+  </div>
+  <div id="error" class="error"></div>
+  <div class="grid" id="grid" hidden>
+    <div><h3>Words</h3><table><thead><tr><th>Token</th><th>Count</th><th>%</th></tr></thead><tbody id="wordsBody"></tbody></table></div>
+    <div><h3>Bigrams</h3><table><thead><tr><th>Bigram</th><th>Count</th></tr></thead><tbody id="bigramsBody"></tbody></table></div>
+  </div>
+  <script>
+    const error = document.getElementById("error");
+    const meta = document.getElementById("meta");
+    const grid = document.getElementById("grid");
+
+    async function run() {
+      error.textContent = "";
+      meta.textContent = "";
+      grid.hidden = true;
+      const res = await fetch("/count", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: document.getElementById("input").value,
+          top_n: Number(document.getElementById("topN").value),
+          ignore_stopwords: document.getElementById("stop").checked,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Analysis failed";
+        return;
+      }
+      meta.textContent = `${data.total_tokens} tokens, ${data.unique_tokens} unique`;
+      const wb = document.getElementById("wordsBody");
+      wb.innerHTML = "";
+      for (const w of data.words) {
+        const tr = document.createElement("tr");
+        for (const v of [w.token, w.count, `${w.percent}%`]) {
+          const td = document.createElement("td");
+          td.textContent = String(v);
+          tr.appendChild(td);
+        }
+        wb.appendChild(tr);
+      }
+      const bb = document.getElementById("bigramsBody");
+      bb.innerHTML = "";
+      for (const b of data.bigrams) {
+        const tr = document.createElement("tr");
+        for (const v of [b.token, b.count]) {
+          const td = document.createElement("td");
+          td.textContent = String(v);
+          tr.appendChild(td);
+        }
+        bb.appendChild(tr);
+      }
+      grid.hidden = false;
+    }
+
+    document.getElementById("runBtn").addEventListener("click", run);
+    run();
+  </script>
+</body>
+</html>
