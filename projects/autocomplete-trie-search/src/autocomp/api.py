@@ -19,13 +19,18 @@ def trie() -> core.Trie:
     return core.load()
 
 
+@lru_cache(maxsize=1)
+def cached_evaluation() -> dict[str, float]:
+    return core.evaluate()
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
 @app.get("/suggest")
-def suggest(q: str = Query(...), k: int = Query(5, ge=1, le=20)) -> dict[str, object]:
+def suggest(q: str = Query(..., max_length=100), k: int = Query(5, ge=1, le=20)) -> dict[str, object]:
     try:
         return trie().suggest(q, k)
     except core.SearchError as e:
@@ -34,9 +39,11 @@ def suggest(q: str = Query(...), k: int = Query(5, ge=1, le=20)) -> dict[str, ob
 
 @app.get("/evaluation")
 def evaluation() -> dict[str, float]:
-    return core.evaluate()
+    return cached_evaluation()
 
 
 @app.get("/")
 def index() -> FileResponse:
+    if not STATIC.is_file():
+        raise HTTPException(404, "index.html not found")
     return FileResponse(STATIC)
