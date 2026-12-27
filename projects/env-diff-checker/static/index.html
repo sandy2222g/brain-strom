@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Env Diff Checker</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 960px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    textarea { width: 100%; min-height: 180px; font-family: ui-monospace, monospace; padding: 0.75rem; box-sizing: border-box; }
+    button { margin: 0.75rem 0; padding: 0.5rem 1rem; font-size: 0.95rem; cursor: pointer; }
+    .badges { display: flex; gap: 0.75rem; flex-wrap: wrap; margin: 0.75rem 0; }
+    .badge { padding: 0.25rem 0.6rem; border-radius: 999px; font-size: 0.85rem; background: #e5e7eb; }
+    table { width: 100%; border-collapse: collapse; margin-top: 0.75rem; font-family: ui-monospace, monospace; font-size: 0.9rem; }
+    th, td { border: 1px solid #d1d5db; padding: 0.45rem 0.6rem; text-align: left; }
+    th { background: #f3f4f6; }
+  </style>
+</head>
+<body>
+  <h1>Env Diff Checker</h1>
+  <div class="grid">
+    <div>
+      <label for="left"><strong>Base .env</strong></label>
+      <textarea id="left" placeholder="HOST=localhost&#10;PORT=8000"></textarea>
+    </div>
+    <div>
+      <label for="right"><strong>Target .env</strong></label>
+      <textarea id="right" placeholder="HOST=0.0.0.0&#10;PORT=8000&#10;DEBUG=true"></textarea>
+    </div>
+  </div>
+  <button id="compareBtn" type="button">Compare</button>
+  <div id="badges" class="badges"></div>
+  <table id="resultTable" hidden>
+    <thead><tr><th>Status</th><th>Key</th><th>Base</th><th>Target</th></tr></thead>
+    <tbody id="resultBody"></tbody>
+  </table>
+  <script>
+    const badges = document.getElementById("badges");
+    const table = document.getElementById("resultTable");
+    const body = document.getElementById("resultBody");
+
+    function addRow(status, key, leftVal, rightVal) {
+      const tr = document.createElement("tr");
+      for (const val of [status, key, leftVal, rightVal]) {
+        const td = document.createElement("td");
+        td.textContent = val;
+        tr.appendChild(td);
+      }
+      body.appendChild(tr);
+    }
+
+    document.getElementById("compareBtn").addEventListener("click", async () => {
+      const res = await fetch("/diff", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          left: document.getElementById("left").value,
+          right: document.getElementById("right").value,
+        }),
+      });
+      const data = await res.json();
+      badges.innerHTML = "";
+      for (const [label, count] of [
+        ["Added", data.added.length],
+        ["Removed", data.removed.length],
+        ["Changed", data.changed.length],
+        ["Unchanged", data.unchanged.length],
+      ]) {
+        const span = document.createElement("span");
+        span.className = "badge";
+        span.textContent = `${label}: ${count}`;
+        badges.appendChild(span);
+      }
+      body.innerHTML = "";
+      data.added.forEach((k) => addRow("added", k, "", "(present)"));
+      data.removed.forEach((k) => addRow("removed", k, "(present)", ""));
+      data.changed.forEach((item) => addRow("changed", item.key, item.left, item.right));
+      data.unchanged.forEach((k) => addRow("unchanged", k, "(same)", "(same)"));
+      table.hidden = false;
+    });
+  </script>
+</body>
+</html>

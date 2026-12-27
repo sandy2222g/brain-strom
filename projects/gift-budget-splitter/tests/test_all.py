@@ -76,3 +76,29 @@ def test_index_has_error_text_and_dark_scheme():
     page = c.get("/").text
     assert "Could not plan the gifts" in page
     assert "prefers-color-scheme: dark" in page
+
+
+def test_rejects_bool_float_and_blank_names():
+    with pytest.raises(GiftError):
+        build({"a": [{"name": "x", "price": True, "joy": 5}]}, 10)
+    with pytest.raises(GiftError):
+        build({"a": [{"name": "x", "price": 5.5, "joy": 5}]}, 10)
+    with pytest.raises(GiftError):
+        build({"a": [{"name": "x", "price": 5, "joy": True}]}, 10)
+    with pytest.raises(GiftError):
+        build({"   ": [{"name": "x", "price": 5, "joy": 5}]}, 10)
+    with pytest.raises(GiftError):
+        build({"a": [{"name": "  ", "price": 5, "joy": 5}]}, 10)
+    with pytest.raises(GiftError):
+        build({"a": [{"name": "x", "price": 5, "joy": 5}]}, True)
+    bad = {"budget": 10, "people": {"a": [{"name": "x", "price": 5.5, "joy": 5}]}}
+    assert c.post("/plan", json=bad).status_code == 422
+
+
+def test_index_res_ok_xss_and_mobile_grid():
+    page = c.get("/").text
+    assert "sr.ok" in page and "pr.ok" in page
+    assert "AbortController" in page
+    assert "textContent" in page
+    assert 'aria-live="polite"' in page
+    assert "minmax(min(300px,100%),1fr)" in page

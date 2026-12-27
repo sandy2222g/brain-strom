@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from fastapi.testclient import TestClient
-
 from reed_solomon_ecc_lab.api import app
 from reed_solomon_ecc_lab.core import (
     gf_div,

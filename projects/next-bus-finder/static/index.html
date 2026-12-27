@@ -11,7 +11,7 @@ main{max-width:700px;margin:0 auto;padding:28px 16px}h1{margin:0 0 4px;letter-sp
 .tag{display:inline-block;border:1px solid var(--amber);padding:0 6px;font-size:.8rem;margin-left:8px}
 @media (prefers-color-scheme: dark){:root{--dim:#c9b57c}body{background:#15161c;color:#eceef5}}
 </style></head><body><main>
-<h1>Departures</h1><div class="sub" id="sub"></div><div id="out"></div></main>
+<h1>Departures</h1><div class="sub" id="sub" aria-live="polite"></div><div id="out"></div></main>
 <script>
 (async()=>{try{
   const s=await (await fetch("/sample")).json();

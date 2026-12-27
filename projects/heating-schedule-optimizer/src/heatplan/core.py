@@ -8,6 +8,7 @@ minimising energy cost plus a large penalty for each degree below the comfort ta
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -43,16 +44,22 @@ class Day:
 
 
 def load(path: Path = DATA) -> Day:
-    raw = json.loads(path.read_text())
-    return validate(Day(House(**raw["house"]), raw["outdoor"], raw["price"], [tuple(c) for c in raw["comfort"]]))
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        return validate(Day(House(**raw["house"]), raw["outdoor"], raw["price"], [tuple(c) for c in raw["comfort"]]))
+    except (OSError, json.JSONDecodeError, KeyError, TypeError) as err:
+        raise HeatError(f"could not load day data: {err}") from err
 
 
 def validate(day: Day) -> Day:
     if len(day.outdoor) != len(day.price) or not day.outdoor:
         raise HeatError("outdoor and price must have the same non-zero length")
     h = day.house
-    if h.loss_per_h <= 0 or h.heater_gain_c_per_h <= 0 or h.heater_kw <= 0:
-        raise HeatError("house parameters must be positive")
+    vals = [h.loss_per_h, h.heater_gain_c_per_h, h.heater_kw, h.start_temp, *day.outdoor, *day.price]
+    if any(isinstance(v, bool) or not math.isfinite(v) for v in vals):
+        raise HeatError("house, outdoor, and price values must be finite numbers")
+    if h.loss_per_h <= 0 or h.loss_per_h > 1 or h.heater_gain_c_per_h <= 0 or h.heater_kw <= 0:
+        raise HeatError("house parameters must be positive and loss_per_h <= 1")
     return day
 
 
@@ -84,6 +91,8 @@ def hour_cost(day: Day, hour: int, temp_after: float, on: bool) -> tuple[float, 
 
 
 def simulate(day: Day, schedule: list[bool]) -> dict[str, object]:
+    if len(schedule) != day.hours:
+        raise HeatError("schedule length must match day.hours")
     t = day.house.start_temp
     temps, energy, disc, cold, hot = [], 0.0, 0.0, 0.0, 0.0
     for h, on in enumerate(schedule):
@@ -107,6 +116,7 @@ def simulate(day: Day, schedule: list[bool]) -> dict[str, object]:
 
 def optimise(day: Day) -> list[bool]:
     """Exact DP over snapped temperatures (state space is small and bounded)."""
+    validate(day)
     start = snap(day.house.start_temp)
     layer: dict[float, tuple[float, list[bool]]] = {start: (0.0, [])}
     for h in range(day.hours):
@@ -125,6 +135,7 @@ def optimise(day: Day) -> list[bool]:
 
 def thermostat(day: Day, setpoint: float, band: float = 0.5) -> list[bool]:
     """Baseline: a 24/7 on/off thermostat holding `setpoint` with hysteresis."""
+    validate(day)
     t, on, out = day.house.start_temp, False, []
     for h in range(day.hours):
         if t < setpoint - band:

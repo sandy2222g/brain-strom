@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gear Ratio Explorer</title>
+<style>
+:root{--bg:#111827;--card:#1f2937;--ink:#f9fafb;--acc:#f97316}
+@media(prefers-color-scheme:light){:root{--bg:#fff7ed;--card:#fff;--ink:#111827;--acc:#ea580c}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;padding:24px}
+main{max-width:760px;margin:auto}table{width:100%;border-collapse:collapse}td,th{padding:6px;border-bottom:1px solid #374151;text-align:right}
+</style></head><body><main><h1>Gear Ratio Explorer</h1><div id="out" aria-live="polite"></div></main>
+<script>
+(async()=>{try{const r=await fetch("/api/ratios",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chainrings:[34,50],cogs:[11,14,18,24,32]})});
+const j=await r.json();if(!r.ok){out.textContent=j.detail||"Error";return}
+out.innerHTML="<table><tr><th>Ring \ Cog</th>"+j.cogs.map(c=>`<th>${c}</th>`).join("")+"</tr>"+j.rows.map(row=>`<tr><th>${row.chainring}</th>`+row.cells.map(c=>`<td>${c.ratio} (${c.kmh})</td>`).join("")+"</tr>").join("")+"</table>";}catch{out.textContent="Could not load gear matrix."}})();
+</script></body></html>

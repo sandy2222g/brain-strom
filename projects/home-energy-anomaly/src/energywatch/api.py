@@ -6,7 +6,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, Query
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -58,7 +58,8 @@ def analyse(
 
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(ROOT / "static" / "index.html")
-
-
+    path = ROOT / "static" / "index.html"
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="UI not found")
+    return FileResponse(path)
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")

@@ -11,7 +11,7 @@ main{max-width:780px;margin:0 auto;padding:30px 16px}h1{margin:0;font-size:1.9re
 .note{background:#fff;border-left:5px solid var(--blue);padding:10px 14px;margin-top:20px}
 @media (prefers-color-scheme: dark){:root{--bg:#0f1626;--ink:#e7edf8;--blue:#6ea4ff;--mute:#a6b3c9}.note{background:#1a2438}.film{background:#0a1222}}
 </style></head><body><main>
-<h1>Photo album grouper</h1><p id="sub"></p><div id="out"></div><div class="note" id="note"></div></main>
+<h1>Photo album grouper</h1><p id="sub" aria-live="polite"></p><div id="out"></div><div class="note" id="note"></div></main>
 <script>
 const d=s=>new Date(s).toLocaleString("en-GB",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"});
 (async()=>{

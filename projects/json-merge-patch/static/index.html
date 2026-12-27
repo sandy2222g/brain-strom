@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JSON Merge Patch</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 860px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    h1 { font-size: 1.5rem; margin-bottom: 0.5rem; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+    label { font-size: 0.9rem; font-weight: 600; display: block; margin-bottom: 0.25rem; }
+    textarea { width: 100%; min-height: 170px; font-family: ui-monospace, monospace; padding: 0.6rem; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; }
+    .controls { display: flex; gap: 0.75rem; margin: 0.75rem 0; }
+    button { padding: 0.45rem 0.9rem; border: 1px solid #2563eb; background: #2563eb; color: #fff; border-radius: 6px; cursor: pointer; }
+    button.secondary { background: #fff; color: #2563eb; }
+    .error { color: #b91c1c; font-size: 0.9rem; margin: 0.4rem 0; }
+    pre { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 0.75rem; overflow-x: auto; font-size: 0.88rem; }
+  </style>
+</head>
+<body>
+  <h1>JSON Merge Patch</h1>
+  <div class="grid">
+    <div>
+      <label for="target">Target JSON</label>
+      <textarea id="target">{
+  "title": "Goodbye!",
+  "author": { "givenName": "John", "familyName": "Doe" },
+  "tags": ["example", "sample"],
+  "content": "This will be unchanged"
+}</textarea>
+    </div>
+    <div>
+      <label for="patch">Patch JSON</label>
+      <textarea id="patch">{
+  "title": "Hello!",
+  "phoneNumber": "+01-123-456-7890",
+  "author": { "familyName": null },
+  "tags": ["example"]
+}</textarea>
+    </div>
+  </div>
+  <div class="controls">
+    <button id="applyBtn">Apply Patch</button>
+    <button id="copyBtn" class="secondary">Copy Result</button>
+  </div>
+  <div id="error" class="error"></div>
+  <pre id="output"></pre>
+  <script>
+    const errorEl = document.getElementById("error");
+    const outputEl = document.getElementById("output");
+
+    document.getElementById("applyBtn").addEventListener("click", async () => {
+      errorEl.textContent = "";
+      outputEl.textContent = "";
+      let target, patch;
+      try {
+        target = JSON.parse(document.getElementById("target").value);
+        patch = JSON.parse(document.getElementById("patch").value);
+      } catch (err) {
+        errorEl.textContent = "Invalid JSON: " + err.message;
+        return;
+      }
+      const res = await fetch("/apply", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ target, patch }),
+      });
+      const data = await res.json();
+      outputEl.textContent = JSON.stringify(data.result, null, 2);
+    });
+
+    document.getElementById("copyBtn").addEventListener("click", async () => {
+      if (outputEl.textContent) {
+        await navigator.clipboard.writeText(outputEl.textContent);
+      }
+    });
+  </script>
+</body>
+</html>

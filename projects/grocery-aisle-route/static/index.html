@@ -8,7 +8,7 @@
 <style>
 :root{
   --paper:#f2f8f6;--panel:#ffffff;--ink:#173034;--mute:#5f7478;--rule:#cfe0dc;
-  --plum:#8b3a8f;--mint:#2fa58c;--shelf:#dfeee9;--tick:#ffffff;
+  --plum:#8b3a8f;--mint:#1c7a66;--shelf:#dfeee9;--tick:#ffffff;
 }
 @media (prefers-color-scheme: dark){
   :root{
@@ -73,9 +73,9 @@ input[type=checkbox]{accent-color:var(--plum);width:18px;height:18px;margin:0}
 </main>
 <script>
 const $ = i => document.getElementById(i);
-let store;
+let store, ac = null;
 const picked = ["milk","apples","pasta","water","bread","tuna","crisps","dish soap","eggs","rice"];
-const X = a => 50 + a * (540 / 7), Y = d => 40 + d * 24;
+const X = a => 50 + a * (540 / Math.max(1, store.aisles - 1)), Y = d => 40 + d * 24;
 const pos = (a, d) => [X(a), Y(d)];
 
 function sync(e) {
@@ -92,12 +92,25 @@ async function go() {
     return;
   }
   $("none").hidden = true;
-  const d = await (await fetch("/route", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({items})})).json();
-  $("st").innerHTML = `<div class="tile"><b>${d.length}</b><span>steps, best order</span></div>`
-    + `<div class="tile"><b>${d.list_order_length}</b><span>steps, tick order</span></div>`
-    + `<div class="tile"><b>${Math.round((1 - d.length / d.list_order_length) * 100)}%</b><span>less walking</span></div>`;
-  $("o").innerHTML = d.steps.map(s => `<li>${s.item}<small>${s.aisle_name} · ${s.leg} steps</small></li>`).join("");
-  draw(d.steps, items);
+  if (ac) ac.abort();
+  ac = new AbortController();
+  try {
+    const res = await fetch("/route", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({items}), signal: ac.signal});
+    if (!res.ok) throw new Error(String(res.status));
+    const d = await res.json();
+    const saved = d.list_order_length > 0 ? Math.round((1 - d.length / d.list_order_length) * 100) : 0;
+    $("st").innerHTML = `<div class="tile"><b>${d.length}</b><span>steps, best order</span></div>`
+      + `<div class="tile"><b>${d.list_order_length}</b><span>steps, tick order</span></div>`
+      + `<div class="tile"><b>${saved}%</b><span>less walking</span></div>`;
+    $("o").innerHTML = d.steps.map(s => `<li>${s.item}<small>${s.aisle_name} · ${s.leg} steps</small></li>`).join("");
+    draw(d.steps, items);
+  } catch (e) {
+    if (e.name === "AbortError") return;
+    $("st").innerHTML = "";
+    $("o").innerHTML = "";
+    $("none").textContent = "Could not plan the walk. Try again.";
+    $("none").hidden = false;
+  }
 }
 
 function draw(steps, items) {
@@ -136,14 +149,21 @@ function draw(steps, items) {
 }
 
 (async () => {
-  store = await (await fetch("/store")).json();
-  $("l").innerHTML = store.aisle_names.map((n, a) =>
-    `<div class="aisle"><h3>${n}</h3>`
-    + Object.entries(store.items).filter(([k, v]) => v[0] === a).map(([k]) =>
-        `<label class="pick"><input type="checkbox" value="${k}" ${picked.includes(k) ? "checked" : ""}>${k}</label>`).join("")
-    + `</div>`).join("");
-  document.querySelectorAll("#l input").forEach(e => e.onchange = sync);
-  go();
+  try {
+    const res = await fetch("/store");
+    if (!res.ok) throw new Error(String(res.status));
+    store = await res.json();
+    $("l").innerHTML = store.aisle_names.map((n, a) =>
+      `<div class="aisle"><h3>${n}</h3>`
+      + Object.entries(store.items).filter(([k, v]) => v[0] === a).map(([k]) =>
+          `<label class="pick"><input type="checkbox" value="${k}" ${picked.includes(k) ? "checked" : ""}>${k}</label>`).join("")
+      + `</div>`).join("");
+    document.querySelectorAll("#l input").forEach(e => e.onchange = sync);
+    go();
+  } catch {
+    $("none").textContent = "Could not load store layout. Refresh to try again.";
+    $("none").hidden = false;
+  }
 })();
 </script>
 </body>

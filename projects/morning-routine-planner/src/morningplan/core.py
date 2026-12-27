@@ -15,7 +15,7 @@ class RoutineError(ValueError):
 
 
 def load() -> dict[str, Any]:
-    return json.loads(DATA.read_text())
+    return json.loads(DATA.read_text(encoding="utf-8"))
 
 
 def parse(t: str) -> int:
@@ -37,12 +37,20 @@ def fmt(minutes: int) -> str:
 def _validate(tasks: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     if not tasks:
         raise RoutineError("need at least one task")
+    for t in tasks:
+        name = t.get("name")
+        if not isinstance(name, str) or not name.strip():
+            raise RoutineError("task name must be a non-empty string")
+        mins = t.get("min")
+        if not isinstance(mins, int) or isinstance(mins, bool) or mins <= 0:
+            raise RoutineError(f"minutes must be positive integer for {name!r}")
+        after = t.get("after")
+        if not isinstance(after, list) or not all(isinstance(d, str) for d in after):
+            raise RoutineError(f"after must be a list of task names for {name!r}")
     by_name = {t["name"]: t for t in tasks}
     if len(by_name) != len(tasks):
         raise RoutineError("task names must be unique")
     for t in tasks:
-        if int(t["min"]) <= 0:
-            raise RoutineError(f"minutes must be positive for {t['name']!r}")
         for dep in t["after"]:
             if dep not in by_name:
                 raise RoutineError(f"{t['name']!r} waits for unknown task {dep!r}")

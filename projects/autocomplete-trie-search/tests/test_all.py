@@ -88,3 +88,32 @@ def test_index_has_light_scheme():
 
 def test_mode_is_announced():
     assert 'role="status"' in c.get("/").text
+
+
+def test_core_validation_and_edge_cases():
+    t = small()
+    with pytest.raises(SearchError):
+        t.add("   ", 1)
+    with pytest.raises(SearchError):
+        t.add("valid", -1)
+    assert t.prefix("app", 0) == []
+    assert t.fuzzy("app", -1) == []
+    assert t.fuzzy("", 1) == []
+    assert t.fuzzy("app", 1, 0) == []
+    with pytest.raises(SearchError):
+        typo("a", 0)
+
+
+def test_api_q_max_length_and_evaluation():
+    assert c.get("/suggest", params={"q": "a" * 101}).status_code == 422
+    e1 = c.get("/evaluation").json()
+    e2 = c.get("/evaluation").json()
+    assert e1 == e2 and e1["fuzzy_recall"] == 1.0
+
+
+def test_index_accessibility_and_error_handling():
+    html = c.get("/").text
+    assert 'aria-label="Search cities"' in html
+    assert "AbortController" in html
+    assert "var(--line)" in html
+    assert "esc(" in html

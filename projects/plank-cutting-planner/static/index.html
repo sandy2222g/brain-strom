@@ -15,7 +15,7 @@ button{background:var(--ink);color:var(--bg);border:0;padding:.6rem 1.3rem;font:
 @media (prefers-color-scheme: dark){:root{--bg:#1f1810;--ink:#f3e6cf;--accent:#e88a4f;--wood:#6b4a24;--mute:#c9b08a}.plan.win .cut{color:#1f1810}}
 </style></head><body><main>
 <h1>Plank Cutting Planner</h1>
-<p id="sub">Which pieces to cut for the most money?</p>
+<p id="sub" aria-live="polite">Which pieces to cut for the most money?</p>
 <button id="go">Plan the sample plank</button><div id="out"></div></main>
 <script>
 const out=document.getElementById("out");

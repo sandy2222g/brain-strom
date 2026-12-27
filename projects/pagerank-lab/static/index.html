@@ -15,7 +15,7 @@ main{max-width:880px;margin:0 auto;padding:22px 18px}.card{background:var(--card
 </style></head><body><header><div><h1>PageRank lab</h1><p class="sub">Which pages of a small town's websites matter most? It is not about how many links a page gets, but who links to it.</p></div></header>
 <main><div class="card"><div class="head"><label>damping <input id="d" type="range" min="0" max="0.99" step="0.01" value="0.85"> <b id="dv">0.85</b></label>
 <span class="legend"><i style="background:#b5412f"></i>PageRank<i style="background:#4d6379"></i>links in</span></div><div id="rows"></div>
-<p class="note" id="n"></p></div><p id="note" role="status"></p></main><script>
+<p class="note" id="n"></p></div><p id="note" role="status" aria-live="polite"></p></main><script>
 const $=i=>document.getElementById(i);
 async function load(){try{const d=$('d').value;$('dv').textContent=d;const j=await (await fetch('/town?damping='+d)).json();
 const deg=Object.fromEntries(j.indegree.map(x=>[x.page,x.links_in])),mx=Math.max(...j.pagerank.map(x=>x.score));

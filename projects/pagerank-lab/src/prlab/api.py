@@ -45,7 +45,8 @@ def rank(g: Graph, damping: float = Query(0.85, ge=0, lt=1)) -> dict[str, object
 
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(STATIC / "index.html")
-
-
+    path = STATIC / "index.html"
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="UI not found")
+    return FileResponse(path)
 app.mount("/static", StaticFiles(directory=STATIC), name="static")

@@ -1,7 +1,6 @@
 import math
 
 import pytest
-
 from unitswap.core import convert, format_amount, scale
 
 
@@ -54,3 +53,17 @@ def test_format_amount():
     assert format_amount(2.0) == "2"
     assert format_amount(3.14159) == "3.14"
     assert format_amount(-0.001) == "0"
+
+
+def test_non_numeric_servings_raises_type_error():
+    with pytest.raises(TypeError):
+        scale(1, True, 4)
+    with pytest.raises(TypeError):
+        scale(1, 2, "4")
+
+
+def test_format_amount_rejects_non_finite():
+    with pytest.raises(ValueError):
+        format_amount(math.nan)
+    with pytest.raises(ValueError):
+        format_amount(math.inf)

@@ -47,7 +47,7 @@ def build(riders: list[Rider], start: tuple[float, float], rate_per_km: float) -
 
 
 def load(path: Path = DATA) -> Ride:
-    raw = json.loads(path.read_text())
+    raw = json.loads(path.read_text(encoding="utf-8"))
     return build(
         [Rider(r["name"], (r["stop"][0], r["stop"][1])) for r in raw["riders"]], tuple(raw["start"]), raw["rate_per_km"]
     )

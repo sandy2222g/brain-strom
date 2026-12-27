@@ -20,7 +20,7 @@ SAMPLE = ROOT / "data" / "sample_flat.json"
 class ExpenseIn(BaseModel):
     label: str = Field(default="", max_length=60)
     payer: str = Field(min_length=1, max_length=30)
-    amount: float = Field(gt=0, le=100000)
+    amount: float = Field(gt=0, le=100000, allow_inf_nan=False)
     split_among: list[str] = Field(min_length=1, max_length=30)
 
 
@@ -42,7 +42,7 @@ def health() -> dict[str, str]:
 
 @app.get("/sample")
 def sample() -> dict[str, Any]:
-    return json.loads(SAMPLE.read_text())
+    return json.loads(SAMPLE.read_text(encoding="utf-8"))
 
 
 @app.post("/settle")
@@ -65,7 +65,8 @@ def run(body: SettleIn) -> dict[str, Any]:
 
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(ROOT / "static" / "index.html")
-
-
+    path = ROOT / "static" / "index.html"
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="UI not found")
+    return FileResponse(path)
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")

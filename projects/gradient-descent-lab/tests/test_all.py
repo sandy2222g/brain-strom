@@ -66,3 +66,21 @@ def test_api():
     assert c.get("/descend", params={"lr": 1.2, "scale": True}).json()["diverged"]
     assert c.get("/descend", params={"lr": -1}).status_code == 422
     assert len(c.get("/experiment").json()["rows"]) == 14 and c.get("/").status_code == 200
+
+
+def test_rejects_nan_lr_and_empty_closed_form():
+    with pytest.raises(GDError):
+        descend(XS, YS, float("nan"))
+    with pytest.raises(GDError):
+        descend(XS, YS, 0.1, steps=True)
+    with pytest.raises(GDError):
+        closed_form([], [])
+    assert c.get("/descend", params={"lr": "nan"}).status_code == 422
+
+
+def test_index_resilience_abort_and_dark_contrast():
+    html = c.get("/").text
+    assert "AbortController" in html
+    assert "if (!D) return" in html
+    assert "aria-pressed" in html
+    assert ".seg button.on{color:#0d1116}" in html

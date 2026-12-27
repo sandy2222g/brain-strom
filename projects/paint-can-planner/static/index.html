@@ -17,7 +17,7 @@ button{background:var(--accent);color:#10231f;border:0;border-radius:999px;paddi
 </style></head><body><main>
 <h1>Paint Can Planner</h1>
 <p id="need">How many tins, and which sizes, for the cheapest total?</p>
-<button id="go">Plan the sample job</button><div class="grid" id="out"></div></main>
+<button id="go">Plan the sample job</button><div class="grid" id="out" aria-live="polite"></div></main>
 <script>
 const out=document.getElementById("out");
 document.getElementById("go").onclick=async()=>{try{

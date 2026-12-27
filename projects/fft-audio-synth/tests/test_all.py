@@ -5,7 +5,6 @@ from __future__ import annotations
 import math
 
 from fastapi.testclient import TestClient
-
 from fft_audio_synth.api import app
 from fft_audio_synth.core import analyze_signal, compute_stft, fft, ifft
 

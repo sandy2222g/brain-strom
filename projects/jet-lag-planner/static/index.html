@@ -12,6 +12,7 @@ button{min-height:44px;border:0;border-radius:999px;background:var(--sun);color:
 .d small{color:#e8d8e4;display:block}.bar{height:6px;border-radius:3px;background:var(--line);margin-top:6px}.bar i{display:block;height:100%;border-radius:3px;background:var(--sun)}
 @media(max-width:640px){.d{grid-template-columns:1fr}}@keyframes in{from{opacity:0;transform:translateY(6px)}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .note{margin-top:18px;font-size:.82rem;color:var(--mute)}
+@media (prefers-color-scheme: dark){:root{color-scheme:dark}}
 </style></head><body><main>
 <h1>Jet <span>Lag</span> Plan</h1><p class="sub">Pick your route and flight day. Get a sleep schedule that eases your body clock across.</p>
 <div class="form"><label>From<select id="o"></select></label><label>To<select id="t"></select></label><label>Flight day<input type="date" id="f"></label><label>Usual bedtime<input type="time" id="b" value="23:00"></label><label>Usual wake-up<input type="time" id="w" value="07:00"></label><label>Days before<select id="p"><option>0</option><option>1</option><option>2</option><option selected>3</option><option>4</option></select></label><button id="go">Plan it</button></div>

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>JSON Schema Lite</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 960px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    textarea { width: 100%; min-height: 200px; font-family: ui-monospace, monospace; padding: 0.75rem; box-sizing: border-box; }
+    button { margin: 0.75rem 0; padding: 0.5rem 1rem; font-size: 0.95rem; cursor: pointer; }
+    .ok { display: inline-block; padding: 0.3rem 0.75rem; border-radius: 999px; background: #dcfce7; color: #166534; font-weight: 600; }
+    .bad { display: inline-block; padding: 0.3rem 0.75rem; border-radius: 999px; background: #fee2e2; color: #991b1b; font-weight: 600; }
+    ul { color: #991b1b; font-family: ui-monospace, monospace; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>JSON Schema Lite</h1>
+  <div class="grid">
+    <div>
+      <label for="schema"><strong>Schema (JSON)</strong></label>
+      <textarea id="schema">{"type": "object", "required": ["name"], "properties": {"name": {"type": "string", "minLength": 1}, "age": {"type": "integer", "minimum": 0}}}</textarea>
+    </div>
+    <div>
+      <label for="payload"><strong>Payload (JSON)</strong></label>
+      <textarea id="payload">{"name": "Ada", "age": 30}</textarea>
+    </div>
+  </div>
+  <button id="validateBtn" type="button">Validate</button>
+  <div id="status"></div>
+  <ul id="errors"></ul>
+  <script>
+    const status = document.getElementById("status");
+    const errors = document.getElementById("errors");
+
+    document.getElementById("validateBtn").addEventListener("click", async () => {
+      status.innerHTML = "";
+      errors.innerHTML = "";
+      let parsedSchema;
+      let parsedData;
+      try {
+        parsedSchema = JSON.parse(document.getElementById("schema").value);
+        parsedData = JSON.parse(document.getElementById("payload").value);
+      } catch (err) {
+        status.innerHTML = `<span class="bad">Invalid JSON: ${err.message}</span>`;
+        return;
+      }
+      const res = await fetch("/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ schema: parsedSchema, data: parsedData }),
+      });
+      const result = await res.json();
+      if (result.valid) {
+        status.innerHTML = `<span class="ok">Valid</span>`;
+      } else {
+        status.innerHTML = `<span class="bad">Invalid (${result.errors.length})</span>`;
+        for (const msg of result.errors) {
+          const li = document.createElement("li");
+          li.textContent = msg;
+          errors.appendChild(li);
+        }
+      }
+    });
+  </script>
+</body>
+</html>

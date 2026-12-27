@@ -20,14 +20,14 @@ LOG = DayLog(FOODS)
 class ItemIn(BaseModel):
     meal: str = Field(min_length=1, max_length=20)
     food_id: str = Field(min_length=1, max_length=60)
-    grams: float = Field(gt=0, le=5000)
+    grams: float = Field(gt=0, le=5000, allow_inf_nan=False)
 
 
 class TargetsIn(BaseModel):
-    kcal: float = Field(gt=0, le=10000)
-    protein_g: float = Field(gt=0, le=10000)
-    carb_g: float = Field(gt=0, le=10000)
-    fat_g: float = Field(gt=0, le=10000)
+    kcal: float = Field(gt=0, le=10000, allow_inf_nan=False)
+    protein_g: float = Field(gt=0, le=10000, allow_inf_nan=False)
+    carb_g: float = Field(gt=0, le=10000, allow_inf_nan=False)
+    fat_g: float = Field(gt=0, le=10000, allow_inf_nan=False)
 
 
 app = FastAPI(title="Macro Tally", version="1.0.0")
@@ -76,7 +76,8 @@ def targets(body: TargetsIn) -> dict[str, float]:
 
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(ROOT / "static" / "index.html")
-
-
+    path = ROOT / "static" / "index.html"
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="UI not found")
+    return FileResponse(path)
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")

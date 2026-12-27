@@ -26,23 +26,23 @@ DATA = ROOT / "data"
 class PlantIn(BaseModel):
     name: str = Field(min_length=1, max_length=40)
     species: str
-    pot_cm: float = Field(ge=4, le=80)
+    pot_cm: float = Field(ge=4, le=80, allow_inf_nan=False)
     material: Literal["terracotta", "plastic", "ceramic"]
     last_watered: date
-    multiplier: float = Field(default=1.0, ge=MIN_MULT, le=MAX_MULT)
+    multiplier: float = Field(default=1.0, ge=MIN_MULT, le=MAX_MULT, allow_inf_nan=False)
 
 
 class ScheduleIn(BaseModel):
     plants: list[PlantIn] = Field(min_length=1, max_length=60)
     today: date | None = None
     hemisphere: Literal["north", "south"] = "north"
-    temp_c: float = Field(default=21.0, ge=5, le=35)
-    humidity: float = Field(default=45.0, ge=10, le=95)
+    temp_c: float = Field(default=21.0, ge=5, le=35, allow_inf_nan=False)
+    humidity: float = Field(default=45.0, ge=10, le=95, allow_inf_nan=False)
     pets: bool = False
 
 
 class FeedbackIn(BaseModel):
-    multiplier: float = Field(default=1.0, ge=MIN_MULT, le=MAX_MULT)
+    multiplier: float = Field(default=1.0, ge=MIN_MULT, le=MAX_MULT, allow_inf_nan=False)
     soil: Literal["dry", "ok", "wet"]
 
 
@@ -139,4 +139,7 @@ app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(ROOT / "static" / "index.html")
+    path = ROOT / "static" / "index.html"
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="UI not found")
+    return FileResponse(path)

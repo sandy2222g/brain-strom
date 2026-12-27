@@ -103,3 +103,20 @@ def test_api():
 def test_api_validation():
     assert c.post("/route", json={"items": []}).status_code == 422
     assert c.post("/route", json={"items": ["unicorn"]}).status_code == 422
+
+
+def test_exact_order_empty_and_missing_load():
+    from pathlib import Path
+
+    with pytest.raises(RouteError):
+        exact_order(S, [])
+    with pytest.raises(RouteError):
+        load(Path("nonexistent.json"))
+
+
+def test_index_resilience_abort_and_contrast():
+    html = c.get("/").text
+    assert "if (!res.ok)" in html
+    assert "AbortController" in html
+    assert "store.aisles - 1" in html
+    assert "#1c7a66" in html

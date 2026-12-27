@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CIDR Subnet Calculator</title>
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--ink:#e2e8f0;--acc:#38bdf8}
+@media(prefers-color-scheme:light){:root{--bg:#f8fafc;--card:#fff;--ink:#0f172a;--acc:#0284c7}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;padding:24px}
+main{max-width:680px;margin:auto}input{padding:8px;font:inherit;border-radius:6px;border:1px solid #64748b}
+button{padding:8px 14px;border:0;border-radius:6px;background:var(--acc);color:#fff;font-weight:600;cursor:pointer}
+</style></head><body><main><h1>CIDR Subnet Calculator</h1>
+<input id="c" value="192.168.1.0/24"><button type="button" id="go">Calculate</button>
+<pre id="out" aria-live="polite"></pre></main>
+<script>
+async function go(){try{const r=await fetch("/api/subnet",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({cidr:c.value})});
+const j=await r.json();if(!r.ok){out.textContent=j.detail||"Error";return}
+out.textContent=JSON.stringify(j,null,2);}catch{out.textContent="Could not calculate subnet."}}
+go();document.getElementById("go").onclick=go;
+</script></body></html>

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HTTP Query Diff</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 860px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    h1 { font-size: 1.5rem; margin-bottom: 0.5rem; }
+    label { display: block; font-size: 0.9rem; margin-top: 0.6rem; font-weight: 600; }
+    input[type="text"] { width: 100%; padding: 0.45rem 0.6rem; font-family: ui-monospace, monospace; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; margin-top: 0.25rem; }
+    button { margin-top: 0.75rem; padding: 0.45rem 0.9rem; border: 1px solid #2563eb; background: #2563eb; color: #fff; border-radius: 6px; cursor: pointer; }
+    .badge { display: inline-block; padding: 0.15rem 0.55rem; border-radius: 999px; font-size: 0.85rem; margin-top: 0.75rem; }
+    .badge.ok { background: #dcfce7; color: #166534; }
+    .badge.diff { background: #fef3c7; color: #92400e; }
+    table { width: 100%; border-collapse: collapse; margin-top: 0.75rem; font-size: 0.9rem; }
+    th, td { border: 1px solid #e2e8f0; padding: 0.45rem 0.6rem; text-align: left; }
+    th { background: #f8fafc; }
+  </style>
+</head>
+<body>
+  <h1>HTTP Query Diff</h1>
+  <label for="leftUrl">Left URL / Query</label>
+  <input type="text" id="leftUrl" value="https://example.com/search?q=cat&page=1&sort=asc" />
+  <label for="rightUrl">Right URL / Query</label>
+  <input type="text" id="rightUrl" value="https://example.com/search?q=cat&page=2&tag=a&tag=b" />
+  <button id="diffBtn">Compare</button>
+  <div id="result"></div>
+  <script>
+    document.getElementById("diffBtn").addEventListener("click", async () => {
+      const res = await fetch("/diff", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          left_url: document.getElementById("leftUrl").value,
+          right_url: document.getElementById("rightUrl").value,
+        }),
+      });
+      const data = await res.json();
+      const badge = data.equal
+        ? '<span class="badge ok">Equal</span>'
+        : '<span class="badge diff">Different</span>';
+      const rows = [];
+      for (const [k, v] of Object.entries(data.added)) {
+        rows.push(`<tr><td>Added</td><td>${k}</td><td>—</td><td>${v.join(", ")}</td></tr>`);
+      }
+      for (const [k, v] of Object.entries(data.removed)) {
+        rows.push(`<tr><td>Removed</td><td>${k}</td><td>${v.join(", ")}</td><td>—</td></tr>`);
+      }
+      for (const c of data.changed) {
+        rows.push(`<tr><td>Changed</td><td>${c.key}</td><td>${c.left.join(", ")}</td><td>${c.right.join(", ")}</td></tr>`);
+      }
+      const table = rows.length
+        ? `<table><thead><tr><th>Status</th><th>Key</th><th>Left</th><th>Right</th></tr></thead><tbody>${rows.join("")}</tbody></table>`
+        : "<p>No differences.</p>";
+      document.getElementById("result").innerHTML = badge + table;
+    });
+  </script>
+</body>
+</html>

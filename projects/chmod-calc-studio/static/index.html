@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Chmod Calc Studio</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    .controls { display: flex; gap: 0.75rem; align-items: center; margin-bottom: 1rem; }
+    input[type="text"] { padding: 0.45rem 0.6rem; font-family: ui-monospace, monospace; width: 160px; }
+    button, select { padding: 0.45rem 0.9rem; font-size: 0.95rem; cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+    th, td { border: 1px solid #d1d5db; padding: 0.5rem; text-align: center; }
+    th { background: #f3f4f6; }
+    pre { background: #f3f4f6; padding: 0.85rem; border-radius: 6px; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>Chmod Calc Studio</h1>
+  <div class="controls">
+    <select id="mode">
+      <option value="octal">Octal</option>
+      <option value="symbolic">Symbolic</option>
+    </select>
+    <input id="valueInput" type="text" value="755" />
+    <button id="convertBtn" type="button">Convert</button>
+  </div>
+  <div id="error" class="error"></div>
+  <table>
+    <thead><tr><th>Scope</th><th>Read (4)</th><th>Write (2)</th><th>Execute (1)</th></tr></thead>
+    <tbody>
+      <tr><td>Owner</td><td><input id="o_r" type="checkbox" checked /></td><td><input id="o_w" type="checkbox" checked /></td><td><input id="o_x" type="checkbox" checked /></td></tr>
+      <tr><td>Group</td><td><input id="g_r" type="checkbox" checked /></td><td><input id="g_w" type="checkbox" /></td><td><input id="g_x" type="checkbox" checked /></td></tr>
+      <tr><td>Other</td><td><input id="t_r" type="checkbox" checked /></td><td><input id="t_w" type="checkbox" /></td><td><input id="t_x" type="checkbox" checked /></td></tr>
+    </tbody>
+  </table>
+  <pre id="output">Octal:    755
+Symbolic: rwxr-xr-x
+Command:  chmod 755 file</pre>
+  <script>
+    const error = document.getElementById("error");
+    const output = document.getElementById("output");
+    const modeEl = document.getElementById("mode");
+    const valEl = document.getElementById("valueInput");
+
+    function render(data) {
+      output.textContent = `Octal:    ${data.octal}\nSymbolic: ${data.symbolic}\nCommand:  chmod ${data.octal} file`;
+      document.getElementById("o_r").checked = data.matrix.owner.read;
+      document.getElementById("o_w").checked = data.matrix.owner.write;
+      document.getElementById("o_x").checked = data.matrix.owner.execute;
+      document.getElementById("g_r").checked = data.matrix.group.read;
+      document.getElementById("g_w").checked = data.matrix.group.write;
+      document.getElementById("g_x").checked = data.matrix.group.execute;
+      document.getElementById("t_r").checked = data.matrix.other.read;
+      document.getElementById("t_w").checked = data.matrix.other.write;
+      document.getElementById("t_x").checked = data.matrix.other.execute;
+    }
+
+    async function convert(mode, value) {
+      error.textContent = "";
+      const res = await fetch("/convert", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode, value }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Invalid permission";
+        return;
+      }
+      render(data);
+    }
+
+    document.getElementById("convertBtn").addEventListener("click", () => convert(modeEl.value, valEl.value));
+    for (const id of ["o_r", "o_w", "o_x", "g_r", "g_w", "g_x", "t_r", "t_w", "t_x"]) {
+      document.getElementById(id).addEventListener("change", () => {
+        const calc = (p) =>
+          (document.getElementById(`${p}_r`).checked ? 4 : 0) +
+          (document.getElementById(`${p}_w`).checked ? 2 : 0) +
+          (document.getElementById(`${p}_x`).checked ? 1 : 0);
+        const oct = `${calc("o")}${calc("g")}${calc("t")}`;
+        modeEl.value = "octal";
+        valEl.value = oct;
+        convert("octal", oct);
+      });
+    }
+  </script>
+</body>
+</html>

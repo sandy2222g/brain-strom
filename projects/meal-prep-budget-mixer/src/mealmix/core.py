@@ -47,7 +47,7 @@ def build(foods: list[Food], targets: Targets, max_servings: int) -> tuple[list[
 
 
 def load(path: Path = DATA) -> tuple[list[Food], Targets, int]:
-    raw = json.loads(path.read_text())
+    raw = json.loads(path.read_text(encoding="utf-8"))
     return build([Food(**f) for f in raw["foods"]], Targets(**raw["targets"]), raw["max_servings"])
 
 

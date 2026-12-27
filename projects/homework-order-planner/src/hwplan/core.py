@@ -15,7 +15,7 @@ class PlanError(ValueError):
 
 
 def load() -> dict[str, Any]:
-    return json.loads(DATA.read_text())
+    return json.loads(DATA.read_text(encoding="utf-8"))
 
 
 def _tasks(raw: list[dict[str, Any]]) -> list[dict[str, Any]]:

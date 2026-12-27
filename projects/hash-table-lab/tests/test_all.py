@@ -77,3 +77,22 @@ def test_page_shows_error_message_when_curves_fail():
 
 def test_page_has_dark_colour_scheme():
     assert "prefers-color-scheme: dark" in c.get("/").text
+
+
+def test_measure_rejects_nonpositive_trials_and_empty_loads():
+    from hashlab.core import curves
+
+    with pytest.raises(HashError):
+        measure("linear", 0.5, trials=0)
+    with pytest.raises(HashError):
+        measure("linear", 0.5, trials=True)
+    with pytest.raises(HashError):
+        curves([])
+
+
+def test_index_res_ok_live_region_and_contrast():
+    html = c.get("/").text
+    assert "r.ok" in html
+    assert 'aria-live="polite"' in html
+    assert ".at(-1)" in html
+    assert "header h1 span{color:#b91c1c}" in html

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>String Diff Inline</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 960px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    textarea { width: 100%; min-height: 150px; font-family: ui-monospace, monospace; padding: 0.7rem; box-sizing: border-box; }
+    .controls { display: flex; gap: 0.75rem; align-items: center; margin: 0.75rem 0; }
+    input[type="number"] { width: 70px; padding: 0.4rem 0.5rem; }
+    button { padding: 0.45rem 0.95rem; font-size: 0.95rem; cursor: pointer; }
+    .badge { display: inline-block; padding: 0.2rem 0.65rem; border-radius: 999px; background: #e5e7eb; font-size: 0.85rem; }
+    .diff { background: #f3f4f6; padding: 0.85rem; border-radius: 6px; font-family: ui-monospace, monospace; font-size: 0.88rem; overflow-x: auto; }
+    .add { background: #dcfce7; color: #166534; display: block; }
+    .del { background: #fee2e2; color: #991b1b; display: block; }
+    .hunk { color: #1d4ed8; display: block; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>String Diff Inline</h1>
+  <div class="grid">
+    <div><label for="left"><strong>Left</strong></label><textarea id="left">alpha
+beta
+gamma</textarea></div>
+    <div><label for="right"><strong>Right</strong></label><textarea id="right">alpha
+BETA
+gamma
+delta</textarea></div>
+  </div>
+  <div class="controls">
+    <label for="ctx">Context:</label>
+    <input id="ctx" type="number" min="0" value="3" />
+    <button id="diffBtn" type="button">Compare</button>
+    <span id="meta"></span>
+  </div>
+  <div id="error" class="error"></div>
+  <pre id="output" class="diff" hidden></pre>
+  <script>
+    const error = document.getElementById("error");
+    const meta = document.getElementById("meta");
+    const output = document.getElementById("output");
+
+    async function run() {
+      error.textContent = "";
+      meta.innerHTML = "";
+      output.innerHTML = "";
+      output.hidden = true;
+      const res = await fetch("/diff", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          left: document.getElementById("left").value,
+          right: document.getElementById("right").value,
+          context: Number(document.getElementById("ctx").value),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Diff failed";
+        return;
+      }
+      meta.innerHTML =
+        `<span class="badge">Similarity: ${(data.similarity * 100).toFixed(1)}%</span> ` +
+        `<span class="badge">+${data.added_lines} / -${data.removed_lines}</span>`;
+      if (data.equal) {
+        output.textContent = "Texts are identical.";
+      } else {
+        for (const line of data.unified_diff.split("\n")) {
+          const span = document.createElement("span");
+          if (line.startsWith("+") && !line.startsWith("+++")) span.className = "add";
+          else if (line.startsWith("-") && !line.startsWith("---")) span.className = "del";
+          else if (line.startsWith("@@")) span.className = "hunk";
+          span.textContent = line;
+          output.appendChild(span);
+        }
+      }
+      output.hidden = false;
+    }
+
+    document.getElementById("diffBtn").addEventListener("click", run);
+    run();
+  </script>
+</body>
+</html>

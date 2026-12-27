@@ -45,4 +45,7 @@ def run(soil_moisture: float, days_since_watering: float, sunlight_hours: float,
 
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(STATIC / "index.html")
+    path = STATIC / "index.html"
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="UI not found")
+    return FileResponse(path)

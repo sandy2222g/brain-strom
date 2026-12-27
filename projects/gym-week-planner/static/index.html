@@ -36,7 +36,7 @@ select,input[type=number]{min-height:44px;padding:0 12px;font:inherit;font-size:
 .chip input{accent-color:var(--accent-ink);width:15px;height:15px;margin:0}
 .agenda{display:grid;gap:8px}
 .row{display:grid;grid-template-columns:86px minmax(0,1fr);gap:14px;align-items:stretch;background:var(--panel);border:1px solid var(--rule);border-radius:14px;padding:12px 14px}
-.row.rest{opacity:.6}
+.row.rest{background:var(--paper)}
 .dayname{font:700 1.1rem Sora,system-ui,sans-serif}
 .dayname small{display:block;font:500 .8rem "DM Sans",sans-serif;color:var(--mute)}
 .meter{height:6px;border-radius:99px;background:var(--track);overflow:hidden;margin:4px 0 8px}
@@ -87,36 +87,63 @@ select,input[type=number]{min-height:44px;padding:0 12px;font:inherit;font-size:
 const $ = i => document.getElementById(i);
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
+let ac = null;
+function fmtDetail(d) {
+  if (Array.isArray(d)) return d.map(x => x.msg || String(x)).join("; ");
+  return typeof d === "string" ? d : "Could not build the plan. Try again.";
+}
+
 async function init() {
-  const l = await (await fetch("/exercises")).json();
-  $("ex").innerHTML = l.map(e => `<label class="chip"><input type="checkbox" value="${e.name}" checked>${e.name}</label>`).join("");
-  document.querySelectorAll("input").forEach(e => e.onchange = go);
-  $("d").onchange = go;
-  go();
+  try {
+    const res = await fetch("/exercises");
+    if (!res.ok) throw new Error(String(res.status));
+    const l = await res.json();
+    $("ex").innerHTML = l.map(e => `<label class="chip"><input type="checkbox" value="${e.name}" checked>${e.name}</label>`).join("");
+    document.querySelectorAll("input").forEach(e => e.onchange = go);
+    $("d").onchange = go;
+    go();
+  } catch {
+    $("w").innerHTML = "";
+    $("msg").textContent = "Could not load exercises. Refresh to try again.";
+  }
 }
 
 async function go() {
   const sel = [...document.querySelectorAll(".chip input:checked")].map(e => e.value);
   if (!sel.length) { $("w").innerHTML = ""; $("msg").textContent = "Pick at least one lift."; return; }
   const budget = +$("m").value;
-  const r = await fetch("/plan", {
-    method: "POST",
-    headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({exercises: sel, days: +$("d").value, minutes_per_day: budget}),
-  });
-  const d = await r.json();
-  if (!r.ok) { $("msg").textContent = d.detail; return; }
-  $("w").innerHTML = DAYS.map(x => {
-    const v = d.week[x];
-    if (!v) return `<div class="row rest"><div class="dayname">${x}<small>rest</small></div><div class="restnote">No session planned.</div></div>`;
-    const pct = Math.min(100, Math.round(d.minutes[x] / budget * 100));
-    return `<div class="row"><div class="dayname">${x}<small>${d.minutes[x]} of ${budget} min</small></div>`
-      + `<div><div class="meter" aria-hidden="true"><i style="width:${pct}%"></i></div>`
-      + `<div class="lifts">${v.map(n => `<span class="lift">${n}</span>`).join("")}</div></div></div>`;
-  }).join("");
-  $("msg").textContent = d.unplaced.length
-    ? `Did not fit: ${d.unplaced.join(", ")}`
-    : `Recovery clashes: ${d.recovery_clashes}`;
+  if (!Number.isFinite(budget) || budget < 10 || budget > 180) {
+    $("w").innerHTML = "";
+    $("msg").textContent = "Minutes per session must be between 10 and 180.";
+    return;
+  }
+  if (ac) ac.abort();
+  ac = new AbortController();
+  try {
+    const r = await fetch("/plan", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({exercises: sel, days: +$("d").value, minutes_per_day: budget}),
+      signal: ac.signal,
+    });
+    const d = await r.json();
+    if (!r.ok) { $("w").innerHTML = ""; $("msg").textContent = fmtDetail(d.detail); return; }
+    $("w").innerHTML = DAYS.map(x => {
+      const v = d.week[x];
+      if (!v) return `<div class="row rest"><div class="dayname">${x}<small>rest</small></div><div class="restnote">No session planned.</div></div>`;
+      const pct = Math.min(100, Math.round(d.minutes[x] / budget * 100));
+      return `<div class="row"><div class="dayname">${x}<small>${d.minutes[x]} of ${budget} min</small></div>`
+        + `<div><div class="meter" aria-hidden="true"><i style="width:${pct}%"></i></div>`
+        + `<div class="lifts">${v.map(n => `<span class="lift">${n}</span>`).join("")}</div></div></div>`;
+    }).join("");
+    $("msg").textContent = d.unplaced.length
+      ? `Did not fit: ${d.unplaced.join(", ")}`
+      : `Recovery clashes: ${d.recovery_clashes}`;
+  } catch (e) {
+    if (e.name === "AbortError") return;
+    $("w").innerHTML = "";
+    $("msg").textContent = "Could not build the plan. Try again.";
+  }
 }
 
 init();

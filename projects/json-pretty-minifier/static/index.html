@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>JSON Pretty &amp; Minifier</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 820px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    textarea { width: 100%; min-height: 150px; font-family: ui-monospace, monospace; padding: 0.7rem; box-sizing: border-box; }
+    .controls { display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center; margin: 0.75rem 0; }
+    button, select { padding: 0.45rem 0.9rem; font-size: 0.95rem; cursor: pointer; }
+    pre { background: #f3f4f6; padding: 0.9rem; border-radius: 6px; overflow-x: auto; min-height: 4rem; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>JSON Pretty &amp; Minifier</h1>
+  <textarea id="input">{"z": 1, "a": [2, 3], "nested": {"ok": true}}</textarea>
+  <div class="controls">
+    <select id="mode">
+      <option value="pretty" selected>Pretty</option>
+      <option value="minify">Minify</option>
+    </select>
+    <select id="indent">
+      <option value="2" selected>Indent 2</option>
+      <option value="4">Indent 4</option>
+      <option value="0">Indent 0</option>
+    </select>
+    <label><input id="sortKeys" type="checkbox" /> Sort keys</label>
+    <button id="fmtBtn" type="button">Format</button>
+    <button id="copyBtn" type="button">Copy Output</button>
+    <span id="meta"></span>
+  </div>
+  <div id="error" class="error"></div>
+  <pre id="output" hidden></pre>
+  <script>
+    const error = document.getElementById("error");
+    const output = document.getElementById("output");
+    const meta = document.getElementById("meta");
+
+    async function run() {
+      error.textContent = "";
+      output.hidden = true;
+      meta.textContent = "";
+      const res = await fetch("/format", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          raw_text: document.getElementById("input").value,
+          mode: document.getElementById("mode").value,
+          indent: Number(document.getElementById("indent").value),
+          sort_keys: document.getElementById("sortKeys").checked,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Invalid JSON";
+        return;
+      }
+      meta.textContent = `${data.input_bytes} B -> ${data.output_bytes} B (${data.top_level_type})`;
+      output.textContent = data.output;
+      output.hidden = false;
+    }
+
+    document.getElementById("fmtBtn").addEventListener("click", run);
+    document.getElementById("copyBtn").addEventListener("click", () => {
+      if (output.textContent) navigator.clipboard.writeText(output.textContent);
+    });
+    run();
+  </script>
+</body>
+</html>

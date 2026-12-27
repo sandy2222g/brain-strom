@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Text N-gram Counter</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 820px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    h1 { font-size: 1.5rem; margin-bottom: 0.5rem; }
+    textarea { width: 100%; min-height: 150px; font-family: ui-monospace, monospace; padding: 0.6rem; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; }
+    .controls { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; margin: 0.75rem 0; }
+    input[type="number"] { width: 4.5rem; padding: 0.3rem; border: 1px solid #cbd5e1; border-radius: 4px; }
+    button { padding: 0.45rem 0.9rem; border: 1px solid #2563eb; background: #2563eb; color: #fff; border-radius: 6px; cursor: pointer; }
+    .error { color: #b91c1c; font-size: 0.9rem; margin: 0.4rem 0; }
+    table { width: 100%; border-collapse: collapse; margin-top: 0.75rem; font-size: 0.9rem; }
+    th, td { border: 1px solid #e2e8f0; padding: 0.4rem 0.6rem; text-align: left; }
+    th { background: #f8fafc; }
+  </style>
+</head>
+<body>
+  <h1>Text N-gram Counter</h1>
+  <textarea id="input" placeholder="Enter text...">the quick brown fox jumps over the lazy dog the quick fox</textarea>
+  <div class="controls">
+    <label>Mode:
+      <select id="mode">
+        <option value="word" selected>Word</option>
+        <option value="char">Character</option>
+      </select>
+    </label>
+    <label>N: <input type="number" id="n" min="1" max="6" value="2" /></label>
+    <label>Top K: <input type="number" id="topK" min="1" max="100" value="10" /></label>
+    <button id="countBtn">Count</button>
+  </div>
+  <div id="error" class="error"></div>
+  <div id="result"></div>
+  <script>
+    document.getElementById("countBtn").addEventListener("click", async () => {
+      const errorEl = document.getElementById("error");
+      const resultEl = document.getElementById("result");
+      errorEl.textContent = "";
+      resultEl.innerHTML = "";
+      const res = await fetch("/count", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: document.getElementById("input").value,
+          mode: document.getElementById("mode").value,
+          n: Number(document.getElementById("n").value),
+          top_k: Number(document.getElementById("topK").value),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        errorEl.textContent = data.detail || "Request failed";
+        return;
+      }
+      const rows = data.top.map((row, idx) => `<tr><td>${idx + 1}</td><td>${row.gram}</td><td>${row.count}</td></tr>`).join("");
+      resultEl.innerHTML = `<p>Total: <strong>${data.total_ngrams}</strong> | Unique: <strong>${data.unique_ngrams}</strong></p><table><thead><tr><th>#</th><th>N-gram</th><th>Count</th></tr></thead><tbody>${rows}</tbody></table>`;
+    });
+  </script>
+</body>
+</html>

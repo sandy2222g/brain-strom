@@ -8,7 +8,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -35,7 +35,7 @@ SAMPLE_OFFSETS: list[tuple[str, int, float, str | None]] = [
 class ItemIn(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     expiry: date | None = None
-    quantity: float = Field(default=1.0, gt=0, le=100)
+    quantity: float = Field(default=1.0, gt=0, le=100, allow_inf_nan=False)
     storage: Literal["fridge", "pantry", "freezer"] | None = None
     purchased: date | None = None
 
@@ -150,4 +150,7 @@ app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(ROOT / "static" / "index.html")
+    path = ROOT / "static" / "index.html"
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="UI not found")
+    return FileResponse(path)

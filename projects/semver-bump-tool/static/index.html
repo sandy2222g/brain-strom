@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SemVer Bump Tool</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    .row { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; margin-bottom: 0.75rem; }
+    input[type="text"] { padding: 0.45rem 0.65rem; font-family: ui-monospace, monospace; }
+    button { padding: 0.45rem 0.9rem; font-size: 0.9rem; cursor: pointer; }
+    .card { background: #f3f4f6; border-radius: 8px; padding: 1rem; margin-top: 1rem; font-family: ui-monospace, monospace; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>SemVer Bump Tool</h1>
+  <div class="row">
+    <input id="version" type="text" value="v1.2.3" />
+    <input id="pre" type="text" placeholder="pre (e.g. rc.1)" />
+    <input id="build" type="text" placeholder="build (e.g. 001)" />
+  </div>
+  <div class="row">
+    <button type="button" data-part="major">Major</button>
+    <button type="button" data-part="minor">Minor</button>
+    <button type="button" data-part="patch">Patch</button>
+    <button type="button" data-part="prerelease">Prerelease</button>
+    <button type="button" data-part="release">Release</button>
+  </div>
+  <div id="error" class="error"></div>
+  <div id="result" class="card" hidden>
+    <div id="outText"></div>
+    <button id="copyBtn" type="button" style="margin-top: 0.6rem;">Copy Next Version</button>
+  </div>
+  <script>
+    const error = document.getElementById("error");
+    const result = document.getElementById("result");
+    const outText = document.getElementById("outText");
+    let lastNext = "";
+
+    async function bump(part) {
+      error.textContent = "";
+      result.hidden = true;
+      const res = await fetch("/bump", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          version: document.getElementById("version").value,
+          part,
+          pre: document.getElementById("pre").value || null,
+          build: document.getElementById("build").value || null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Invalid version";
+        return;
+      }
+      lastNext = data.next;
+      outText.textContent = `${data.previous}  ->  ${data.next}  (tag: ${data.tag})`;
+      result.hidden = false;
+    }
+
+    for (const btn of document.querySelectorAll("button[data-part]")) {
+      btn.addEventListener("click", () => bump(btn.dataset.part));
+    }
+    document.getElementById("copyBtn").addEventListener("click", () => {
+      if (lastNext) navigator.clipboard.writeText(lastNext);
+    });
+  </script>
+</body>
+</html>

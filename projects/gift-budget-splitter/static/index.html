@@ -7,29 +7,36 @@
 main{max-width:900px;margin:0 auto;padding:32px 16px}
 h1{margin:0;font-size:2.4rem;color:var(--accent)}p{color:var(--mute)}
 button{background:var(--accent);color:#fff;border:0;padding:.6rem 1.4rem;font:inherit;border-radius:8px;cursor:pointer}
-.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:20px}
-.col{background:var(--card);border-radius:12px;padding:16px;box-shadow:0 2px 0 #e8b4c8}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:16px;margin-top:20px}
+.col{background:var(--card);border-radius:12px;padding:16px;box-shadow:0 2px 0 #e8b4c8;min-width:0}
 .col h2{margin:0;font-size:1.1rem}.big{font-size:2rem;font-weight:bold;color:var(--accent)}
 ul{list-style:none;padding:0;margin:10px 0 0}li{display:flex;justify-content:space-between;border-top:1px dashed #e8b4c8;padding:6px 0;font-size:.95rem}
 @media (prefers-color-scheme: dark){:root{--bg:#2a1620;--ink:#fde8ef;--accent:#ff7eb0;--card:#3b2230;--mute:#e7b9c9}button{color:#2a1620}.col{box-shadow:0 2px 0 #1a0d14}}
 </style></head><body><main>
 <h1>Gift Budget Splitter</h1>
-<p id="sub">One budget, five people: who gets what?</p>
-<button id="go">Plan the sample budget</button><div class="cols" id="out"></div></main>
+<p id="sub" role="status">One budget, five people: who gets what?</p>
+<button id="go">Plan the sample budget</button><div class="cols" id="out" aria-live="polite"></div></main>
 <script>
-const out=document.getElementById("out");
-document.getElementById("go").onclick=async()=>{try{
-  const s=await (await fetch("/sample")).json();
-  const r=await (await fetch("/plan",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(s)})).json();
+const out=document.getElementById("out");let ac=null;
+document.getElementById("go").onclick=async()=>{if(ac)ac.abort();ac=new AbortController();const sig=ac.signal;try{
+  const sr=await fetch("/sample",{signal:sig});if(!sr.ok)throw new Error(String(sr.status));const s=await sr.json();
+  const pr=await fetch("/plan",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(s),signal:sig});if(!pr.ok)throw new Error(String(pr.status));const r=await pr.json();
   document.getElementById("sub").textContent=`Budget $${s.budget}.`;
   out.innerHTML="";
   for(const [k,t] of [["optimal","Best joy for the budget"],["equal_share","Equal allowance each"]]){
     const p=r[k],d=document.createElement("div");d.className="col";
-    let h=`<h2>${t}</h2><div class="big">${p.joy} joy</div><div>spent $${p.spent}</div><ul>`;
-    for(const [n,g] of Object.entries(p.gifts))h+=`<li><span>${n}: ${g?g.name:"nothing"}</span><span>${g?"$"+g.price:""}</span></li>`;
-    d.innerHTML=h+"</ul>";out.appendChild(d);
+    const h2=document.createElement("h2");h2.textContent=t;d.appendChild(h2);
+    const big=document.createElement("div");big.className="big";big.textContent=`${p.joy} joy`;d.appendChild(big);
+    const sp=document.createElement("div");sp.textContent=`spent $${p.spent}`;d.appendChild(sp);
+    const ul=document.createElement("ul");
+    for(const [n,g] of Object.entries(p.gifts)){
+      const li=document.createElement("li"),s1=document.createElement("span"),s2=document.createElement("span");
+      s1.textContent=`${n}: ${g?g.name:"nothing"}`;s2.textContent=g?"$"+g.price:"";
+      li.appendChild(s1);li.appendChild(s2);ul.appendChild(li);
+    }
+    d.appendChild(ul);out.appendChild(d);
   }
-}catch(e){document.getElementById("sub").textContent="Could not plan the gifts. Try again.";out.innerHTML="";}
+}catch(e){if(e.name==="AbortError")return;document.getElementById("sub").textContent="Could not plan the gifts. Try again.";out.innerHTML="";}
 };
 document.getElementById("go").click();
 </script></body></html>

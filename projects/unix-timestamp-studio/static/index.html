@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Unix Timestamp Studio</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 780px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    .row { display: flex; gap: 0.6rem; align-items: center; margin-bottom: 0.75rem; }
+    input[type="text"], input[type="number"] { flex: 1; padding: 0.45rem 0.65rem; font-family: ui-monospace, monospace; }
+    select, button { padding: 0.45rem 0.9rem; font-size: 0.95rem; cursor: pointer; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+    table { width: 100%; border-collapse: collapse; margin-top: 1rem; font-family: ui-monospace, monospace; font-size: 0.9rem; }
+    th, td { border: 1px solid #d1d5db; padding: 0.45rem 0.6rem; text-align: left; }
+    th { background: #f3f4f6; width: 150px; }
+  </style>
+</head>
+<body>
+  <h1>Unix Timestamp Studio</h1>
+  <div class="row">
+    <input id="epochInput" type="number" step="any" value="1700000000" />
+    <select id="unit">
+      <option value="auto" selected>Auto</option>
+      <option value="s">Seconds</option>
+      <option value="ms">Milliseconds</option>
+    </select>
+    <button id="epochBtn" type="button">Convert Epoch</button>
+  </div>
+  <div class="row">
+    <input id="isoInput" type="text" value="2023-11-14T22:13:20Z" />
+    <button id="isoBtn" type="button">Convert ISO</button>
+  </div>
+  <div id="error" class="error"></div>
+  <table id="resultTable" hidden><tbody id="resultBody"></tbody></table>
+  <script>
+    const error = document.getElementById("error");
+    const table = document.getElementById("resultTable");
+    const body = document.getElementById("resultBody");
+
+    function render(data) {
+      body.innerHTML = "";
+      for (const [k, v] of Object.entries(data)) {
+        const tr = document.createElement("tr");
+        const th = document.createElement("th");
+        th.textContent = k;
+        const td = document.createElement("td");
+        td.textContent = String(v);
+        tr.append(th, td);
+        body.appendChild(tr);
+      }
+      table.hidden = false;
+    }
+
+    async function callApi(url, payload) {
+      error.textContent = "";
+      table.hidden = true;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Conversion failed";
+        return;
+      }
+      render(data);
+    }
+
+    document.getElementById("epochBtn").addEventListener("click", () =>
+      callApi("/from-epoch", {
+        value: Number(document.getElementById("epochInput").value),
+        unit: document.getElementById("unit").value,
+      })
+    );
+    document.getElementById("isoBtn").addEventListener("click", () =>
+      callApi("/from-iso", { iso_text: document.getElementById("isoInput").value })
+    );
+  </script>
+</body>
+</html>

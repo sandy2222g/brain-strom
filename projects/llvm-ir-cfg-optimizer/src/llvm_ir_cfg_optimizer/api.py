@@ -7,9 +7,8 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, Field
-
 from llvm_ir_cfg_optimizer.core import IRError, optimize_ir
+from pydantic import BaseModel, Field
 
 ROOT = Path(__file__).resolve().parents[2]
 

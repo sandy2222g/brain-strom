@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HTTP Link Header Parser</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 860px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    h1 { font-size: 1.5rem; margin-bottom: 0.5rem; }
+    textarea { width: 100%; min-height: 110px; font-family: ui-monospace, monospace; padding: 0.6rem; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; }
+    button { margin-top: 0.6rem; padding: 0.45rem 0.9rem; border: 1px solid #2563eb; background: #2563eb; color: #fff; border-radius: 6px; cursor: pointer; }
+    .error { color: #b91c1c; margin-top: 0.5rem; font-size: 0.9rem; }
+    table { width: 100%; border-collapse: collapse; margin-top: 1rem; font-size: 0.9rem; }
+    th, td { border: 1px solid #e2e8f0; padding: 0.45rem 0.6rem; text-align: left; }
+    th { background: #f8fafc; }
+    .badge { display: inline-block; background: #dbeafe; color: #1e40af; padding: 0.1rem 0.45rem; border-radius: 999px; font-size: 0.8rem; }
+  </style>
+</head>
+<body>
+  <h1>HTTP Link Header Parser</h1>
+  <textarea id="input">Link: &lt;https://api.example.com/items?page=2&gt;; rel="next"; title="Next page", &lt;https://api.example.com/items?page=5&gt;; rel="last"</textarea>
+  <br />
+  <button id="parseBtn">Parse Header</button>
+  <div id="error" class="error"></div>
+  <div id="result"></div>
+  <script>
+    const inputEl = document.getElementById("input");
+    const errorEl = document.getElementById("error");
+    const resultEl = document.getElementById("result");
+
+    document.getElementById("parseBtn").addEventListener("click", async () => {
+      errorEl.textContent = "";
+      resultEl.innerHTML = "";
+      const res = await fetch("/parse", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ header: inputEl.value }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        errorEl.textContent = data.detail || "Parse failed";
+        return;
+      }
+      const rows = data.links.map((link) => {
+        const params = Object.entries(link.params).map(([k, v]) => `${k}=${v}`).join("; ");
+        return `<tr><td><span class="badge">${link.rel || "(none)"}</span></td><td>${link.url}</td><td>${params}</td></tr>`;
+      }).join("");
+      resultEl.innerHTML = `<p>Parsed <strong>${data.count}</strong> link(s).</p><table><thead><tr><th>rel</th><th>URL</th><th>Params</th></tr></thead><tbody>${rows}</tbody></table>`;
+    });
+  </script>
+</body>
+</html>

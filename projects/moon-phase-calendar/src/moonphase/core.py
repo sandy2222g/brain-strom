@@ -88,7 +88,7 @@ def month_calendar(year: int, month: int) -> list[dict[str, object]]:
 
 
 def reference() -> list[datetime]:
-    return [datetime.fromisoformat(s) for s in json.loads(DATA.read_text())["full_moons"]]
+    return [datetime.fromisoformat(s) for s in json.loads(DATA.read_text(encoding="utf-8"))["full_moons"]]
 
 
 def error_hours(corrected: bool) -> list[float]:

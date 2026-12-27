@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CSV Row Deduplicator</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 820px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    textarea { width: 100%; min-height: 150px; font-family: ui-monospace, monospace; padding: 0.7rem; box-sizing: border-box; }
+    .controls { display: flex; gap: 0.7rem; flex-wrap: wrap; align-items: center; margin: 0.75rem 0; }
+    input[type="text"] { flex: 1; min-width: 180px; padding: 0.45rem 0.65rem; font-family: ui-monospace, monospace; }
+    button { padding: 0.45rem 0.95rem; font-size: 0.95rem; cursor: pointer; }
+    pre { background: #f3f4f6; padding: 0.9rem; border-radius: 6px; overflow-x: auto; min-height: 4rem; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>CSV Row Deduplicator</h1>
+  <textarea id="csv">email,name
+ada@example.com,Ada
+ADA@example.com,Ada Dup
+grace@example.com,Grace
+grace@example.com,Grace</textarea>
+  <div class="controls">
+    <input id="keys" type="text" placeholder="Optional key columns (e.g. email)" value="email" />
+    <label><input id="ignoreCase" type="checkbox" checked /> Ignore case</label>
+    <button id="dedupBtn" type="button">Deduplicate</button>
+    <button id="copyBtn" type="button">Copy CSV</button>
+    <span id="meta"></span>
+  </div>
+  <div id="error" class="error"></div>
+  <pre id="output" hidden></pre>
+  <script>
+    const error = document.getElementById("error");
+    const output = document.getElementById("output");
+    const meta = document.getElementById("meta");
+
+    async function run() {
+      error.textContent = "";
+      output.hidden = true;
+      meta.textContent = "";
+      const keyCols = document.getElementById("keys").value.split(",").map((c) => c.trim()).filter(Boolean);
+      const res = await fetch("/dedup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          csv_text: document.getElementById("csv").value,
+          key_columns: keyCols.length ? keyCols : null,
+          ignore_case: document.getElementById("ignoreCase").checked,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Deduplication failed";
+        return;
+      }
+      meta.textContent = `${data.original_rows} -> ${data.unique_rows} unique (${data.removed_rows} removed)`;
+      output.textContent = data.csv;
+      output.hidden = false;
+    }
+
+    document.getElementById("dedupBtn").addEventListener("click", run);
+    document.getElementById("copyBtn").addEventListener("click", () => {
+      if (output.textContent) navigator.clipboard.writeText(output.textContent);
+    });
+    run();
+  </script>
+</body>
+</html>

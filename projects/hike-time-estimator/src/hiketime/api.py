@@ -17,9 +17,9 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class TrailIn(BaseModel):
     sunset: str
-    pace_kmh: float = Field(default=5.0, gt=0, le=15)
-    ascent_min_per_100m: float = Field(default=10.0, ge=0, le=60)
-    rest_min_per_hour: float = Field(default=5.0, ge=0, le=30)
+    pace_kmh: float = Field(default=5.0, gt=0, le=15, allow_inf_nan=False)
+    ascent_min_per_100m: float = Field(default=10.0, ge=0, le=60, allow_inf_nan=False)
+    rest_min_per_hour: float = Field(default=5.0, ge=0, le=30, allow_inf_nan=False)
     points: list[dict[str, Any]] = Field(max_length=500)
 
 
@@ -46,7 +46,8 @@ def make_estimate(body: TrailIn) -> dict[str, Any]:
 
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(ROOT / "static" / "index.html")
-
-
+    path = ROOT / "static" / "index.html"
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="UI not found")
+    return FileResponse(path)
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")

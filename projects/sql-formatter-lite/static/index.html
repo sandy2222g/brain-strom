@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SQL Formatter Lite</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 820px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    textarea { width: 100%; min-height: 140px; font-family: ui-monospace, monospace; padding: 0.7rem; box-sizing: border-box; }
+    .controls { display: flex; gap: 0.8rem; align-items: center; margin: 0.75rem 0; }
+    button { padding: 0.45rem 0.95rem; font-size: 0.95rem; cursor: pointer; }
+    pre { background: #f3f4f6; padding: 0.9rem; border-radius: 6px; overflow-x: auto; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>SQL Formatter Lite</h1>
+  <textarea id="sql">select id, name from users left join orders on users.id = orders.user_id where status = 'select from' order by name desc limit 10;</textarea>
+  <div class="controls">
+    <label><input id="upper" type="checkbox" checked /> Uppercase keywords</label>
+    <button id="formatBtn" type="button">Format</button>
+    <button id="copyBtn" type="button">Copy</button>
+    <span id="meta"></span>
+  </div>
+  <div id="error" class="error"></div>
+  <pre id="output" hidden></pre>
+  <script>
+    const error = document.getElementById("error");
+    const output = document.getElementById("output");
+    const meta = document.getElementById("meta");
+
+    async function run() {
+      error.textContent = "";
+      output.hidden = true;
+      meta.textContent = "";
+      const res = await fetch("/format", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sql: document.getElementById("sql").value,
+          uppercase_keywords: document.getElementById("upper").checked,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Format failed";
+        return;
+      }
+      meta.textContent = `${data.statement_count} statement(s), ${data.line_count} lines`;
+      output.textContent = data.formatted;
+      output.hidden = false;
+    }
+
+    document.getElementById("formatBtn").addEventListener("click", run);
+    document.getElementById("copyBtn").addEventListener("click", () => {
+      if (output.textContent) navigator.clipboard.writeText(output.textContent);
+    });
+    run();
+  </script>
+</body>
+</html>

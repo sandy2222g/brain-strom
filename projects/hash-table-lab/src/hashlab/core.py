@@ -107,6 +107,8 @@ def measure(kind: str, load: float, m: int = 1009, trials: int = 8, seed: int = 
     """Average probes for searching keys NOT in the table, at the given load factor."""
     if not 0 < load < 1:
         raise HashError("load must be between 0 and 1")
+    if isinstance(trials, bool) or trials < 1:
+        raise HashError("trials must be at least 1")
     rng = random.Random(seed)
     total, count = 0, 0
     for _ in range(trials):
@@ -121,6 +123,8 @@ def measure(kind: str, load: float, m: int = 1009, trials: int = 8, seed: int = 
 
 
 def curves(loads: list[float], m: int = 1009) -> dict[str, dict[str, list[float]]]:
+    if not loads:
+        raise HashError("loads must not be empty")
     out: dict[str, dict[str, list[float]]] = {}
     for kind in ("chaining", "linear", "double"):
         out[kind] = {

@@ -16,7 +16,7 @@ def split_bill(total_cents: int, people: int, tip_pct: float) -> list[int]:
     if isinstance(total_cents, bool) or not isinstance(total_cents, int) or total_cents < 0:
         raise ValueError("total_cents must be an integer >= 0")
     if isinstance(tip_pct, bool) or not isinstance(tip_pct, (int, float)):
-        raise ValueError("tip_pct must be a number")
+        raise TypeError("tip_pct must be a number")
     if not math.isfinite(tip_pct) or tip_pct < 0:
         raise ValueError("tip_pct must be finite and >= 0")
 

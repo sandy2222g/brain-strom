@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ASCII Table Lookup</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 860px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    .row { display: flex; gap: 0.65rem; align-items: center; margin-bottom: 0.75rem; }
+    input[type="text"] { flex: 1; padding: 0.45rem 0.65rem; font-family: ui-monospace, monospace; }
+    input[type="number"] { width: 100px; padding: 0.45rem 0.55rem; font-family: ui-monospace, monospace; }
+    button { padding: 0.45rem 0.9rem; font-size: 0.9rem; cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; margin-top: 0.75rem; font-family: ui-monospace, monospace; font-size: 0.88rem; }
+    th, td { border: 1px solid #d1d5db; padding: 0.4rem 0.6rem; text-align: left; }
+    th { background: #f3f4f6; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+    pre { background: #f3f4f6; padding: 0.75rem; border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <h1>ASCII Table Lookup</h1>
+  <h2>Inspect Text</h2>
+  <div class="row">
+    <input id="textInput" type="text" value="Hi! A0" />
+    <button id="inspectBtn" type="button">Inspect</button>
+  </div>
+  <table id="table" hidden>
+    <thead><tr><th>Name</th><th>Dec</th><th>Hex</th><th>Oct</th><th>Bin</th><th>Category</th></tr></thead>
+    <tbody id="tbody"></tbody>
+  </table>
+
+  <h2>Lookup Code (0–127)</h2>
+  <div class="row">
+    <input id="codeInput" type="number" min="0" max="127" value="65" />
+    <button id="lookupBtn" type="button">Lookup</button>
+  </div>
+  <div id="error" class="error"></div>
+  <pre id="codeOut" hidden></pre>
+
+  <script>
+    async function runInspect() {
+      const res = await fetch("/inspect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: document.getElementById("textInput").value }),
+      });
+      const data = await res.json();
+      const tbody = document.getElementById("tbody");
+      tbody.innerHTML = "";
+      for (const item of data.items) {
+        const tr = document.createElement("tr");
+        for (const v of [item.name, item.dec, item.hex, item.oct, item.bin, item.category]) {
+          const td = document.createElement("td");
+          td.textContent = String(v);
+          tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+      }
+      document.getElementById("table").hidden = data.items.length === 0;
+    }
+
+    async function runLookup() {
+      const error = document.getElementById("error");
+      const out = document.getElementById("codeOut");
+      error.textContent = "";
+      out.hidden = true;
+      const code = Number(document.getElementById("codeInput").value);
+      const res = await fetch(`/code/${encodeURIComponent(code)}`);
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Invalid code";
+        return;
+      }
+      out.textContent = JSON.stringify(data, null, 2);
+      out.hidden = false;
+    }
+
+    document.getElementById("inspectBtn").addEventListener("click", runInspect);
+    document.getElementById("lookupBtn").addEventListener("click", runLookup);
+    runInspect();
+    runLookup();
+  </script>
+</body>
+</html>

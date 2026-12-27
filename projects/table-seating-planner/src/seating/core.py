@@ -49,7 +49,7 @@ def build(guests: list[str], likes: list[list[str]], feuds: list[list[str]], tab
 
 
 def load(path: Path = DATA) -> Party:
-    raw = json.loads(path.read_text())
+    raw = json.loads(path.read_text(encoding="utf-8"))
     return build(raw["guests"], raw["likes"], raw["feuds"], raw["tables"], raw["seats"])
 
 

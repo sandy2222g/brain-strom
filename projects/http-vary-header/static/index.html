@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HTTP Vary Header Normalizer</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    h1 { font-size: 1.5rem; margin-bottom: 0.5rem; }
+    .presets { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.75rem; }
+    .chip { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; padding: 0.25rem 0.6rem; border-radius: 999px; font-size: 0.8rem; cursor: pointer; }
+    .row { display: flex; gap: 0.6rem; margin-bottom: 0.75rem; }
+    input[type="text"] { flex: 1; padding: 0.45rem 0.6rem; font-family: ui-monospace, monospace; border: 1px solid #cbd5e1; border-radius: 6px; }
+    button { padding: 0.45rem 0.9rem; border: 1px solid #2563eb; background: #2563eb; color: #fff; border-radius: 6px; cursor: pointer; }
+    button.secondary { background: #fff; color: #2563eb; }
+    .error { color: #b91c1c; font-size: 0.9rem; margin: 0.4rem 0; }
+    pre { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 0.75rem; overflow-x: auto; font-size: 0.9rem; }
+    ul { color: #92400e; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>HTTP Vary Header Normalizer</h1>
+  <div class="presets">
+    <button class="chip" data-val="Vary: accept-encoding, origin, Accept-Encoding">Duplicates</button>
+    <button class="chip" data-val="accept-language, user-agent">Locale + UA</button>
+    <button class="chip" data-val="*">Wildcard *</button>
+  </div>
+  <div class="row">
+    <input type="text" id="header" value="Vary: accept-encoding, origin, Accept-Encoding" />
+    <button id="runBtn">Normalize</button>
+    <button id="copyBtn" class="secondary">Copy</button>
+  </div>
+  <div id="error" class="error"></div>
+  <pre id="output"></pre>
+  <ul id="warnings"></ul>
+  <script>
+    const headerEl = document.getElementById("header");
+    const errorEl = document.getElementById("error");
+    const outputEl = document.getElementById("output");
+    const warningsEl = document.getElementById("warnings");
+
+    for (const chip of document.querySelectorAll(".chip")) {
+      chip.addEventListener("click", () => { headerEl.value = chip.dataset.val; });
+    }
+
+    document.getElementById("runBtn").addEventListener("click", async () => {
+      errorEl.textContent = "";
+      outputEl.textContent = "";
+      warningsEl.innerHTML = "";
+      const res = await fetch("/normalize", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ header: headerEl.value }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        errorEl.textContent = data.detail || "Request failed";
+        return;
+      }
+      outputEl.textContent = "Vary: " + data.header;
+      warningsEl.innerHTML = data.warnings.map((w) => `<li>${w}</li>`).join("");
+    });
+
+    document.getElementById("copyBtn").addEventListener("click", async () => {
+      if (outputEl.textContent) {
+        await navigator.clipboard.writeText(outputEl.textContent);
+      }
+    });
+  </script>
+</body>
+</html>

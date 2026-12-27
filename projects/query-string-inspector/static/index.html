@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Query String Inspector</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 820px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    input[type="text"] { width: 100%; font-family: ui-monospace, monospace; padding: 0.55rem 0.7rem; box-sizing: border-box; }
+    .controls { display: flex; gap: 1rem; align-items: center; margin: 0.75rem 0; }
+    button { padding: 0.45rem 0.95rem; font-size: 0.95rem; cursor: pointer; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+    .badge { display: inline-block; padding: 0.25rem 0.6rem; border-radius: 999px; background: #fef3c7; color: #92400e; font-size: 0.85rem; }
+    pre { background: #f3f4f6; padding: 0.8rem; border-radius: 6px; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; margin-top: 0.75rem; font-family: ui-monospace, monospace; font-size: 0.9rem; }
+    th, td { border: 1px solid #d1d5db; padding: 0.45rem 0.6rem; text-align: left; }
+    th { background: #f3f4f6; }
+  </style>
+</head>
+<body>
+  <h1>Query String Inspector</h1>
+  <input id="rawInput" type="text" value="https://example.com/search?z=1&a=hello&a=world&empty=" />
+  <div class="controls">
+    <label><input id="sortKeys" type="checkbox" checked /> Sort keys</label>
+    <label><input id="dropEmpty" type="checkbox" /> Drop empty</label>
+    <button id="inspectBtn" type="button">Inspect</button>
+    <button id="copyBtn" type="button">Copy URL</button>
+  </div>
+  <div id="error" class="error"></div>
+  <div id="dupBadge"></div>
+  <pre id="normalized"></pre>
+  <table id="resultTable" hidden>
+    <thead><tr><th>Key</th><th>Value</th></tr></thead>
+    <tbody id="resultBody"></tbody>
+  </table>
+  <script>
+    const error = document.getElementById("error");
+    const dupBadge = document.getElementById("dupBadge");
+    const normalized = document.getElementById("normalized");
+    const table = document.getElementById("resultTable");
+    const body = document.getElementById("resultBody");
+
+    document.getElementById("inspectBtn").addEventListener("click", async () => {
+      error.textContent = "";
+      dupBadge.innerHTML = "";
+      normalized.textContent = "";
+      table.hidden = true;
+      const res = await fetch("/inspect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          raw: document.getElementById("rawInput").value,
+          sort_keys: document.getElementById("sortKeys").checked,
+          drop_empty: document.getElementById("dropEmpty").checked,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Invalid input";
+        return;
+      }
+      normalized.textContent = data.normalized_url;
+      if (data.duplicates.length) {
+        dupBadge.innerHTML = `<span class="badge">Duplicates: ${data.duplicates.join(", ")}</span>`;
+      }
+      body.innerHTML = "";
+      for (const p of data.params) {
+        const tr = document.createElement("tr");
+        const k = document.createElement("td");
+        k.textContent = p.key;
+        const v = document.createElement("td");
+        v.textContent = p.value;
+        tr.append(k, v);
+        body.appendChild(tr);
+      }
+      table.hidden = false;
+    });
+
+    document.getElementById("copyBtn").addEventListener("click", async () => {
+      if (normalized.textContent) {
+        await navigator.clipboard.writeText(normalized.textContent);
+      }
+    });
+  </script>
+</body>
+</html>

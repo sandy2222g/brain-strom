@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CSV Column Profiler</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 920px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    textarea { width: 100%; min-height: 160px; font-family: ui-monospace, monospace; padding: 0.75rem; box-sizing: border-box; }
+    button { margin: 0.75rem 0; padding: 0.5rem 1rem; font-size: 0.95rem; cursor: pointer; }
+    .summary { font-weight: 600; margin: 0.5rem 0; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+    table { width: 100%; border-collapse: collapse; margin-top: 0.75rem; font-family: ui-monospace, monospace; font-size: 0.9rem; }
+    th, td { border: 1px solid #d1d5db; padding: 0.45rem 0.6rem; text-align: left; }
+    th { background: #f3f4f6; }
+  </style>
+</head>
+<body>
+  <h1>CSV Column Profiler</h1>
+  <textarea id="csvInput">name,age,score,notes
+Ada,36,98.5,
+Grace,85,99.0,
+Alan,41,92.25,</textarea>
+  <div>
+    <button id="profileBtn" type="button">Profile</button>
+  </div>
+  <div id="error" class="error"></div>
+  <div id="summary" class="summary"></div>
+  <table id="resultTable" hidden>
+    <thead>
+      <tr><th>Column</th><th>Type</th><th>Non-Null</th><th>Nulls</th><th>Unique</th><th>Min</th><th>Max</th><th>Mean</th></tr>
+    </thead>
+    <tbody id="resultBody"></tbody>
+  </table>
+  <script>
+    const error = document.getElementById("error");
+    const summary = document.getElementById("summary");
+    const table = document.getElementById("resultTable");
+    const body = document.getElementById("resultBody");
+
+    document.getElementById("profileBtn").addEventListener("click", async () => {
+      error.textContent = "";
+      summary.textContent = "";
+      table.hidden = true;
+      const res = await fetch("/profile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ csv_text: document.getElementById("csvInput").value }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Failed to profile CSV";
+        return;
+      }
+      summary.textContent = `${data.rows} rows, ${data.columns.length} columns`;
+      body.innerHTML = "";
+      for (const col of data.columns) {
+        const tr = document.createElement("tr");
+        for (const val of [
+          col.name,
+          col.inferred_type,
+          col.non_null,
+          col.nulls,
+          col.unique,
+          col.min ?? "-",
+          col.max ?? "-",
+          col.mean ?? "-",
+        ]) {
+          const td = document.createElement("td");
+          td.textContent = String(val);
+          tr.appendChild(td);
+        }
+        body.appendChild(tr);
+      }
+      table.hidden = false;
+    });
+  </script>
+</body>
+</html>

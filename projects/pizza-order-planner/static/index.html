@@ -16,7 +16,7 @@ table{width:100%;border-collapse:collapse}td{padding:5px 0;border-bottom:1px dot
 @media (prefers-color-scheme: dark){:root{--bg:#1c1410;--ink:#f8e9d6;--card:#2a1d17;--red:#ff7a6e;--green:#2f7a50}body{background:var(--bg)}header{background:#8c1f1a}button{background:#2f7a50;color:#fff}.ok{color:#7fd39a}.tag{color:#1c1410}}
 </style></head><body><main>
 <header><h1>Pizza Order Planner</h1><p>Cheapest order that feeds meat eaters, vegetarians and vegans.</p></header>
-<div class="row"><div class="box"><h2>The party</h2><div class="f" id="f"></div><div id="menu"></div><button id="go">Plan the order</button> <span id="err"></span></div>
+<div class="row"><div class="box"><h2>The party</h2><div class="f" id="f"></div><div id="menu"></div><button id="go">Plan the order</button> <span id="err" aria-live="polite"></span></div>
 <div class="box"><h2>Smart order</h2><div id="p"></div><h2 style="margin-top:18px">Cheapest-slice order (naive)</h2><div id="n"></div></div></div></main>
 <script>
 let D;const $=i=>document.getElementById(i);

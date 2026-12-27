@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Markdown Strip Links</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --border: #334155;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f1f5f9;
+        --card: #ffffff;
+        --text: #0f172a;
+        --muted: #475569;
+        --accent: #0284c7;
+        --border: #cbd5e1;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 2rem 1rem;
+    }
+    .container { max-width: 780px; margin: 0 auto; }
+    h1 { margin: 0 0 0.25rem; font-size: 1.75rem; }
+    p.sub { margin: 0 0 1.5rem; color: var(--muted); }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.25rem;
+      margin-bottom: 1.25rem;
+    }
+    textarea {
+      width: 100%;
+      min-height: 150px;
+      padding: 0.75rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.9rem;
+    }
+    .actions {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+      margin-top: 0.75rem;
+      flex-wrap: wrap;
+    }
+    button {
+      padding: 0.6rem 1rem;
+      border: none;
+      border-radius: 6px;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .meta { color: var(--muted); font-size: 0.9rem; margin-left: auto; }
+    pre {
+      margin: 0.75rem 0 0;
+      padding: 0.75rem;
+      border-radius: 6px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      white-space: pre-wrap;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Markdown Strip Links</h1>
+    <p class="sub">Remove inline Markdown links and optionally images, keeping text.</p>
+
+    <div class="card">
+      <textarea id="md-input">Read the [docs](https://example.com/docs) and view ![logo](https://example.com/logo.png).</textarea>
+      <div class="actions">
+        <label><input id="keep-images" type="checkbox" /> Keep images</label>
+        <button id="strip-btn" type="button">Strip</button>
+        <button id="copy-btn" type="button" class="secondary" hidden>Copy Output</button>
+        <span id="meta" class="meta"></span>
+      </div>
+      <pre id="out" hidden></pre>
+    </div>
+  </div>
+
+  <script>
+    const inputEl = document.getElementById("md-input");
+    const keepImagesEl = document.getElementById("keep-images");
+    const stripBtn = document.getElementById("strip-btn");
+    const copyBtn = document.getElementById("copy-btn");
+    const metaEl = document.getElementById("meta");
+    const outEl = document.getElementById("out");
+    let lastOutput = "";
+
+    stripBtn.addEventListener("click", async () => {
+      const res = await fetch("/strip", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          markdown_text: inputEl.value,
+          keep_images: keepImagesEl.checked,
+        }),
+      });
+      const data = await res.json();
+      lastOutput = data.output;
+      outEl.textContent = data.output;
+      outEl.hidden = false;
+      copyBtn.hidden = false;
+      metaEl.textContent = `${data.links_removed} link(s), ${data.images_removed} image(s) removed`;
+    });
+
+    copyBtn.addEventListener("click", async () => {
+      if (!lastOutput) return;
+      await navigator.clipboard.writeText(lastOutput);
+      copyBtn.textContent = "Copied!";
+      setTimeout(() => { copyBtn.textContent = "Copy Output"; }, 1200);
+    });
+  </script>
+</body>
+</html>

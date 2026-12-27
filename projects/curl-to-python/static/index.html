@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>curl to Python</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 820px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    textarea { width: 100%; min-height: 120px; font-family: ui-monospace, monospace; padding: 0.7rem; box-sizing: border-box; }
+    .controls { display: flex; gap: 0.75rem; align-items: center; margin: 0.75rem 0; }
+    button, select { padding: 0.45rem 0.95rem; font-size: 0.95rem; cursor: pointer; }
+    pre { background: #f3f4f6; padding: 0.9rem; border-radius: 6px; overflow-x: auto; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>curl to Python</h1>
+  <textarea id="cmd">curl -X POST https://api.example.com/items -H "Content-Type: application/json" -d '{"name": "widget"}'</textarea>
+  <div class="controls">
+    <select id="lib">
+      <option value="httpx" selected>httpx</option>
+      <option value="requests">requests</option>
+    </select>
+    <button id="convertBtn" type="button">Convert</button>
+    <button id="copyBtn" type="button">Copy Python</button>
+  </div>
+  <div id="error" class="error"></div>
+  <pre id="output" hidden></pre>
+  <script>
+    const error = document.getElementById("error");
+    const output = document.getElementById("output");
+
+    async function run() {
+      error.textContent = "";
+      output.hidden = true;
+      const res = await fetch("/convert", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          command: document.getElementById("cmd").value,
+          library: document.getElementById("lib").value,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Conversion failed";
+        return;
+      }
+      output.textContent = data.code;
+      output.hidden = false;
+    }
+
+    document.getElementById("convertBtn").addEventListener("click", run);
+    document.getElementById("copyBtn").addEventListener("click", () => {
+      if (output.textContent) navigator.clipboard.writeText(output.textContent);
+    });
+    run();
+  </script>
+</body>
+</html>

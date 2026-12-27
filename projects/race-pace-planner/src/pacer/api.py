@@ -28,13 +28,13 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class SegmentIn(BaseModel):
-    km: float = Field(gt=0, le=100)
-    grade: float = Field(ge=-30, le=30)
+    km: float = Field(gt=0, le=100, allow_inf_nan=False)
+    grade: float = Field(ge=-30, le=30, allow_inf_nan=False)
 
 
 class PlanIn(BaseModel):
     segments: list[SegmentIn] = Field(min_length=1, max_length=MAX_SEGMENTS)
-    even_kmh: float = Field(gt=0, le=40)
+    even_kmh: float = Field(gt=0, le=40, allow_inf_nan=False)
 
 
 app = FastAPI(title="Race Pace Planner", version="1.0.0")
@@ -47,7 +47,7 @@ def health() -> dict[str, str]:
 
 @app.get("/sample")
 def sample() -> dict[str, Any]:
-    return json.loads(DATA.read_text())
+    return json.loads(DATA.read_text(encoding="utf-8"))
 
 
 @app.post("/plan")
@@ -70,7 +70,8 @@ def plan(body: PlanIn) -> dict[str, Any]:
 
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(ROOT / "static" / "index.html")
-
-
+    path = ROOT / "static" / "index.html"
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="UI not found")
+    return FileResponse(path)
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")

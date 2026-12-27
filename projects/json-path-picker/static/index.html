@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>JSON Path Picker</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 820px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    textarea { width: 100%; min-height: 150px; font-family: ui-monospace, monospace; padding: 0.7rem; box-sizing: border-box; }
+    .row { display: flex; gap: 0.6rem; align-items: center; margin: 0.75rem 0; }
+    input[type="text"] { flex: 1; padding: 0.45rem 0.65rem; font-family: ui-monospace, monospace; }
+    button { padding: 0.45rem 0.95rem; font-size: 0.95rem; cursor: pointer; }
+    .badge { display: inline-block; padding: 0.2rem 0.6rem; border-radius: 999px; background: #e5e7eb; font-size: 0.85rem; }
+    pre { background: #f3f4f6; padding: 0.9rem; border-radius: 6px; overflow-x: auto; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>JSON Path Picker</h1>
+  <textarea id="jsonInput">{
+  "user": {
+    "name": "Ada",
+    "items": ["book", "pen", "lamp"]
+  }
+}</textarea>
+  <div class="row">
+    <input id="pathInput" type="text" value="$.user.items[-1]" />
+    <button id="pickBtn" type="button">Pick</button>
+  </div>
+  <div id="error" class="error"></div>
+  <div id="meta"></div>
+  <pre id="output" hidden></pre>
+  <script>
+    const error = document.getElementById("error");
+    const meta = document.getElementById("meta");
+    const output = document.getElementById("output");
+
+    async function run() {
+      error.textContent = "";
+      meta.innerHTML = "";
+      output.hidden = true;
+      let parsed;
+      try {
+        parsed = JSON.parse(document.getElementById("jsonInput").value);
+      } catch (err) {
+        error.textContent = `Invalid JSON: ${err.message}`;
+        return;
+      }
+      const res = await fetch("/pick", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ data: parsed, path: document.getElementById("pathInput").value }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Invalid path";
+        return;
+      }
+      meta.innerHTML = `<span class="badge">${data.found ? "Found" : "Not found"}</span> <span class="badge">type: ${data.type}</span>`;
+      output.textContent = JSON.stringify(data.value, null, 2);
+      output.hidden = false;
+    }
+
+    document.getElementById("pickBtn").addEventListener("click", run);
+    run();
+  </script>
+</body>
+</html>

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cron Next Runs</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    .row { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; margin-bottom: 0.75rem; }
+    input[type="text"] { flex: 1; min-width: 180px; padding: 0.45rem 0.65rem; font-family: ui-monospace, monospace; }
+    input[type="number"] { width: 70px; padding: 0.45rem 0.5rem; }
+    button { padding: 0.45rem 0.9rem; font-size: 0.9rem; cursor: pointer; }
+    .chips { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
+    .chip { background: #e5e7eb; border: none; border-radius: 999px; padding: 0.25rem 0.7rem; font-family: ui-monospace, monospace; font-size: 0.82rem; }
+    ol { font-family: ui-monospace, monospace; font-size: 0.95rem; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>Cron Next Runs</h1>
+  <div class="row">
+    <input id="expr" type="text" value="*/15 * * * *" />
+    <input id="start" type="text" value="2026-12-24T12:00:00" />
+    <input id="count" type="number" min="1" max="25" value="5" />
+    <button id="previewBtn" type="button">Preview</button>
+  </div>
+  <div class="chips">
+    <button class="chip" type="button" data-e="*/15 * * * *">*/15 * * * *</button>
+    <button class="chip" type="button" data-e="0 9 * * 1-5">0 9 * * 1-5</button>
+    <button class="chip" type="button" data-e="30 0 * * 0">30 0 * * 0</button>
+  </div>
+  <div id="error" class="error"></div>
+  <ol id="runs"></ol>
+  <script>
+    const expr = document.getElementById("expr");
+    const error = document.getElementById("error");
+    const runs = document.getElementById("runs");
+
+    async function run() {
+      error.textContent = "";
+      runs.innerHTML = "";
+      const res = await fetch("/runs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          expr: expr.value,
+          start_iso: document.getElementById("start").value,
+          count: Number(document.getElementById("count").value),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Invalid cron expression";
+        return;
+      }
+      for (const ts of data.runs) {
+        const li = document.createElement("li");
+        li.textContent = ts;
+        runs.appendChild(li);
+      }
+    }
+
+    document.getElementById("previewBtn").addEventListener("click", run);
+    for (const chip of document.querySelectorAll(".chip")) {
+      chip.addEventListener("click", () => { expr.value = chip.dataset.e; run(); });
+    }
+    run();
+  </script>
+</body>
+</html>

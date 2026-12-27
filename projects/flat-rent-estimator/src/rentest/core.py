@@ -17,9 +17,12 @@ class RentError(ValueError):
 
 
 def load_rows() -> tuple[list[list[float]], list[float]]:
-    with DATA.open(newline="") as fh:
-        rows = list(csv.DictReader(fh))
-    return [[float(r[f]) for f in FEATURES] for r in rows], [float(r["rent"]) for r in rows]
+    try:
+        with DATA.open(encoding="utf-8", newline="") as fh:
+            rows = list(csv.DictReader(fh))
+        return [[float(r[f]) for f in FEATURES] for r in rows], [float(r["rent"]) for r in rows]
+    except (OSError, csv.Error, ValueError, KeyError) as err:
+        raise RentError(f"could not load rent data: {err}") from err
 
 
 Split = tuple[list[list[float]], list[float], list[list[float]], list[float]]
@@ -27,6 +30,8 @@ Split = tuple[list[list[float]], list[float], list[list[float]], list[float]]
 
 def split(x: list[list[float]], y: list[float], every: int = 5) -> Split:
     """Deterministic split: every `every`-th row is held out for testing."""
+    if isinstance(every, bool) or every < 2:
+        raise RentError("every must be at least 2")
     tr = [i for i in range(len(x)) if i % every]
     te = [i for i in range(len(x)) if not i % every]
     return [x[i] for i in tr], [y[i] for i in tr], [x[i] for i in te], [y[i] for i in te]
@@ -59,6 +64,9 @@ class Model:
     def predict(self, features: list[float]) -> float:
         if len(features) != len(FEATURES):
             raise RentError(f"expected {len(FEATURES)} features")
+        for v in features:
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+                raise RentError("features must be finite numbers")
         z = [(v - m) / s for v, m, s in zip(features, self.mean, self.scale, strict=True)]
         return self.intercept + sum(c * v for c, v in zip(self.coef, z, strict=True))
 
@@ -70,6 +78,15 @@ class Model:
 def fit(x: list[list[float]], y: list[float], lam: float = LAMBDA) -> Model:
     if len(x) < len(FEATURES) + 2 or len(x) != len(y):
         raise RentError("need more training rows than features")
+    if isinstance(lam, bool) or not math.isfinite(lam) or lam < 0:
+        raise RentError("lam must be a finite non-negative number")
+    for row in x:
+        if len(row) != len(FEATURES) or any(
+            isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) for v in row
+        ):
+            raise RentError("each row must contain finite numeric features")
+    if any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) for v in y):
+        raise RentError("targets must be finite numbers")
     n, p = len(x), len(FEATURES)
     mean = [sum(r[j] for r in x) / n for j in range(p)]
     scale = [math.sqrt(sum((r[j] - mean[j]) ** 2 for r in x) / n) or 1.0 for j in range(p)]

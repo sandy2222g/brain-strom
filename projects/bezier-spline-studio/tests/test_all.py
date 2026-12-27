@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-from fastapi.testclient import TestClient
-
 from bezier_spline_studio.api import app
 from bezier_spline_studio.core import PRESETS, evaluate_spline
+from fastapi.testclient import TestClient
 
 client = TestClient(app)
 

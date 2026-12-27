@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-from fastapi.testclient import TestClient
-
 from bloom_cuckoo_hll_lab.api import app
 from bloom_cuckoo_hll_lab.core import CountMinSketch, CuckooFilter, HyperLogLog
+from fastapi.testclient import TestClient
 
 client = TestClient(app)
 

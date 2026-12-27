@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Line Ending Normalizer</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 820px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    textarea { width: 100%; min-height: 150px; font-family: ui-monospace, monospace; padding: 0.7rem; box-sizing: border-box; }
+    .controls { display: flex; gap: 0.9rem; flex-wrap: wrap; align-items: center; margin: 0.75rem 0; }
+    button, select { padding: 0.45rem 0.9rem; font-size: 0.95rem; cursor: pointer; }
+    .badge { display: inline-block; padding: 0.25rem 0.65rem; border-radius: 999px; background: #e5e7eb; font-size: 0.85rem; }
+    pre { background: #f3f4f6; padding: 0.9rem; border-radius: 6px; overflow-x: auto; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>Line Ending Normalizer</h1>
+  <textarea id="input">line one   
+line two	
+line three</textarea>
+  <div class="controls">
+    <label for="target">Target EOL:</label>
+    <select id="target">
+      <option value="lf" selected>LF (\n)</option>
+      <option value="crlf">CRLF (\r\n)</option>
+      <option value="cr">CR (\r)</option>
+    </select>
+    <label><input id="trim" type="checkbox" checked /> Trim trailing</label>
+    <label><input id="finalNl" type="checkbox" checked /> Ensure final newline</label>
+    <button id="normBtn" type="button">Normalize</button>
+  </div>
+  <div id="error" class="error"></div>
+  <div id="meta"></div>
+  <pre id="output" hidden></pre>
+  <script>
+    const error = document.getElementById("error");
+    const meta = document.getElementById("meta");
+    const output = document.getElementById("output");
+
+    document.getElementById("normBtn").addEventListener("click", async () => {
+      error.textContent = "";
+      meta.innerHTML = "";
+      output.hidden = true;
+      const res = await fetch("/normalize", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: document.getElementById("input").value,
+          target_eol: document.getElementById("target").value,
+          trim_trailing: document.getElementById("trim").checked,
+          ensure_final_newline: document.getElementById("finalNl").checked,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Normalization failed";
+        return;
+      }
+      meta.innerHTML = `<span class="badge">Detected: ${data.detected}</span> ` +
+        `CRLF: ${data.crlf_count}, LF: ${data.lf_count}, CR: ${data.cr_count}, Lines: ${data.line_count}`;
+      output.textContent = data.output;
+      output.hidden = false;
+    });
+  </script>
+</body>
+</html>

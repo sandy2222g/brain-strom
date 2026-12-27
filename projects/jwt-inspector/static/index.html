@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JWT Inspector</title>
+<style>
+:root{--bg:#18181b;--card:#27272a;--ink:#f4f4f5;--acc:#a855f7}
+@media(prefers-color-scheme:light){:root{--bg:#fafafa;--card:#fff;--ink:#18181b;--acc:#7e22ce}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;padding:24px}
+main{max-width:720px;margin:auto}textarea{width:100%;height:90px;font:13px monospace}
+</style></head><body><main><h1>JWT Inspector</h1>
+<textarea id="t" placeholder="Paste JWT here..."></textarea><button type="button" id="go">Decode</button>
+<pre id="out" aria-live="polite"></pre></main>
+<script>
+document.getElementById("go").onclick=async()=>{try{const r=await fetch("/api/decode",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token:t.value})});
+const j=await r.json();if(!r.ok){out.textContent=j.detail||"Error";return}
+out.textContent=JSON.stringify(j,null,2);}catch{out.textContent="Could not decode token."}};
+</script></body></html>

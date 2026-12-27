@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from fastapi.testclient import TestClient
-
 from raycaster_dungeon_studio.api import app
 from raycaster_dungeon_studio.core import PRESETS, render_frame, step_player
 

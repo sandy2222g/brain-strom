@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HTTP Location Resolver</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 780px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    h1 { font-size: 1.5rem; margin-bottom: 0.5rem; }
+    label { display: block; font-size: 0.9rem; font-weight: 600; margin-top: 0.6rem; }
+    input[type="text"] { width: 100%; padding: 0.45rem 0.6rem; font-family: ui-monospace, monospace; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; margin-top: 0.2rem; }
+    button { margin-top: 0.75rem; padding: 0.45rem 0.9rem; border: 1px solid #2563eb; background: #2563eb; color: #fff; border-radius: 6px; cursor: pointer; }
+    .error { color: #b91c1c; font-size: 0.9rem; margin-top: 0.4rem; }
+    .badge { display: inline-block; padding: 0.15rem 0.55rem; border-radius: 999px; font-size: 0.85rem; margin-top: 0.6rem; }
+    .same { background: #dcfce7; color: #166534; }
+    .cross { background: #fef3c7; color: #92400e; }
+    pre { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 0.75rem; overflow-x: auto; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>HTTP Location Resolver</h1>
+  <label for="baseUrl">Base URL</label>
+  <input type="text" id="baseUrl" value="https://example.com/app/v1/login" />
+  <label for="location">Location Header</label>
+  <input type="text" id="location" value="../dashboard?welcome=1" />
+  <button id="runBtn">Resolve</button>
+  <div id="error" class="error"></div>
+  <div id="badge"></div>
+  <pre id="output"></pre>
+  <script>
+    const errorEl = document.getElementById("error");
+    const badgeEl = document.getElementById("badge");
+    const outputEl = document.getElementById("output");
+    document.getElementById("runBtn").addEventListener("click", async () => {
+      errorEl.textContent = "";
+      badgeEl.innerHTML = "";
+      outputEl.textContent = "";
+      const res = await fetch("/resolve", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          base_url: document.getElementById("baseUrl").value,
+          location: document.getElementById("location").value,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        errorEl.textContent = data.detail || "Resolve failed";
+        return;
+      }
+      badgeEl.innerHTML = data.same_origin
+        ? '<span class="badge same">Same Origin</span>'
+        : '<span class="badge cross">Cross Origin</span>';
+      outputEl.textContent = data.resolved_url;
+    });
+  </script>
+</body>
+</html>

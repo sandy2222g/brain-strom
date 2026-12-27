@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>JSON Flatten Studio</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 820px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    textarea { width: 100%; min-height: 150px; font-family: ui-monospace, monospace; padding: 0.7rem; box-sizing: border-box; }
+    .controls { display: flex; gap: 0.65rem; align-items: center; margin: 0.75rem 0; }
+    input[type="text"] { width: 70px; padding: 0.4rem 0.6rem; font-family: ui-monospace, monospace; }
+    button { padding: 0.45rem 0.9rem; font-size: 0.95rem; cursor: pointer; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+    pre { background: #f3f4f6; padding: 0.9rem; border-radius: 6px; overflow-x: auto; min-height: 4rem; }
+  </style>
+</head>
+<body>
+  <h1>JSON Flatten Studio</h1>
+  <textarea id="input">{"user": {"name": "Ada", "roles": ["admin", "dev"]}, "meta": {}}</textarea>
+  <div class="controls">
+    <label for="sep">Separator:</label>
+    <input id="sep" type="text" value="." />
+    <button id="flattenBtn" type="button">Flatten</button>
+    <button id="unflattenBtn" type="button">Unflatten</button>
+    <button id="copyBtn" type="button">Copy Output</button>
+    <span id="meta"></span>
+  </div>
+  <div id="error" class="error"></div>
+  <pre id="output"></pre>
+  <script>
+    const input = document.getElementById("input");
+    const sep = document.getElementById("sep");
+    const error = document.getElementById("error");
+    const output = document.getElementById("output");
+    const meta = document.getElementById("meta");
+
+    async function callEndpoint(endpoint) {
+      error.textContent = "";
+      meta.textContent = "";
+      let parsed;
+      try {
+        parsed = JSON.parse(input.value);
+      } catch (err) {
+        error.textContent = `Invalid JSON: ${err.message}`;
+        return;
+      }
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ data: parsed, separator: sep.value }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Operation failed";
+        return;
+      }
+      output.textContent = JSON.stringify(data.result, null, 2);
+      if (typeof data.key_count === "number") {
+        meta.textContent = `${data.key_count} keys`;
+      }
+    }
+
+    document.getElementById("flattenBtn").addEventListener("click", () => callEndpoint("/flatten"));
+    document.getElementById("unflattenBtn").addEventListener("click", () => callEndpoint("/unflatten"));
+    document.getElementById("copyBtn").addEventListener("click", async () => {
+      if (output.textContent) {
+        await navigator.clipboard.writeText(output.textContent);
+      }
+    });
+  </script>
+</body>
+</html>

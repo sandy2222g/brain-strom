@@ -44,6 +44,8 @@ def sample_size(base_rate: float, min_lift: float, alpha: float = 0.05, power: f
     """Visitors needed PER VARIANT to detect an absolute lift `min_lift` over `base_rate`."""
     if not 0 < base_rate < 1 or min_lift <= 0 or base_rate + min_lift >= 1:
         raise ABError("need 0 < base_rate, min_lift > 0 and base_rate + min_lift < 1")
+    if not 0 < alpha < 1 or not 0 < power < 1:
+        raise ABError("alpha and power must be between 0 and 1")
     p1, p2 = base_rate, base_rate + min_lift
     za, zb = N.inv_cdf(1 - alpha / 2), N.inv_cdf(power)
     pbar = (p1 + p2) / 2

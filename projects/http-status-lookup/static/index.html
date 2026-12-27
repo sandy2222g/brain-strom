@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>HTTP Status Lookup</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    .row { display: flex; gap: 0.6rem; margin-bottom: 0.75rem; }
+    input[type="text"] { flex: 1; padding: 0.5rem 0.7rem; font-size: 0.95rem; }
+    button { padding: 0.45rem 0.9rem; font-size: 0.9rem; cursor: pointer; }
+    .chips { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
+    .chip { background: #e5e7eb; border: none; border-radius: 999px; padding: 0.25rem 0.7rem; font-size: 0.85rem; cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { border: 1px solid #d1d5db; padding: 0.45rem 0.6rem; text-align: left; }
+    th { background: #f3f4f6; }
+    .code { font-family: ui-monospace, monospace; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <h1>HTTP Status Lookup</h1>
+  <div class="row">
+    <input id="query" type="text" placeholder="Search code, phrase, or description (e.g. timeout, 404)..." />
+    <button id="searchBtn" type="button">Search</button>
+  </div>
+  <div class="chips">
+    <button class="chip" type="button" data-q="">All</button>
+    <button class="chip" type="button" data-q="1xx">1xx</button>
+    <button class="chip" type="button" data-q="2xx">2xx</button>
+    <button class="chip" type="button" data-q="3xx">3xx</button>
+    <button class="chip" type="button" data-q="4xx">4xx</button>
+    <button class="chip" type="button" data-q="5xx">5xx</button>
+  </div>
+  <div id="count"></div>
+  <table>
+    <thead><tr><th>Code</th><th>Phrase</th><th>Category</th><th>Description</th></tr></thead>
+    <tbody id="body"></tbody>
+  </table>
+  <script>
+    const queryEl = document.getElementById("query");
+    const countEl = document.getElementById("count");
+    const bodyEl = document.getElementById("body");
+
+    async function load(q) {
+      const filterCat = ["1xx", "2xx", "3xx", "4xx", "5xx"].includes(q) ? q : "";
+      const apiQ = filterCat ? "" : q;
+      const res = await fetch(`/search?q=${encodeURIComponent(apiQ)}`);
+      const data = await res.json();
+      const rows = filterCat ? data.results.filter((r) => r.category.startsWith(filterCat)) : data.results;
+      countEl.textContent = `${rows.length} status code(s)`;
+      bodyEl.innerHTML = "";
+      for (const r of rows) {
+        const tr = document.createElement("tr");
+        const c = document.createElement("td");
+        c.className = "code";
+        c.textContent = String(r.code);
+        const p = document.createElement("td");
+        p.textContent = r.phrase;
+        const cat = document.createElement("td");
+        cat.textContent = r.category;
+        const d = document.createElement("td");
+        d.textContent = r.description;
+        tr.append(c, p, cat, d);
+        bodyEl.appendChild(tr);
+      }
+    }
+
+    document.getElementById("searchBtn").addEventListener("click", () => load(queryEl.value));
+    for (const chip of document.querySelectorAll(".chip")) {
+      chip.addEventListener("click", () => load(chip.dataset.q));
+    }
+    load("");
+  </script>
+</body>
+</html>

@@ -1,5 +1,5 @@
 [project]
-name = "transit-pass-chooser"
+name = "parking-fee-comparator"
 version = "1.0.0"
 description = "Compare car park fees by stay length and pick the cheapest"
 requires-python = ">=3.10"

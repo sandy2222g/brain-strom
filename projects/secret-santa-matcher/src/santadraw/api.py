@@ -33,7 +33,7 @@ def health() -> dict[str, str]:
 
 @app.get("/sample")
 def sample() -> dict[str, Any]:
-    return json.loads((ROOT / "data" / "sample_group.json").read_text())
+    return json.loads((ROOT / "data" / "sample_group.json").read_text(encoding="utf-8"))
 
 
 @app.post("/draw")
@@ -48,7 +48,8 @@ def run(body: DrawIn) -> dict[str, Any]:
 
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(ROOT / "static" / "index.html")
-
-
+    path = ROOT / "static" / "index.html"
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="UI not found")
+    return FileResponse(path)
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")

@@ -11,10 +11,11 @@ button{background:var(--ink);color:#fff;border:0;border-radius:6px;padding:.6rem
 .row{display:grid;grid-template-columns:1fr 24px 1fr 90px;gap:8px;padding:9px 0;border-bottom:1px solid #e3ebbd;align-items:center}
 .row:last-child{border:0}.ok{color:var(--accent);font-weight:bold}.no{color:var(--bad)}.d{color:var(--mute);font-size:.85rem;text-align:right}
 .sum{margin-top:14px;font-weight:bold}
+@media (prefers-color-scheme: dark){:root{color-scheme:dark}}
 </style></head><body><main>
 <h1>Shopping Typo Matcher</h1>
 <p>Typed list in, catalogue items out. Exact matching misses most typos; edit distance finds them.</p>
-<button id="go">Match the sample list</button><div id="out"></div></main>
+<button id="go">Match the sample list</button><div id="out" aria-live="polite"></div></main>
 <script>
 const out=document.getElementById("out");
 document.getElementById("go").onclick=async()=>{

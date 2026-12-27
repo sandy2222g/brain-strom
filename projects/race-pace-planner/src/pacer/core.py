@@ -40,7 +40,7 @@ def build(segments: list[Segment], even_kmh: float) -> tuple[list[Segment], floa
 
 
 def load(path: Path = DATA) -> tuple[list[Segment], float]:
-    raw = json.loads(path.read_text())
+    raw = json.loads(path.read_text(encoding="utf-8"))
     return build([Segment(s["km"], s["grade"]) for s in raw["segments"]], raw["even_kmh"])
 
 

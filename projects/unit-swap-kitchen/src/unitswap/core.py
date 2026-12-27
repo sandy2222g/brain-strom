@@ -24,7 +24,7 @@ _VOLUME_ML = {
 
 def _check_servings(servings: int, name: str) -> None:
     if isinstance(servings, bool) or not isinstance(servings, (int, float)):
-        raise ValueError(f"{name} must be a number")
+        raise TypeError(f"{name} must be a number")
     if not math.isfinite(servings) or servings < 1:
         raise ValueError(f"{name} must be a finite number of at least 1")
 

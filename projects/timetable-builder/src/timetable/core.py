@@ -71,7 +71,7 @@ def build_courses(raw: list[dict]) -> list[Course]:  # type: ignore[type-arg]
 
 
 def load(path: Path = DATA) -> tuple[int, list[Course]]:
-    raw = json.loads(path.read_text())
+    raw = json.loads(path.read_text(encoding="utf-8"))
     return raw["max_credits"], build_courses(raw["courses"])
 
 

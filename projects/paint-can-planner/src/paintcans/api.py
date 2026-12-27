@@ -26,10 +26,10 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class RoomIn(BaseModel):
     name: str = Field(max_length=40)
-    width: float = Field(gt=0, le=50)
-    length: float = Field(gt=0, le=50)
-    height: float = Field(gt=0, le=10)
-    openings: float = Field(default=0, ge=0, le=200)
+    width: float = Field(gt=0, le=50, allow_inf_nan=False)
+    length: float = Field(gt=0, le=50, allow_inf_nan=False)
+    height: float = Field(gt=0, le=10, allow_inf_nan=False)
+    openings: float = Field(default=0, ge=0, le=200, allow_inf_nan=False)
 
 
 class JobIn(BaseModel):
@@ -73,7 +73,8 @@ def plan(job: JobIn) -> dict[str, Any]:
 
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(ROOT / "static" / "index.html")
-
-
+    path = ROOT / "static" / "index.html"
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="UI not found")
+    return FileResponse(path)
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")

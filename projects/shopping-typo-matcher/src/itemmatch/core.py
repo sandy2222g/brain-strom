@@ -57,4 +57,4 @@ def exact_match(item: str, catalogue: list[str]) -> str | None:
 
 
 def load(path: Path = DATA) -> dict:  # type: ignore[type-arg]
-    return json.loads(path.read_text())
+    return json.loads(path.read_text(encoding="utf-8"))

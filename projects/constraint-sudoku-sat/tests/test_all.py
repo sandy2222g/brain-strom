@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from fastapi.testclient import TestClient
-
 from constraint_sudoku_sat.api import app
 from constraint_sudoku_sat.core import (
     PRESETS,
@@ -12,6 +10,7 @@ from constraint_sudoku_sat.core import (
     solve_problem,
     step_problem,
 )
+from fastapi.testclient import TestClient
 
 client = TestClient(app)
 

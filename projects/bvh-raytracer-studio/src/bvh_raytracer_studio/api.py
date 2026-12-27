@@ -35,9 +35,9 @@ PRESETS: dict[str, list[dict[str, Any]]] = {
 
 class SphereIn(BaseModel):
     center: tuple[float, float, float]
-    radius: float = Field(gt=0, le=500)
+    radius: float = Field(gt=0, le=500, allow_inf_nan=False)
     color: tuple[float, float, float]
-    reflect: float = Field(default=0.25, ge=0, le=1)
+    reflect: float = Field(default=0.25, ge=0, le=1, allow_inf_nan=False)
 
 
 class RenderIn(BaseModel):

@@ -34,7 +34,7 @@ class Game:
 
 def load_games(path: Path = GAMES) -> list[Game]:
     return [Game(g["name"], g["n"], g["k"], g["price"], {int(m): p for m, p in g["prizes"].items()})
-            for g in json.loads(path.read_text())]
+            for g in json.loads(path.read_text(encoding="utf-8"))]
 
 
 def p_matches(game: Game, m: int) -> float:

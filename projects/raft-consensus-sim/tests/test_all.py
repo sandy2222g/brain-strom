@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from fastapi.testclient import TestClient
-
 from raft_consensus_sim.api import app
 from raft_consensus_sim.core import (
     init_cluster,

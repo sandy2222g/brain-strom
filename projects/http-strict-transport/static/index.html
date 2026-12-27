@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HSTS Header Builder</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    h1 { font-size: 1.5rem; margin-bottom: 0.5rem; }
+    .presets { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.75rem; }
+    .chip { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; padding: 0.25rem 0.6rem; border-radius: 999px; font-size: 0.8rem; cursor: pointer; }
+    .controls { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; margin: 0.75rem 0; }
+    input[type="number"] { width: 9rem; padding: 0.4rem 0.6rem; border: 1px solid #cbd5e1; border-radius: 6px; }
+    button { padding: 0.45rem 0.9rem; border: 1px solid #2563eb; background: #2563eb; color: #fff; border-radius: 6px; cursor: pointer; }
+    button.secondary { background: #fff; color: #2563eb; }
+    .badge { display: inline-block; padding: 0.15rem 0.55rem; border-radius: 999px; font-size: 0.85rem; margin: 0.4rem 0; }
+    .badge.ok { background: #dcfce7; color: #166534; }
+    .badge.warn { background: #fef3c7; color: #92400e; }
+    .error { color: #b91c1c; font-size: 0.9rem; margin: 0.4rem 0; }
+    pre { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 0.75rem; overflow-x: auto; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>HSTS Header Builder</h1>
+  <div class="presets">
+    <button class="chip" data-age="0">0 (Disable)</button>
+    <button class="chip" data-age="86400">1 day (86400)</button>
+    <button class="chip" data-age="31536000">1 year (31536000)</button>
+    <button class="chip" data-age="63072000">2 years (63072000)</button>
+  </div>
+  <div class="controls">
+    <label>max-age: <input type="number" id="maxAge" value="31536000" min="0" /></label>
+    <label><input type="checkbox" id="subdomains" checked /> includeSubDomains</label>
+    <label><input type="checkbox" id="preload" /> preload</label>
+    <button id="buildBtn">Build</button>
+    <button id="copyBtn" class="secondary">Copy Header</button>
+  </div>
+  <div id="error" class="error"></div>
+  <div id="badge"></div>
+  <pre id="output"></pre>
+  <ul id="warnings"></ul>
+  <script>
+    const maxAgeEl = document.getElementById("maxAge");
+    const errorEl = document.getElementById("error");
+    const badgeEl = document.getElementById("badge");
+    const outputEl = document.getElementById("output");
+    const warningsEl = document.getElementById("warnings");
+
+    for (const chip of document.querySelectorAll(".chip")) {
+      chip.addEventListener("click", () => { maxAgeEl.value = chip.dataset.age; });
+    }
+
+    document.getElementById("buildBtn").addEventListener("click", async () => {
+      errorEl.textContent = "";
+      badgeEl.innerHTML = "";
+      outputEl.textContent = "";
+      warningsEl.innerHTML = "";
+      const res = await fetch("/build", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          max_age: Number(maxAgeEl.value),
+          include_subdomains: document.getElementById("subdomains").checked,
+          preload: document.getElementById("preload").checked,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        errorEl.textContent = data.detail || "Build failed";
+        return;
+      }
+      badgeEl.innerHTML = data.preload_ready
+        ? '<span class="badge ok">Preload Ready</span>'
+        : '<span class="badge warn">Not Preload Ready</span>';
+      outputEl.textContent = "Strict-Transport-Security: " + data.header;
+      warningsEl.innerHTML = data.warnings.map((w) => `<li>${w}</li>`).join("");
+    });
+
+    document.getElementById("copyBtn").addEventListener("click", async () => {
+      if (outputEl.textContent) {
+        await navigator.clipboard.writeText(outputEl.textContent);
+      }
+    });
+  </script>
+</body>
+</html>

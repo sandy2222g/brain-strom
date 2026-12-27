@@ -89,3 +89,35 @@ def test_index_has_extract_error_text_and_dark_scheme():
 def test_index_has_minmax_grid_and_right_gutter():
     page = c.get("/").text
     assert "minmax(0,1fr) minmax(0,1.2fr)" in page and "padding-right:72px" in page
+
+
+def test_transparent_png_composited_on_white():
+    img = Image.new("RGBA", (4, 4), (0, 0, 0, 0))
+    buf = io.BytesIO()
+    img.save(buf, "PNG")
+    px = pixels_from_bytes(buf.getvalue())
+    assert all(p == (255, 255, 255) for p in px)
+
+
+def test_decompression_bomb_returns_422(monkeypatch):
+    def boom(*_args, **_kwargs):
+        raise Image.DecompressionBombError("too big")
+
+    monkeypatch.setattr(Image, "open", boom)
+    res = c.post("/palette", files={"file": ("b.png", png([(0, 0, 0)]), "image/png")})
+    assert res.status_code == 422
+
+
+def test_api_rejects_oversized_upload():
+    res = c.post("/palette", files={"file": ("big.bin", b"x" * 5_000_001, "application/octet-stream")})
+    assert res.status_code == 422
+
+
+def test_index_accessibility_and_request_guards():
+    page = c.get("/").text
+    assert 'aria-label="Number of colours"' in page
+    assert 'role="status" aria-live="polite"' in page
+    assert "AbortController" in page
+    assert "URL.revokeObjectURL" in page
+    assert "label.f:focus-within" in page
+    assert "text-shadow" not in page

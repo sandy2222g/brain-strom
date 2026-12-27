@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from fastapi.testclient import TestClient
-
 from nbody_orbital_sandbox.api import app
 from nbody_orbital_sandbox.core import PRESETS, simulate_nbody
 

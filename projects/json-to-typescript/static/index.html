@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>JSON to TypeScript</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 820px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    textarea { width: 100%; min-height: 150px; font-family: ui-monospace, monospace; padding: 0.7rem; box-sizing: border-box; }
+    .row { display: flex; gap: 0.7rem; flex-wrap: wrap; align-items: center; margin: 0.75rem 0; }
+    input[type="text"] { width: 180px; padding: 0.45rem 0.65rem; font-family: ui-monospace, monospace; }
+    button { padding: 0.45rem 0.95rem; font-size: 0.95rem; cursor: pointer; }
+    pre { background: #f3f4f6; padding: 0.9rem; border-radius: 6px; overflow-x: auto; min-height: 4rem; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>JSON to TypeScript</h1>
+  <textarea id="input">{
+  "id": 1,
+  "name": "Ada",
+  "active": true,
+  "tags": ["py", "ts"],
+  "profile": {
+    "role": "engineer"
+  }
+}</textarea>
+  <div class="row">
+    <label for="rootName">Root Name:</label>
+    <input id="rootName" type="text" value="User" />
+    <button id="genBtn" type="button">Generate</button>
+    <button id="copyBtn" type="button">Copy TS</button>
+    <span id="meta"></span>
+  </div>
+  <div id="error" class="error"></div>
+  <pre id="output" hidden></pre>
+  <script>
+    const error = document.getElementById("error");
+    const output = document.getElementById("output");
+    const meta = document.getElementById("meta");
+
+    async function run() {
+      error.textContent = "";
+      output.hidden = true;
+      meta.textContent = "";
+      const res = await fetch("/convert", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          raw_json: document.getElementById("input").value,
+          root_name: document.getElementById("rootName").value,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Conversion failed";
+        return;
+      }
+      meta.textContent = `${data.interface_count} interface(s)`;
+      output.textContent = data.typescript;
+      output.hidden = false;
+    }
+
+    document.getElementById("genBtn").addEventListener("click", run);
+    document.getElementById("copyBtn").addEventListener("click", () => {
+      if (output.textContent) navigator.clipboard.writeText(output.textContent);
+    });
+    run();
+  </script>
+</body>
+</html>

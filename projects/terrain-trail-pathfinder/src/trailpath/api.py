@@ -39,4 +39,7 @@ def solve(q: Query) -> dict[str, object]:
 
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(STATIC)
+    path = STATIC
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="UI not found")
+    return FileResponse(path)

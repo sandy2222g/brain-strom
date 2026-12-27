@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Markdown Badge Maker</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    .row { display: flex; gap: 0.65rem; flex-wrap: wrap; align-items: center; margin-bottom: 0.85rem; }
+    input[type="text"], select, button { padding: 0.45rem 0.7rem; font-size: 0.95rem; }
+    button { cursor: pointer; }
+    .preview { padding: 1.25rem; background: #f3f4f6; border-radius: 8px; text-align: center; margin: 0.75rem 0; }
+    pre { background: #f3f4f6; padding: 0.85rem; border-radius: 6px; overflow-x: auto; font-size: 0.82rem; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>Markdown Badge Maker</h1>
+  <div class="row">
+    <input id="label" type="text" value="build" placeholder="Label" />
+    <input id="message" type="text" value="passing" placeholder="Message" />
+    <select id="color">
+      <option value="green" selected>green</option>
+      <option value="blue">blue</option>
+      <option value="red">red</option>
+      <option value="orange">orange</option>
+      <option value="yellow">yellow</option>
+      <option value="purple">purple</option>
+      <option value="gray">gray</option>
+    </select>
+    <button id="renderBtn" type="button">Render</button>
+    <button id="copyBtn" type="button">Copy SVG</button>
+  </div>
+  <div id="error" class="error"></div>
+  <div id="preview" class="preview"></div>
+  <pre id="output" hidden></pre>
+  <script>
+    const error = document.getElementById("error");
+    const preview = document.getElementById("preview");
+    const output = document.getElementById("output");
+
+    async function run() {
+      error.textContent = "";
+      preview.innerHTML = "";
+      output.hidden = true;
+      const res = await fetch("/badge", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          label: document.getElementById("label").value,
+          message: document.getElementById("message").value,
+          color: document.getElementById("color").value,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Invalid badge";
+        return;
+      }
+      preview.innerHTML = data.svg;
+      output.textContent = data.svg;
+      output.hidden = false;
+    }
+
+    document.getElementById("renderBtn").addEventListener("click", run);
+    document.getElementById("copyBtn").addEventListener("click", () => {
+      if (output.textContent) navigator.clipboard.writeText(output.textContent);
+    });
+    run();
+  </script>
+</body>
+</html>

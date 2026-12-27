@@ -91,6 +91,14 @@ def test_validation():
     with pytest.raises(RoutineError):
         schedule([{"name": "a", "min": 0, "after": []}])
     with pytest.raises(RoutineError):
+        schedule([{"name": "  ", "min": 1, "after": []}])
+    with pytest.raises(RoutineError):
+        schedule([{"name": "a", "min": True, "after": []}])
+    with pytest.raises(RoutineError):
+        schedule([{"name": "a", "min": 1.5, "after": []}])
+    with pytest.raises(RoutineError):
+        schedule([{"name": "a", "min": 1, "after": "b"}])
+    with pytest.raises(RoutineError):
         parse("25:00")
 
 
@@ -106,3 +114,19 @@ def test_index_has_wakeup_error_text_and_dark_scheme():
     page = c.get("/").text
     assert "Could not work out your wake-up time" in page
     assert "prefers-color-scheme: dark" in page
+
+
+def test_api_rejects_invalid_task_types():
+    assert c.post("/plan", json={"leave": "08:00", "tasks": [{"name": "", "min": 5, "after": []}]}).status_code == 422
+    bad_min = {"leave": "08:00", "tasks": [{"name": "a", "min": True, "after": []}]}
+    assert c.post("/plan", json=bad_min).status_code == 422
+    assert c.post("/plan", json={"leave": "08:00", "tasks": [{"name": "a", "min": 5, "after": "b"}]}).status_code == 422
+
+
+def test_index_dark_mute_responsive_and_fetch_guard():
+    page = c.get("/").text
+    assert "--mute:#c9b3b9" in page
+    assert "@media (max-width:520px)" in page
+    assert "if(!res.ok)" in page
+    assert "esc(x.name)" in page
+    assert "aria-label=" in page

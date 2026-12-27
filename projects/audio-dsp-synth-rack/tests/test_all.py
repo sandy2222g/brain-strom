@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import pytest
-from fastapi.testclient import TestClient
-
 from audio_dsp_synth_rack.api import app
 from audio_dsp_synth_rack.core import (
     PatchCycleError,
@@ -12,6 +10,7 @@ from audio_dsp_synth_rack.core import (
     generate_adsr,
     render_patch,
 )
+from fastapi.testclient import TestClient
 
 client = TestClient(app)
 

@@ -22,10 +22,13 @@ class Exercise:
 
 
 def load(path: Path = DATA) -> dict[str, Exercise]:
-    return {
-        e["name"]: Exercise(e["name"], tuple(e["muscles"]), e["minutes"])
-        for e in json.loads(path.read_text())["exercises"]
-    }
+    try:
+        return {
+            e["name"]: Exercise(e["name"], tuple(e["muscles"]), e["minutes"])
+            for e in json.loads(path.read_text(encoding="utf-8"))["exercises"]
+        }
+    except (OSError, json.JSONDecodeError, KeyError, TypeError) as err:
+        raise PlanError(f"could not load exercises: {err}") from err
 
 
 def pick_days(n: int) -> list[int]:
@@ -41,12 +44,18 @@ def plan(names: list[str], train_days: int, minutes_per_day: int, gap_slots: int
     Training days are spaced evenly; `gap_slots` is the minimum number of training slots between two
     sessions of the same muscle (1 = not in consecutive sessions).
     """
+    if isinstance(minutes_per_day, bool) or minutes_per_day < 1:
+        raise PlanError("minutes_per_day must be at least 1")
+    if isinstance(gap_slots, bool) or gap_slots < 0:
+        raise PlanError("gap_slots must be non-negative")
     ex = load()
     unknown = [n for n in names if n not in ex]
     if unknown:
         raise PlanError(f"unknown exercises: {', '.join(unknown)}")
     if not names:
         raise PlanError("pick at least one exercise")
+    if len(set(names)) != len(names):
+        raise PlanError("duplicate exercise names are not allowed")
     slots = pick_days(train_days)
     sessions: list[list[Exercise]] = [[] for _ in slots]
     unplaced: list[str] = []

@@ -22,7 +22,7 @@ h2{font:900 20px Arial,sans-serif;text-transform:uppercase;margin:0 0 10px}
 <div class="ctl"><div><label for="pre">Starts with</label><input id="pre" maxlength="6" placeholder="any"></div>
 <div><label for="ord">Context (letters)</label><select id="ord"></select></div><div><label for="n">How many</label><input id="n" type="number" value="12" min="1" max="50"></div><button id="go">Make names</button></div>
 <div class="names" id="names"></div>
-<h2>Which context length works best?</h2><div class="bars" id="bars"></div><p class="note" id="note"></p>
+<h2>Which context length works best?</h2><div class="bars" id="bars"></div><p class="note" id="note" aria-live="polite"></p>
 </main><script>
 const $=i=>document.getElementById(i);let seed=3,best=2;
 async function go(){try{const q=new URLSearchParams({n:$('n').value,order:$('ord').value,seed:seed++,prefix:$('pre').value});

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>HTTP Basic Auth Tool</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    .row { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; margin-bottom: 0.75rem; }
+    input[type="text"], input[type="password"] { flex: 1; min-width: 180px; padding: 0.45rem 0.65rem; font-family: ui-monospace, monospace; }
+    button { padding: 0.45rem 0.95rem; font-size: 0.95rem; cursor: pointer; }
+    pre { background: #f3f4f6; padding: 0.85rem; border-radius: 6px; overflow-x: auto; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>HTTP Basic Auth Tool</h1>
+  <h2>Encode</h2>
+  <div class="row">
+    <input id="user" type="text" placeholder="Username" value="alice" />
+    <input id="pass" type="password" placeholder="Password" value="secret" />
+    <button id="encBtn" type="button">Encode</button>
+    <button id="copyBtn" type="button">Copy Header</button>
+  </div>
+  <div id="encErr" class="error"></div>
+  <pre id="encOut" hidden></pre>
+
+  <h2>Decode</h2>
+  <div class="row">
+    <input id="hdr" type="text" placeholder="Authorization: Basic ... or raw token" />
+    <button id="decBtn" type="button">Decode</button>
+  </div>
+  <div id="decErr" class="error"></div>
+  <pre id="decOut" hidden></pre>
+
+  <script>
+    let lastHeader = "";
+
+    document.getElementById("encBtn").addEventListener("click", async () => {
+      const err = document.getElementById("encErr");
+      const out = document.getElementById("encOut");
+      err.textContent = "";
+      out.hidden = true;
+      const res = await fetch("/encode", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: document.getElementById("user").value,
+          password: document.getElementById("pass").value,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        err.textContent = data.detail || "Encode failed";
+        lastHeader = "";
+        return;
+      }
+      lastHeader = data.header;
+      out.textContent = `${data.header}\n${data.curl_flag}`;
+      out.hidden = false;
+    });
+
+    document.getElementById("copyBtn").addEventListener("click", () => {
+      if (lastHeader) navigator.clipboard.writeText(lastHeader);
+    });
+
+    document.getElementById("decBtn").addEventListener("click", async () => {
+      const err = document.getElementById("decErr");
+      const out = document.getElementById("decOut");
+      err.textContent = "";
+      out.hidden = true;
+      const res = await fetch("/decode", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ header: document.getElementById("hdr").value }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        err.textContent = data.detail || "Decode failed";
+        return;
+      }
+      out.textContent = `Username: ${data.username}\nPassword: ${data.password}`;
+      out.hidden = false;
+    });
+  </script>
+</body>
+</html>

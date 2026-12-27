@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -17,9 +18,9 @@ MODEL = trained()
 
 
 class In(BaseModel):
-    area_m2: float = Field(ge=10, le=300)
+    area_m2: float = Field(ge=10, le=300, allow_inf_nan=False)
     bedrooms: int = Field(ge=0, le=8)
-    distance_km: float = Field(ge=0, le=60)
+    distance_km: float = Field(ge=0, le=60, allow_inf_nan=False)
     age_years: int = Field(ge=0, le=150)
 
 
@@ -31,9 +32,17 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+@lru_cache(maxsize=1)
+def _cached_metrics() -> dict[str, Any]:
+    return evaluate()
+
+
 @app.get("/metrics")
 def metrics() -> dict[str, Any]:
-    return evaluate()
+    try:
+        return _cached_metrics()
+    except (RentError, OSError) as err:
+        raise HTTPException(status_code=500, detail=str(err)) from err
 
 
 @app.post("/estimate")
@@ -47,7 +56,10 @@ def run(body: In) -> dict[str, Any]:
 
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(ROOT / "static" / "index.html")
+    path = ROOT / "static" / "index.html"
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="UI not found")
+    return FileResponse(path)
 
 
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")

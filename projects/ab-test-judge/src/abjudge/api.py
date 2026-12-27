@@ -1,6 +1,7 @@
 """FastAPI app for the A/B test judge."""
 from __future__ import annotations
 
+from functools import lru_cache
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query
@@ -42,14 +43,14 @@ def size(base_rate: float = Query(..., gt=0, lt=1), min_lift: float = Query(...,
         raise HTTPException(422, str(e)) from e
 
 
-_PEEK: dict[int, float] = {}
+@lru_cache(maxsize=1)
+def _peeking_rates() -> dict[str, float]:
+    return {str(k): false_positive_rate(k, trials=600) for k in (1, 5, 10)}
 
 
 @app.get("/peeking")
 def peeking() -> dict[str, object]:
-    for k in (1, 5, 10):
-        _PEEK.setdefault(k, false_positive_rate(k, trials=600))
-    return {"rates": {str(k): v for k, v in _PEEK.items()}}
+    return {"rates": _peeking_rates()}
 
 
 @app.get("/")

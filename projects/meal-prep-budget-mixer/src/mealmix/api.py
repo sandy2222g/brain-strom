@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class FoodIn(BaseModel):
     name: str = Field(max_length=40)
-    cost: float = Field(gt=0, le=1000)
+    cost: float = Field(gt=0, le=1000, allow_inf_nan=False)
     kcal: int = Field(gt=0, le=5000)
     protein: int = Field(ge=0, le=500)
 
@@ -56,7 +56,7 @@ def health() -> dict[str, str]:
 
 @app.get("/sample")
 def sample() -> dict[str, Any]:
-    return json.loads(DATA.read_text())
+    return json.loads(DATA.read_text(encoding="utf-8"))
 
 
 @app.post("/mix")
@@ -84,7 +84,8 @@ def mix(body: MixIn) -> dict[str, Any]:
 
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(ROOT / "static" / "index.html")
-
-
+    path = ROOT / "static" / "index.html"
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="UI not found")
+    return FileResponse(path)
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")

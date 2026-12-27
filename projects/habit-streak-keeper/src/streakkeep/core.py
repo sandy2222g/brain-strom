@@ -15,7 +15,10 @@ class StreakError(ValueError):
 
 
 def load() -> dict[str, Any]:
-    return json.loads(DATA.read_text())
+    try:
+        return json.loads(DATA.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as err:
+        raise StreakError(f"could not load habit data: {err}") from err
 
 
 def parse_days(raw: list[str]) -> list[date]:
@@ -30,7 +33,7 @@ def runs(days: list[date], grace: int) -> list[tuple[date, date, int]]:
 
     Returns (first, last, number of check-ins).
     """
-    if grace < 0:
+    if isinstance(grace, bool) or grace < 0:
         raise StreakError("grace_days cannot be negative")
     out: list[tuple[date, date, int]] = []
     for d in days:
@@ -70,7 +73,12 @@ def strict_summary(raw: list[str], today: date) -> dict[str, Any]:
 
 def heatmap(raw: list[str], today: date, weeks: int = 9) -> list[list[str]]:
     """Grid of 'done' / 'miss' / 'future' cells, one row per week ending on the week of `today` (Mon-first)."""
-    days = set(parse_days(raw))
+    if isinstance(weeks, bool) or weeks < 1:
+        raise StreakError("weeks must be at least 1")
+    parsed = parse_days(raw)
+    if parsed and parsed[-1] > today:
+        raise StreakError("check-in dated after today")
+    days = set(parsed)
     monday = today - timedelta(days=today.weekday())
     grid = []
     for w in range(weeks - 1, -1, -1):

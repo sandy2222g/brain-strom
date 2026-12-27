@@ -9,7 +9,7 @@ from typing import Any
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictInt
 
 from streakkeep.core import StreakError, heatmap, load, strict_summary, summary
 
@@ -17,9 +17,9 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class StreakIn(BaseModel):
-    done: list[str] = Field(max_length=5000)
+    done: list[str] = Field(min_length=1, max_length=5000)
     today: str
-    grace_days: int = Field(default=1, ge=0, le=7)
+    grace_days: StrictInt = Field(default=1, ge=0, le=7)
 
 
 app = FastAPI(title="Habit Streak Keeper", version="1.0.0")
@@ -32,7 +32,10 @@ def health() -> dict[str, str]:
 
 @app.get("/sample")
 def sample() -> dict[str, Any]:
-    return load()
+    try:
+        return load()
+    except (StreakError, OSError) as err:
+        raise HTTPException(status_code=500, detail=str(err)) from err
 
 
 @app.post("/streak")
@@ -50,7 +53,10 @@ def streak(body: StreakIn) -> dict[str, Any]:
 
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(ROOT / "static" / "index.html")
+    path = ROOT / "static" / "index.html"
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="UI not found")
+    return FileResponse(path)
 
 
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")

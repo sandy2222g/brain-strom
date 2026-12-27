@@ -1,5 +1,6 @@
-import pytest
+import itertools
 
+import pytest
 from focussprint import build_schedule, total_work
 
 
@@ -66,5 +67,12 @@ def test_no_trailing_break():
 
 def test_blocks_are_contiguous():
     sched = build_schedule(180)
-    for prev, nxt in zip(sched, sched[1:]):
+    for prev, nxt in itertools.pairwise(sched):
         assert nxt["start"] == prev["start"] + prev["minutes"]
+
+
+def test_bool_rejected():
+    with pytest.raises(ValueError):
+        build_schedule(True)
+    with pytest.raises(ValueError):
+        build_schedule(60, work_min=True)

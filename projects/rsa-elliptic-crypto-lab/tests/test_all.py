@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from fastapi.testclient import TestClient
-
 from rsa_elliptic_crypto_lab.api import app
 from rsa_elliptic_crypto_lab.core import ec_add, run_ecc, run_rsa
 

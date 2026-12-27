@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>JSON Lines Viewer</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    textarea { width: 100%; min-height: 150px; font-family: ui-monospace, monospace; padding: 0.7rem; box-sizing: border-box; }
+    .controls { display: flex; gap: 0.65rem; align-items: center; margin: 0.75rem 0; }
+    button { padding: 0.45rem 0.95rem; font-size: 0.95rem; cursor: pointer; }
+    .badges { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 0.5rem 0; }
+    .badge { padding: 0.25rem 0.65rem; border-radius: 999px; background: #e5e7eb; font-size: 0.85rem; }
+    .bad { color: #991b1b; font-family: ui-monospace, monospace; font-size: 0.85rem; }
+    table { width: 100%; border-collapse: collapse; margin-top: 0.75rem; font-family: ui-monospace, monospace; font-size: 0.88rem; }
+    th, td { border: 1px solid #d1d5db; padding: 0.4rem 0.6rem; text-align: left; }
+    th { background: #f3f4f6; }
+  </style>
+</head>
+<body>
+  <h1>JSON Lines Viewer</h1>
+  <textarea id="input">{"id": 1, "name": "Ada", "role": "admin"}
+{"id": 2, "name": "Grace"}
+{bad json}
+{"id": 3, "name": "Alan", "active": true}</textarea>
+  <div class="controls">
+    <button id="parseBtn" type="button">Parse</button>
+    <button id="copyBtn" type="button">Copy JSON Array</button>
+  </div>
+  <div id="badges" class="badges"></div>
+  <ul id="errors" class="bad"></ul>
+  <table id="table" hidden>
+    <thead id="thead"></thead>
+    <tbody id="tbody"></tbody>
+  </table>
+  <script>
+    let lastArray = "[]";
+
+    async function run() {
+      const res = await fetch("/parse", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ raw_text: document.getElementById("input").value }),
+      });
+      const data = await res.json();
+      lastArray = data.json_array;
+      document.getElementById("badges").innerHTML =
+        `<span class="badge">Valid: ${data.valid_count}</span>` +
+        `<span class="badge">Errors: ${data.error_count}</span>` +
+        `<span class="badge">Keys: ${data.keys.length}</span>`;
+
+      const errEl = document.getElementById("errors");
+      errEl.innerHTML = "";
+      for (const e of data.errors) {
+        const li = document.createElement("li");
+        li.textContent = `Line ${e.line}: ${e.error}`;
+        errEl.appendChild(li);
+      }
+
+      const table = document.getElementById("table");
+      const thead = document.getElementById("thead");
+      const tbody = document.getElementById("tbody");
+      thead.innerHTML = "";
+      tbody.innerHTML = "";
+      if (data.keys.length) {
+        const hr = document.createElement("tr");
+        for (const k of data.keys) {
+          const th = document.createElement("th");
+          th.textContent = k;
+          hr.appendChild(th);
+        }
+        thead.appendChild(hr);
+        for (const rec of data.records) {
+          if (rec && typeof rec === "object" && !Array.isArray(rec)) {
+            const tr = document.createElement("tr");
+            for (const k of data.keys) {
+              const td = document.createElement("td");
+              td.textContent = k in rec ? JSON.stringify(rec[k]) : "";
+              tr.appendChild(td);
+            }
+            tbody.appendChild(tr);
+          }
+        }
+        table.hidden = false;
+      } else {
+        table.hidden = true;
+      }
+    }
+
+    document.getElementById("parseBtn").addEventListener("click", run);
+    document.getElementById("copyBtn").addEventListener("click", () => navigator.clipboard.writeText(lastArray));
+    run();
+  </script>
+</body>
+</html>

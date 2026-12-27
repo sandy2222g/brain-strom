@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Allergen Menu Filter</title>
+<style>
+:root{--bg:#ede9fe;--card:#fff;--ink:#3b0764;--acc:#86198f}
+@media(prefers-color-scheme:dark){:root{--bg:#1e1030;--card:#2e1065;--ink:#f5f3ff;--acc:#e879f9}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;padding:24px}
+main{max-width:680px;margin:auto}
+</style></head><body><main><h1>Allergen Menu Filter</h1><div id="out" aria-live="polite"></div></main>
+<script>
+(async()=>{try{const r=await fetch("/api/safe",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({allergens:["gluten","dairy"]})});
+const j=await r.json();if(!r.ok){out.textContent=j.detail||"Error";return}
+out.textContent="Safe: "+j.safe.map(d=>d.name).join(", ");}catch{out.textContent="Could not filter menu."}})();
+</script></body></html>

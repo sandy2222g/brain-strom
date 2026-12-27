@@ -8,16 +8,22 @@ from typing import Any
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, StrictInt
 
 from giftbudget.core import Gift, GiftError, best_plan, build, equal_share_plan, load
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
+class GiftIn(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+    price: StrictInt = Field(ge=1, le=2000)
+    joy: StrictInt = Field(ge=1, le=10)
+
+
 class PlanIn(BaseModel):
-    budget: int
-    people: dict[str, list[dict[str, Any]]]
+    budget: StrictInt = Field(ge=1, le=2000)
+    people: dict[str, list[GiftIn]]
 
 
 app = FastAPI(title="Gift Budget Splitter", version="1.0.0")
@@ -30,7 +36,10 @@ def health() -> dict[str, str]:
 
 @app.get("/sample")
 def sample() -> dict[str, Any]:
-    return load()
+    try:
+        return load()
+    except (GiftError, OSError) as err:
+        raise HTTPException(status_code=500, detail=str(err)) from err
 
 
 def _fmt(plan: tuple[int, int, dict[str, Gift | None]]) -> dict[str, Any]:
@@ -47,15 +56,19 @@ def _fmt(plan: tuple[int, int, dict[str, Gift | None]]) -> dict[str, Any]:
 @app.post("/plan")
 def plan(body: PlanIn) -> dict[str, Any]:
     try:
-        people = build(body.people, body.budget)
-    except (GiftError, KeyError, ValueError) as err:
+        raw_people = {p: [g.model_dump() for g in gs] for p, gs in body.people.items()}
+        people = build(raw_people, body.budget)
+    except (GiftError, KeyError, ValueError, TypeError) as err:
         raise HTTPException(422, str(err)) from err
     return {"optimal": _fmt(best_plan(people, body.budget)), "equal_share": _fmt(equal_share_plan(people, body.budget))}
 
 
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(ROOT / "static" / "index.html")
+    path = ROOT / "static" / "index.html"
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="UI not found")
+    return FileResponse(path)
 
 
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")

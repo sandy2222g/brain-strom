@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JSON Escape String</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 780px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    h1 { font-size: 1.5rem; margin-bottom: 0.5rem; }
+    textarea { width: 100%; min-height: 140px; font-family: ui-monospace, monospace; padding: 0.6rem; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; }
+    .controls { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; margin: 0.75rem 0; }
+    button { padding: 0.45rem 0.9rem; border: 1px solid #2563eb; background: #2563eb; color: #fff; border-radius: 6px; cursor: pointer; }
+    button.secondary { background: #fff; color: #2563eb; }
+    .meta { font-size: 0.9rem; color: #4b5563; margin: 0.4rem 0; }
+    pre { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 0.75rem; overflow-x: auto; font-size: 0.9rem; white-space: pre-wrap; word-break: break-all; }
+  </style>
+</head>
+<body>
+  <h1>JSON Escape String</h1>
+  <textarea id="input" placeholder="Paste text to escape...">Line 1 with "quotes"
+Line 2 with café</textarea>
+  <div class="controls">
+    <label><input type="checkbox" id="includeQuotes" checked /> Include surrounding quotes</label>
+    <label><input type="checkbox" id="ensureAscii" /> Escape non-ASCII (\uXXXX)</label>
+    <button id="runBtn">Escape</button>
+    <button id="copyBtn" class="secondary">Copy Output</button>
+  </div>
+  <div id="meta" class="meta"></div>
+  <pre id="output"></pre>
+  <script>
+    const metaEl = document.getElementById("meta");
+    const outputEl = document.getElementById("output");
+
+    document.getElementById("runBtn").addEventListener("click", async () => {
+      const res = await fetch("/escape", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: document.getElementById("input").value,
+          include_quotes: document.getElementById("includeQuotes").checked,
+          ensure_ascii: document.getElementById("ensureAscii").checked,
+        }),
+      });
+      const data = await res.json();
+      outputEl.textContent = data.output;
+      metaEl.textContent = `Input: ${data.input_chars} chars | Output: ${data.output_chars} chars`;
+    });
+
+    document.getElementById("copyBtn").addEventListener("click", async () => {
+      if (outputEl.textContent) {
+        await navigator.clipboard.writeText(outputEl.textContent);
+      }
+    });
+  </script>
+</body>
+</html>

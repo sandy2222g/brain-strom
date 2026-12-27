@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-from fastapi.testclient import TestClient
-
 from a_star_dijkstra_jps_lab.api import app
 from a_star_dijkstra_jps_lab.core import PRESETS, solve_path
+from fastapi.testclient import TestClient
 
 client = TestClient(app)
 

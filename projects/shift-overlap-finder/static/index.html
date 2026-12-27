@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shift Overlap Finder</title>
+<style>
+:root{--bg:#1e1b4b;--card:#312e81;--ink:#f8fafc;--acc:#22d3ee}
+@media(prefers-color-scheme:light){:root{--bg:#eef2ff;--card:#fff;--ink:#1e1b4b;--acc:#0891b2}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;padding:24px}
+main{max-width:680px;margin:auto}
+</style></head><body><main><h1>Shift Overlap Finder</h1><div id="out" aria-live="polite"></div></main>
+<script>
+(async()=>{try{const r=await fetch("/api/overlap",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({members:[{name:"A",tz_offset:-5,start:9,end:17},{name:"B",tz_offset:1,start:9,end:17}]})});
+const j=await r.json();if(!r.ok){out.textContent=j.detail||"Error";return}
+out.textContent=`Shared UTC hours (${j.count}): ${j.utc_hours.join(", ")}`;}catch{out.textContent="Could not compute overlap."}})();
+</script></body></html>

@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Text Stats Analyzer</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 820px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    textarea { width: 100%; min-height: 150px; padding: 0.7rem; box-sizing: border-box; font-size: 0.95rem; }
+    .row { display: flex; gap: 0.75rem; align-items: center; margin: 0.75rem 0; }
+    input[type="number"] { width: 80px; padding: 0.4rem 0.5rem; }
+    button { padding: 0.45rem 0.95rem; font-size: 0.95rem; cursor: pointer; }
+    .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.6rem; margin: 1rem 0; }
+    .card { background: #f3f4f6; border-radius: 8px; padding: 0.65rem; text-align: center; }
+    .label { font-size: 0.78rem; color: #4b5563; }
+    .val { font-size: 1.25rem; font-weight: 700; margin-top: 0.15rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { border: 1px solid #d1d5db; padding: 0.4rem 0.6rem; text-align: left; }
+    th { background: #f3f4f6; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>Text Stats Analyzer</h1>
+  <textarea id="input">Hello world! Hello Python.
+
+Writing clean, small tools makes everyday debugging faster.</textarea>
+  <div class="row">
+    <label for="wpm">WPM:</label>
+    <input id="wpm" type="number" min="1" value="200" />
+    <button id="analyzeBtn" type="button">Analyze</button>
+  </div>
+  <div id="error" class="error"></div>
+  <div id="grid" class="grid"></div>
+  <table id="topTable" hidden>
+    <thead><tr><th>Word</th><th>Count</th></tr></thead>
+    <tbody id="topBody"></tbody>
+  </table>
+  <script>
+    const error = document.getElementById("error");
+    const grid = document.getElementById("grid");
+    const topTable = document.getElementById("topTable");
+    const topBody = document.getElementById("topBody");
+
+    async function run() {
+      error.textContent = "";
+      grid.innerHTML = "";
+      topTable.hidden = true;
+      const res = await fetch("/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: document.getElementById("input").value,
+          wpm: Number(document.getElementById("wpm").value),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Analysis failed";
+        return;
+      }
+      for (const [label, value] of [
+        ["Chars", data.chars],
+        ["No Spaces", data.chars_no_spaces],
+        ["Words", data.words],
+        ["Unique", data.unique_words],
+        ["Sentences", data.sentences],
+        ["Paragraphs", data.paragraphs],
+        ["Lines", data.lines],
+        ["Read (min)", data.reading_minutes],
+      ]) {
+        const card = document.createElement("div");
+        card.className = "card";
+        const l = document.createElement("div");
+        l.className = "label";
+        l.textContent = label;
+        const v = document.createElement("div");
+        v.className = "val";
+        v.textContent = String(value);
+        card.append(l, v);
+        grid.appendChild(card);
+      }
+      if (data.top_words.length) {
+        topBody.innerHTML = "";
+        for (const item of data.top_words) {
+          const tr = document.createElement("tr");
+          const w = document.createElement("td");
+          w.textContent = item.word;
+          const c = document.createElement("td");
+          c.textContent = String(item.count);
+          tr.append(w, c);
+          topBody.appendChild(tr);
+        }
+        topTable.hidden = false;
+      }
+    }
+
+    document.getElementById("analyzeBtn").addEventListener("click", run);
+    run();
+  </script>
+</body>
+</html>

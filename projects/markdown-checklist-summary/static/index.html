@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Markdown Checklist Summary</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 820px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    textarea { width: 100%; min-height: 150px; font-family: ui-monospace, monospace; padding: 0.7rem; box-sizing: border-box; }
+    button { margin: 0.75rem 0; padding: 0.45rem 0.95rem; font-size: 0.95rem; cursor: pointer; }
+    .bar-wrap { height: 12px; background: #e5e7eb; border-radius: 999px; overflow: hidden; margin: 0.75rem 0; }
+    .bar { height: 100%; width: 0%; background: #16a34a; transition: width 0.2s ease; }
+    .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.6rem; margin: 0.75rem 0; }
+    .card { background: #f3f4f6; border-radius: 8px; padding: 0.65rem; text-align: center; }
+    ul { list-style: none; padding: 0; font-size: 0.95rem; }
+    li { padding: 0.3rem 0.5rem; border-bottom: 1px solid #e5e7eb; }
+    .done { color: #6b7280; text-decoration: line-through; }
+  </style>
+</head>
+<body>
+  <h1>Markdown Checklist Summary</h1>
+  <textarea id="input"># Sprint Tasks
+- [x] Write core module
+- [X] Add FastAPI routes
+* [ ] Deploy to staging
+  - [ ] Confirm smoke tests</textarea>
+  <div><button id="sumBtn" type="button">Summarize</button></div>
+  <div class="bar-wrap"><div id="bar" class="bar"></div></div>
+  <div id="grid" class="grid"></div>
+  <ul id="list"></ul>
+  <script>
+    async function run() {
+      const res = await fetch("/summarize", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ markdown_text: document.getElementById("input").value }),
+      });
+      const data = await res.json();
+      document.getElementById("bar").style.width = `${data.percent_done}%`;
+      const grid = document.getElementById("grid");
+      grid.innerHTML = "";
+      for (const [label, val] of [
+        ["Total", data.total],
+        ["Done", data.done],
+        ["Open", data.open],
+        ["Progress", `${data.percent_done}%`],
+      ]) {
+        const card = document.createElement("div");
+        card.className = "card";
+        card.innerHTML = `<div>${label}</div><div style="font-size:1.3rem;font-weight:700;">${val}</div>`;
+        grid.appendChild(card);
+      }
+      const list = document.getElementById("list");
+      list.innerHTML = "";
+      for (const item of data.items) {
+        const li = document.createElement("li");
+        li.className = item.done ? "done" : "";
+        li.textContent = `${item.done ? "[x]" : "[ ]"} ${item.text} (line ${item.line_no})`;
+        list.appendChild(li);
+      }
+    }
+
+    document.getElementById("sumBtn").addEventListener("click", run);
+    run();
+  </script>
+</body>
+</html>

@@ -11,9 +11,10 @@ h1{margin:0 0 4px;font-size:1.7rem;line-height:40px}p{margin:0;color:var(--mute)
 ol{margin:18px 0 0;padding:0;list-style:none}li{display:flex;justify-content:space-between}
 li.late{color:var(--late);text-decoration:line-through}.t{font-size:.9rem;color:var(--mute)}li.late .t{color:var(--late)}
 .sum{margin-top:18px;font-size:.95rem}
+@media (prefers-color-scheme: dark){:root{color-scheme:dark}}
 </style></head><body><main>
 <h1>Homework order</h1><p>Most assignments finished on time.</p>
-<ol id="out"></ol><div class="sum" id="sum"></div></main>
+<ol id="out" aria-live="polite"></ol><div class="sum" id="sum"></div></main>
 <script>
 (async()=>{
   const s=await (await fetch("/sample")).json();

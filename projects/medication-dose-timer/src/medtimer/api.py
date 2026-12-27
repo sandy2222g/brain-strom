@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class MedIn(BaseModel):
     name: str = Field(min_length=1, max_length=60)
-    min_interval_h: float = Field(gt=0, le=72)
+    min_interval_h: float = Field(gt=0, le=72, allow_inf_nan=False)
     max_per_24h: int = Field(ge=1, le=24)
 
 
@@ -99,7 +99,8 @@ def medicine_status(mid: int, now: str | None = None) -> dict[str, Any]:
 
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(ROOT / "static" / "index.html")
-
-
+    path = ROOT / "static" / "index.html"
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="UI not found")
+    return FileResponse(path)
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HTTP-Date Converter</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --error: #f87171;
+      --border: #334155;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f1f5f9;
+        --card: #ffffff;
+        --text: #0f172a;
+        --muted: #475569;
+        --accent: #0284c7;
+        --error: #dc2626;
+        --border: #cbd5e1;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 2rem 1rem;
+    }
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+    h1 { margin: 0 0 0.25rem; font-size: 1.75rem; }
+    p.sub { margin: 0 0 1.5rem; color: var(--muted); }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.25rem;
+      margin-bottom: 1.25rem;
+    }
+    label { display: block; font-weight: 600; margin-bottom: 0.5rem; }
+    .row { display: flex; gap: 0.5rem; }
+    input[type="text"] {
+      flex: 1;
+      padding: 0.6rem 0.75rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+    button {
+      padding: 0.6rem 1rem;
+      border: none;
+      border-radius: 6px;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    pre {
+      margin: 0.75rem 0 0;
+      padding: 0.75rem;
+      border-radius: 6px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      overflow-x: auto;
+      font-size: 0.9rem;
+    }
+    .error { color: var(--error); margin-top: 0.5rem; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>HTTP-Date Converter</h1>
+    <p class="sub">Convert between RFC 7231 HTTP-date, ISO-8601 UTC, and Unix epoch seconds.</p>
+
+    <div class="card">
+      <label for="to-http-input">ISO-8601 or Epoch Seconds &rarr; HTTP-Date</label>
+      <div class="row">
+        <input id="to-http-input" type="text" placeholder="2024-01-15T12:30:00Z or 1705321800" />
+        <button id="to-http-btn" type="button">Convert</button>
+      </div>
+      <div id="to-http-err" class="error"></div>
+      <pre id="to-http-out" hidden></pre>
+    </div>
+
+    <div class="card">
+      <label for="from-http-input">HTTP-Date &rarr; ISO-8601 &amp; Epoch Seconds</label>
+      <div class="row">
+        <input id="from-http-input" type="text" placeholder="Mon, 15 Jan 2024 12:30:00 GMT" />
+        <button id="from-http-btn" type="button">Convert</button>
+      </div>
+      <div id="from-http-err" class="error"></div>
+      <pre id="from-http-out" hidden></pre>
+    </div>
+  </div>
+
+  <script>
+    async function convert(endpoint, inputId, outId, errId) {
+      const value = document.getElementById(inputId).value;
+      const outEl = document.getElementById(outId);
+      const errEl = document.getElementById(errId);
+      errEl.textContent = "";
+      outEl.hidden = true;
+      try {
+        const res = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ value }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          errEl.textContent = data.detail || "Conversion failed.";
+          return;
+        }
+        outEl.textContent = JSON.stringify(data, null, 2);
+        outEl.hidden = false;
+      } catch (e) {
+        errEl.textContent = "Request failed: " + e.message;
+      }
+    }
+
+    document.getElementById("to-http-btn").addEventListener("click", () => {
+      convert("/to-http", "to-http-input", "to-http-out", "to-http-err");
+    });
+    document.getElementById("from-http-btn").addEventListener("click", () => {
+      convert("/from-http", "from-http-input", "from-http-out", "from-http-err");
+    });
+  </script>
+</body>
+</html>

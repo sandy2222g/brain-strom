@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from fastapi.testclient import TestClient
-
 from markov_decision_gridworld.api import app
 from markov_decision_gridworld.core import PRESETS, run_q_learning, solve_mdp
 

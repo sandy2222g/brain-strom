@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from fastapi.testclient import TestClient
-
 from type_inference_studio.api import app
 from type_inference_studio.core import infer_source
 

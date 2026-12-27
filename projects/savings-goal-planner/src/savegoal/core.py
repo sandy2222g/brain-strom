@@ -61,4 +61,4 @@ def required_monthly(goal: float, start: float, months: int, annual_rate: float)
 
 
 def load(path: Path = DATA) -> dict:  # type: ignore[type-arg]
-    return json.loads(path.read_text())
+    return json.loads(path.read_text(encoding="utf-8"))

@@ -91,3 +91,23 @@ def test_api_errors():
     swapped = {"crops": ["Peas"], "last_frost": "2026-10-25", "first_frost": "2026-04-20"}
     assert c.post("/plan", json=swapped).status_code == 422
     assert c.get("/").status_code == 200
+
+
+def test_rejects_duplicate_crops_and_bad_succession():
+    from gardenplan.core import Crop
+
+    with pytest.raises(PlanError):
+        build(["Peas", "Peas"], LF, FF, 2)
+    bad_crop = Crop("Test", 0, 30, False, -1, 25.0)
+    with pytest.raises(PlanError):
+        sowing_plan(bad_crop, LF, FF)
+    dup = {"crops": ["Peas", "Peas"], "last_frost": "2026-04-20", "first_frost": "2026-10-25"}
+    assert c.post("/plan", json=dup).status_code == 422
+
+
+def test_index_has_plan_error_and_abort():
+    html = c.get("/").text
+    assert "Could not plan the season" in html
+    assert "AbortController" in html
+    assert '$("b").innerHTML=""' in html
+    assert "No sowings fit before frost" in html

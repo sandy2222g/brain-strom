@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Duplicate Line Finder</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 820px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    textarea { width: 100%; min-height: 150px; font-family: ui-monospace, monospace; padding: 0.7rem; box-sizing: border-box; }
+    .controls { display: flex; gap: 0.9rem; flex-wrap: wrap; align-items: center; margin: 0.75rem 0; }
+    button { padding: 0.45rem 0.95rem; font-size: 0.95rem; cursor: pointer; }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; margin: 0.75rem 0; }
+    .card { background: #f3f4f6; border-radius: 8px; padding: 0.65rem; text-align: center; }
+    pre { background: #f3f4f6; padding: 0.9rem; border-radius: 6px; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; margin-top: 0.75rem; font-family: ui-monospace, monospace; font-size: 0.9rem; }
+    th, td { border: 1px solid #d1d5db; padding: 0.4rem 0.6rem; text-align: left; }
+    th { background: #f3f4f6; }
+  </style>
+</head>
+<body>
+  <h1>Duplicate Line Finder</h1>
+  <textarea id="input">alpha
+beta
+Alpha
+alpha
+
+gamma
+beta</textarea>
+  <div class="controls">
+    <label><input id="ignoreCase" type="checkbox" /> Ignore case</label>
+    <label><input id="trim" type="checkbox" checked /> Trim whitespace</label>
+    <label><input id="ignoreBlank" type="checkbox" checked /> Ignore blank</label>
+    <button id="analyzeBtn" type="button">Analyze</button>
+    <button id="copyBtn" type="button">Copy Deduplicated</button>
+  </div>
+  <div id="grid" class="grid"></div>
+  <pre id="dedup" hidden></pre>
+  <table id="dupTable" hidden>
+    <thead><tr><th>Duplicate Line</th><th>Count</th></tr></thead>
+    <tbody id="dupBody"></tbody>
+  </table>
+  <script>
+    const grid = document.getElementById("grid");
+    const dedup = document.getElementById("dedup");
+    const dupTable = document.getElementById("dupTable");
+    const dupBody = document.getElementById("dupBody");
+
+    async function run() {
+      const res = await fetch("/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: document.getElementById("input").value,
+          ignore_case: document.getElementById("ignoreCase").checked,
+          trim: document.getElementById("trim").checked,
+          ignore_blank: document.getElementById("ignoreBlank").checked,
+        }),
+      });
+      const data = await res.json();
+      grid.innerHTML = "";
+      for (const [label, val] of [
+        ["Total", data.total_lines],
+        ["Unique", data.unique_count],
+        ["Duplicates", data.duplicate_count],
+      ]) {
+        const card = document.createElement("div");
+        card.className = "card";
+        card.innerHTML = `<div>${label}</div><div style="font-size:1.3rem;font-weight:700;">${val}</div>`;
+        grid.appendChild(card);
+      }
+      dedup.textContent = data.deduplicated;
+      dedup.hidden = false;
+      dupBody.innerHTML = "";
+      for (const item of data.duplicates) {
+        const tr = document.createElement("tr");
+        const td1 = document.createElement("td");
+        td1.textContent = item.line;
+        const td2 = document.createElement("td");
+        td2.textContent = String(item.count);
+        tr.append(td1, td2);
+        dupBody.appendChild(tr);
+      }
+      dupTable.hidden = data.duplicates.length === 0;
+    }
+
+    document.getElementById("analyzeBtn").addEventListener("click", run);
+    document.getElementById("copyBtn").addEventListener("click", () => {
+      if (dedup.textContent) navigator.clipboard.writeText(dedup.textContent);
+    });
+    run();
+  </script>
+</body>
+</html>

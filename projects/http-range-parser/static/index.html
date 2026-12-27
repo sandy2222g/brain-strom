@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>HTTP Range Parser</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 780px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    .row { display: flex; gap: 0.65rem; flex-wrap: wrap; align-items: center; margin-bottom: 0.85rem; }
+    input[type="text"] { flex: 1; min-width: 220px; padding: 0.45rem 0.65rem; font-family: ui-monospace, monospace; }
+    input[type="number"] { width: 120px; padding: 0.45rem 0.55rem; font-family: ui-monospace, monospace; }
+    button { padding: 0.45rem 0.95rem; font-size: 0.95rem; cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; margin-top: 0.75rem; font-family: ui-monospace, monospace; font-size: 0.9rem; }
+    th, td { border: 1px solid #d1d5db; padding: 0.4rem 0.6rem; text-align: left; }
+    th { background: #f3f4f6; }
+    .error { color: #b91c1c; font-size: 0.9rem; }
+    pre { background: #f3f4f6; padding: 0.8rem; border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <h1>HTTP Range Parser</h1>
+  <div class="row">
+    <input id="hdr" type="text" value="bytes=0-499" />
+    <label for="size">Total size:</label>
+    <input id="size" type="number" min="1" value="1000" />
+    <button id="parseBtn" type="button">Parse</button>
+  </div>
+  <div id="error" class="error"></div>
+  <pre id="meta" hidden></pre>
+  <table id="table" hidden>
+    <thead><tr><th>Start</th><th>End</th><th>Length</th></tr></thead>
+    <tbody id="tbody"></tbody>
+  </table>
+  <script>
+    const error = document.getElementById("error");
+    const meta = document.getElementById("meta");
+    const table = document.getElementById("table");
+    const tbody = document.getElementById("tbody");
+
+    async function run() {
+      error.textContent = "";
+      meta.hidden = true;
+      tbody.innerHTML = "";
+      table.hidden = true;
+      const res = await fetch("/parse", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          header: document.getElementById("hdr").value,
+          total_size: Number(document.getElementById("size").value),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        error.textContent = data.detail || "Invalid range";
+        return;
+      }
+      meta.textContent = `Total bytes: ${data.total_bytes}\nContent-Range: ${data.content_range ?? "(multipart/byteranges)"}`;
+      meta.hidden = false;
+      for (const r of data.ranges) {
+        const tr = document.createElement("tr");
+        for (const v of [r.start, r.end, r.length]) {
+          const td = document.createElement("td");
+          td.textContent = String(v);
+          tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+      }
+      table.hidden = false;
+    }
+
+    document.getElementById("parseBtn").addEventListener("click", run);
+    run();
+  </script>
+</body>
+</html>

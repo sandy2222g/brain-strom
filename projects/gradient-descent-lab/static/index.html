@@ -14,6 +14,7 @@
     --bg:#0d1116;--panel:#161c24;--ink:#dfe7ef;--mute:#8d9dad;--rule:#2a3440;
     --acc:#4fc3cc;--acc2:#a48cf0;--warn:#ff7a8a;--track:#2a3440;
   }
+  .seg button.on{color:#0d1116}
 }
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);
@@ -82,8 +83,8 @@ td.x{color:var(--warn);font-style:italic}
     <div class="dial">
       <label><span>Feature scaling</span></label>
       <div class="seg" role="group" aria-label="Feature scaling">
-        <button id="s0" type="button">off</button>
-        <button id="s1" type="button">on</button>
+        <button id="s0" type="button" aria-pressed="false">off</button>
+        <button id="s1" type="button" aria-pressed="true">on</button>
       </div>
       <p class="hint">Scale kilometres to a common range before training.</p>
     </div>
@@ -117,7 +118,7 @@ td.x{color:var(--warn);font-style:italic}
 </main>
 <script>
 const $ = id => document.getElementById(id);
-let D, scale = true;
+let D, scale = true, ac = null;
 const lr = () => Math.pow(10, +$('lr').value);
 
 function line(pts, sx, sy, style) {
@@ -125,11 +126,26 @@ function line(pts, sx, sy, style) {
 }
 
 async function go() {
+  if (!D) return;
   $('lrv').textContent = lr().toPrecision(2);
   $('stv').textContent = $('st').value;
   $('s0').className = scale ? '' : 'on';
   $('s1').className = scale ? 'on' : '';
-  const r = await (await fetch(`/descend?lr=${lr()}&steps=${$('st').value}&scale=${scale}`)).json();
+  $('s0').setAttribute('aria-pressed', String(!scale));
+  $('s1').setAttribute('aria-pressed', String(scale));
+  if (ac) ac.abort();
+  ac = new AbortController();
+  let r;
+  try {
+    const res = await fetch(`/descend?lr=${lr()}&steps=${$('st').value}&scale=${scale}`, {signal: ac.signal});
+    if (!res.ok) throw new Error(String(res.status));
+    r = await res.json();
+  } catch (e) {
+    if (e.name === 'AbortError') return;
+    $('msg').className = 'msg bad';
+    $('msg').innerHTML = '<span class="bad">Could not run gradient descent. Try again.</span>';
+    return;
+  }
 
   // scatter: x 0..15.5 km, y 0..16 dollars
   const sx = x => 40 + x / 15.5 * 720, sy = y => 205 - y / 16 * 190;
@@ -142,11 +158,11 @@ async function go() {
   // loss curve on log10 scale
   let l = '';
   if (r.losses.length) {
-    const L = r.losses.map(v => Math.log10(v));
-    const mn = Math.log10(r.best_loss) - 0.1, mx = Math.max(...L);
+    const L = r.losses.map(v => Math.log10(Math.max(v, 1e-12)));
+    const mn = Math.log10(Math.max(r.best_loss, 1e-12)) - 0.1, mx = Math.max(...L);
     const px = i => 40 + i / Math.max(1, r.losses.length - 1) * 720;
     const py = v => 205 - (v - mn) / (mx - mn + 1e-9) * 190;
-    const yb = py(Math.log10(r.best_loss)).toFixed(1);
+    const yb = py(Math.log10(Math.max(r.best_loss, 1e-12))).toFixed(1);
     l += `<line x1="40" x2="760" y1="${yb}" y2="${yb}" style="stroke:var(--acc2)" stroke-dasharray="6 5"/>`
        + line(L.map((v, i) => [i, v]), px, py, r.diverged ? 'stroke:var(--warn);stroke-width:2.5' : 'stroke:var(--acc);stroke-width:2.5');
   }
@@ -159,17 +175,26 @@ async function go() {
     : `Fitted fare = ${r.w.toFixed(3)} per km + ${r.b.toFixed(2)}. Best possible: ${D.best.w} per km + ${D.best.b}. ${r.steps_to_1pct == null ? 'Not within 1% of the best loss yet.' : 'Within 1% of the best loss after ' + r.steps_to_1pct + ' steps.'}`;
 }
 
-fetch('/data').then(r => r.json()).then(async d => {
-  D = d;
-  const e = await (await fetch('/experiment')).json();
-  const by = k => e.rows.filter(r => r.scaled == k);
-  const cell = r => r.diverged ? '<td class="x">diverged</td>'
-    : (r.steps_to_1pct == null ? '<td>not yet</td>' : `<td class="hit">${r.steps_to_1pct}</td>`);
-  $('tb').innerHTML = '<table><tr><th>learning rate</th>' + D.lrs.map(v => `<th>${v}</th>`).join('') + '</tr>'
-    + '<tr><td>raw kilometres</td>' + by(false).map(cell).join('') + '</tr>'
-    + '<tr><td>scaled</td>' + by(true).map(cell).join('') + '</tr></table>';
-  go();
-});
+(async () => {
+  try {
+    const dr = await fetch('/data');
+    if (!dr.ok) throw new Error(String(dr.status));
+    D = await dr.json();
+    const er = await fetch('/experiment');
+    if (!er.ok) throw new Error(String(er.status));
+    const e = await er.json();
+    const by = k => e.rows.filter(r => r.scaled == k);
+    const cell = r => r.diverged ? '<td class="x">diverged</td>'
+      : (r.steps_to_1pct == null ? '<td>not yet</td>' : `<td class="hit">${r.steps_to_1pct}</td>`);
+    $('tb').innerHTML = '<table><tr><th>learning rate</th>' + D.lrs.map(v => `<th>${v}</th>`).join('') + '</tr>'
+      + '<tr><td>raw kilometres</td>' + by(false).map(cell).join('') + '</tr>'
+      + '<tr><td>scaled</td>' + by(true).map(cell).join('') + '</tr></table>';
+    go();
+  } catch {
+    $('msg').className = 'msg bad';
+    $('msg').innerHTML = '<span class="bad">Could not load lab data. Refresh to try again.</span>';
+  }
+})();
 $('lr').oninput = $('st').oninput = go;
 $('s0').onclick = () => { scale = false; go(); };
 $('s1').onclick = () => { scale = true; go(); };

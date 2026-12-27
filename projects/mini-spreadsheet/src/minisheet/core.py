@@ -79,6 +79,8 @@ class Sheet:
         self.deps[ref] = set()
         try:
             val = Parser(self, ref, tokenize(text[1:])).run()
+            if isinstance(val, float) and not math.isfinite(val):
+                raise SheetError("#NUM!")
         except SheetError as e:
             val = e.code
         finally:
@@ -93,7 +95,8 @@ class Sheet:
         if text == "":
             return ""
         try:
-            return float(text)
+            v = float(text)
+            return v if math.isfinite(v) else text
         except ValueError:
             return text
 
@@ -260,7 +263,10 @@ class Parser:
         if name == "ABS" and len(flat) == 1:
             return abs(flat[0])
         if name == "ROUND" and len(a) == 2 and len(flat) == 2:
-            return round(flat[0] + 0.0, int(flat[1]))
+            try:
+                return round(flat[0] + 0.0, int(flat[1]))
+            except (OverflowError, ValueError) as e:
+                raise SheetError("#NUM!") from e
         raise SheetError("#NAME?")
 
 
@@ -271,4 +277,4 @@ def evaluate(raw: dict[str, str]) -> dict[str, object]:
 
 
 def sample() -> dict[str, str]:
-    return json.loads(SAMPLE.read_text())  # type: ignore[no-any-return]
+    return json.loads(SAMPLE.read_text(encoding="utf-8"))  # type: ignore[no-any-return]

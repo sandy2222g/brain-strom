@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HTTP Method Reference</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    h1 { font-size: 1.5rem; margin-bottom: 0.5rem; }
+    input[type="text"] { width: 100%; max-width: 320px; padding: 0.45rem 0.6rem; border: 1px solid #cbd5e1; border-radius: 6px; margin-bottom: 0.75rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { border: 1px solid #e2e8f0; padding: 0.45rem 0.6rem; text-align: left; }
+    th { background: #f8fafc; }
+    .yes { display: inline-block; background: #dcfce7; color: #166534; padding: 0.1rem 0.45rem; border-radius: 999px; font-size: 0.8rem; }
+    .no { display: inline-block; background: #f1f5f9; color: #64748b; padding: 0.1rem 0.45rem; border-radius: 999px; font-size: 0.8rem; }
+  </style>
+</head>
+<body>
+  <h1>HTTP Method Reference</h1>
+  <input type="text" id="filter" placeholder="Filter methods..." />
+  <table>
+    <thead>
+      <tr><th>Method</th><th>Safe</th><th>Idempotent</th><th>Cacheable</th><th>Body</th><th>Description</th></tr>
+    </thead>
+    <tbody id="tbody"></tbody>
+  </table>
+  <script>
+    let allMethods = [];
+    const tbody = document.getElementById("tbody");
+    const badge = (v) => v ? '<span class="yes">Yes</span>' : '<span class="no">No</span>';
+
+    function render(query) {
+      const q = (query || "").trim().toLowerCase();
+      const rows = allMethods
+        .filter((m) => !q || m.method.toLowerCase().includes(q) || m.description.toLowerCase().includes(q))
+        .map((m) => `<tr><td><strong>${m.method}</strong></td><td>${badge(m.safe)}</td><td>${badge(m.idempotent)}</td><td>${badge(m.cacheable)}</td><td>${badge(m.request_body)}</td><td>${m.description}</td></tr>`);
+      tbody.innerHTML = rows.join("");
+    }
+
+    document.getElementById("filter").addEventListener("input", (e) => render(e.target.value));
+    fetch("/methods").then((r) => r.json()).then((d) => { allMethods = d.methods; render(""); });
+  </script>
+</body>
+</html>

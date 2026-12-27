@@ -14,7 +14,7 @@ main{max-width:980px;margin:auto}h1{font:700 40px "Georgia",serif;margin:0;color
 .cmp{font-size:13px;margin:4px 0}.cmp .bar{display:grid;grid-template-columns:70px 1fr 60px;gap:6px;align-items:center}.cmp i{display:block;height:9px;border-radius:5px}.cmp .s i{background:var(--herb)}.cmp .w i{background:var(--clay)}
 .m{margin-top:16px;font-size:13px;color:var(--mut)}
 @media (prefers-color-scheme: dark){:root{--tile:#16201a;--herb:#7fcf93;--clay:#ff9372;--ink:#e6efe8;--mut:#9fb1a4;--line:#2c3a30}.t,.card,.sv button{background:#1d2a21}.sv button.on{color:#16201a}}
-</style></head><body><main>
+</style></head><body><main aria-live="polite">
 <h1>Kitchen <em>Stock</em> Reorder</h1><p class="s">When should a small kitchen reorder, and how much? Tested on the last 30 days of invented demand.</p>
 <div class="sv"><span>Service level</span><button data-s="0.90" aria-pressed="false">90%</button><button data-s="0.95" class="on" aria-pressed="true">95%</button><button data-s="0.99" aria-pressed="false">99%</button></div>
 <div class="tot" id="tot"></div><div class="items" id="it"></div>

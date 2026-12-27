@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Password Entropy Meter</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    .row { display: flex; gap: 0.6rem; align-items: center; margin-bottom: 0.75rem; }
+    input[type="password"], input[type="text"] { flex: 1; padding: 0.5rem 0.7rem; font-family: ui-monospace, monospace; font-size: 1rem; }
+    button { padding: 0.45rem 0.9rem; font-size: 0.9rem; cursor: pointer; }
+    .bar-wrap { height: 10px; background: #e5e7eb; border-radius: 999px; overflow: hidden; margin: 0.75rem 0; }
+    .bar { height: 100%; width: 0%; transition: width 0.2s ease; background: #6b7280; }
+    .chips { display: flex; gap: 0.4rem; flex-wrap: wrap; margin: 0.75rem 0; }
+    .chip { padding: 0.25rem 0.65rem; border-radius: 999px; font-size: 0.82rem; background: #e5e7eb; }
+    .chip.on { background: #dcfce7; color: #166534; }
+  </style>
+</head>
+<body>
+  <h1>Password Entropy Meter</h1>
+  <div class="row">
+    <input id="pw" type="password" placeholder="Type a sample password (evaluated locally)..." />
+    <button id="toggleBtn" type="button">Show</button>
+  </div>
+  <div class="bar-wrap"><div id="bar" class="bar"></div></div>
+  <div id="meta"></div>
+  <div id="chips" class="chips"></div>
+  <ul id="suggestions"></ul>
+  <script>
+    const pw = document.getElementById("pw");
+    const toggleBtn = document.getElementById("toggleBtn");
+    const bar = document.getElementById("bar");
+    const meta = document.getElementById("meta");
+    const chips = document.getElementById("chips");
+    const suggestions = document.getElementById("suggestions");
+
+    const COLORS = {
+      very_weak: "#dc2626",
+      weak: "#ea580c",
+      fair: "#ca8a04",
+      strong: "#16a34a",
+      very_strong: "#15803d",
+    };
+
+    toggleBtn.addEventListener("click", () => {
+      const hidden = pw.type === "password";
+      pw.type = hidden ? "text" : "password";
+      toggleBtn.textContent = hidden ? "Hide" : "Show";
+    });
+
+    async function update() {
+      const res = await fetch("/estimate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: pw.value }),
+      });
+      const data = await res.json();
+      const pct = Math.min(100, Math.round((data.entropy_bits / 100) * 100));
+      bar.style.width = `${pct}%`;
+      bar.style.background = COLORS[data.strength] || "#6b7280";
+      meta.textContent = `${data.entropy_bits} bits · ${data.strength.replace("_", " ")} · length ${data.length} · pool ${data.pool_size}`;
+      chips.innerHTML = "";
+      for (const [name, on] of Object.entries(data.classes)) {
+        const span = document.createElement("span");
+        span.className = on ? "chip on" : "chip";
+        span.textContent = name;
+        chips.appendChild(span);
+      }
+      suggestions.innerHTML = "";
+      for (const msg of data.suggestions) {
+        const li = document.createElement("li");
+        li.textContent = msg;
+        suggestions.appendChild(li);
+      }
+    }
+
+    pw.addEventListener("input", update);
+    update();
+  </script>
+</body>
+</html>

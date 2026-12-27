@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from fastapi.testclient import TestClient
-
 from l_system_fractal_studio.api import app
 from l_system_fractal_studio.core import (
     generate_lsystem,

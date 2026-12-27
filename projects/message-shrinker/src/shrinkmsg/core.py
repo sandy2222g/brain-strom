@@ -102,7 +102,7 @@ def shrink(text: str) -> dict[str, object]:
 
 
 def samples() -> list[dict[str, str]]:
-    return json.loads(SAMPLES.read_text())  # type: ignore[no-any-return]
+    return json.loads(SAMPLES.read_text(encoding="utf-8"))  # type: ignore[no-any-return]
 
 
 def evaluate() -> list[dict[str, object]]:

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Markdown Link Extractor</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 860px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    textarea { width: 100%; min-height: 150px; font-family: ui-monospace, monospace; padding: 0.7rem; box-sizing: border-box; }
+    button { margin: 0.75rem 0; padding: 0.45rem 0.95rem; font-size: 0.95rem; cursor: pointer; }
+    .badges { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 0.5rem 0; }
+    .badge { padding: 0.25rem 0.65rem; border-radius: 999px; background: #e5e7eb; font-size: 0.85rem; }
+    table { width: 100%; border-collapse: collapse; margin: 0.5rem 0 1rem; font-size: 0.9rem; }
+    th, td { border: 1px solid #d1d5db; padding: 0.4rem 0.6rem; text-align: left; word-break: break-all; }
+    th { background: #f3f4f6; }
+  </style>
+</head>
+<body>
+  <h1>Markdown Link Extractor</h1>
+  <textarea id="mdInput">Check [Docs](https://example.com/docs), [Section](#intro), [Email](mailto:hi@example.com), and [Guide](./guide.md).
+![Logo](https://example.com/logo.png)
+Also see https://example.com/docs for more.</textarea>
+  <div><button id="extractBtn" type="button">Extract</button></div>
+  <div id="badges" class="badges"></div>
+  <div id="linksWrap" hidden>
+    <h3>Links</h3>
+    <table><thead><tr><th>Text</th><th>URL</th><th>Kind</th></tr></thead><tbody id="linksBody"></tbody></table>
+  </div>
+  <div id="imagesWrap" hidden>
+    <h3>Images</h3>
+    <table><thead><tr><th>Alt</th><th>URL</th><th>Kind</th></tr></thead><tbody id="imagesBody"></tbody></table>
+  </div>
+  <script>
+    function fillTable(id, items) {
+      const body = document.getElementById(id);
+      body.innerHTML = "";
+      for (const item of items) {
+        const tr = document.createElement("tr");
+        for (const val of [item.text, item.url, item.kind]) {
+          const td = document.createElement("td");
+          td.textContent = val;
+          tr.appendChild(td);
+        }
+        body.appendChild(tr);
+      }
+    }
+
+    async function run() {
+      const res = await fetch("/extract", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ markdown_text: document.getElementById("mdInput").value }),
+      });
+      const data = await res.json();
+      const badges = document.getElementById("badges");
+      badges.innerHTML = `<span class="badge">Total: ${data.total}</span>`;
+      for (const [k, v] of Object.entries(data.counts_by_kind)) {
+        badges.innerHTML += `<span class="badge">${k}: ${v}</span>`;
+      }
+      if (data.duplicates.length) {
+        badges.innerHTML += `<span class="badge">Duplicates: ${data.duplicates.length}</span>`;
+      }
+      fillTable("linksBody", data.links);
+      document.getElementById("linksWrap").hidden = data.links.length === 0;
+      fillTable("imagesBody", data.images);
+      document.getElementById("imagesWrap").hidden = data.images.length === 0;
+    }
+
+    document.getElementById("extractBtn").addEventListener("click", run);
+    run();
+  </script>
+</body>
+</html>

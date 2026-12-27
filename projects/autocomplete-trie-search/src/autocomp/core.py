@@ -5,8 +5,20 @@ from __future__ import annotations
 import csv
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TypedDict
 
 DATA = Path(__file__).resolve().parents[2] / "data" / "cities.csv"
+
+
+class SuggestItem(TypedDict):
+    name: str
+    score: int
+    edits: int
+
+
+class SuggestResponse(TypedDict):
+    mode: str
+    results: list[SuggestItem]
 
 
 class SearchError(ValueError):
@@ -26,6 +38,10 @@ class Trie:
         self.size = 0
 
     def add(self, word: str, score: int) -> None:
+        if not word.strip():
+            raise SearchError("word must not be empty")
+        if score < 0:
+            raise SearchError("score must be non-negative")
         node = self.root
         for ch in word.lower():
             node = node.kids.setdefault(ch, Node())
@@ -44,6 +60,8 @@ class Trie:
         return out
 
     def prefix(self, q: str, k: int = 5) -> list[tuple[str, int]]:
+        if k <= 0:
+            return []
         node = self.root
         for ch in q.lower():
             if ch not in node.kids:
@@ -54,6 +72,8 @@ class Trie:
     def fuzzy(self, q: str, max_dist: int = 1, k: int = 5) -> list[tuple[str, int, int]]:
         """Words having a prefix within `max_dist` edits of q; best (distance, -score) first."""
         q = q.lower()
+        if not q or max_dist < 0 or k <= 0:
+            return []
         best: dict[str, tuple[int, int]] = {}
 
         def walk(node: Node, ch: str, prev: list[int]) -> None:
@@ -75,7 +95,7 @@ class Trie:
         ranked = sorted(((w, d, s) for w, (d, s) in best.items()), key=lambda t: (t[1], -t[2], t[0]))
         return ranked[:k]
 
-    def suggest(self, q: str, k: int = 5) -> dict[str, object]:
+    def suggest(self, q: str, k: int = 5) -> SuggestResponse:
         if not q.strip():
             raise SearchError("query must not be empty")
         if not 1 <= k <= 20:
@@ -90,15 +110,20 @@ class Trie:
 
 def load(path: Path = DATA) -> Trie:
     t = Trie()
-    with path.open() as fh:
-        for r in csv.DictReader(fh):
-            t.add(r["name"], int(r["score"]))
+    try:
+        with path.open(encoding="utf-8") as fh:
+            for r in csv.DictReader(fh):
+                t.add(r["name"], int(r["score"]))
+    except (OSError, KeyError, ValueError) as e:
+        raise SearchError(f"failed to load data: {e}") from e
     return t
 
 
 def typo(word: str, kind: int) -> str:
     """Deterministic typos at position 3: delete, swap, substitute, insert."""
     w = word.lower()
+    if len(w) < 2:
+        raise SearchError("word must have at least 2 characters")
     i = min(3, len(w) - 2)
     if kind == 0:
         return w[:i] + w[i + 1 :]
@@ -119,5 +144,7 @@ def evaluate(k: int = 5) -> dict[str, float]:
             q = typo(w, kind)
             n += 1
             base += w in [x for x, _ in t.prefix(q, k)]
-            hit += w in [r["name"] for r in t.suggest(q, k)["results"]]  # type: ignore[union-attr]
+            hit += w in [r["name"] for r in t.suggest(q, k)["results"]]
+    if n == 0:
+        return {"queries": 0, "baseline_recall": 0.0, "fuzzy_recall": 0.0}
     return {"queries": n, "baseline_recall": round(base / n, 3), "fuzzy_recall": round(hit / n, 3)}
