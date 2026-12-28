@@ -41,17 +41,20 @@ class Curve:
 
 def load(path: Path = DATA) -> dict[str, tuple[float, list[Sale]]]:
     out: dict[str, tuple[float, list[Sale]]] = {}
-    with path.open() as f:
-        for row in csv.DictReader(f):
-            cost, sales = out.setdefault(row["item"], (float(row["unit_cost"]), []))
-            sales.append(Sale(float(row["price"]), int(row["units"])))
+    try:
+        with path.open(encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                cost, sales = out.setdefault(row["item"], (float(row["unit_cost"]), []))
+                sales.append(Sale(float(row["price"]), int(row["units"])))
+    except (OSError, KeyError, ValueError) as e:
+        raise PricingError(f"failed to load sales data: {e}") from e
     return out
 
 
 def fit(sales: list[Sale]) -> Curve:
     if len(sales) < MIN_POINTS:
         raise PricingError(f"need at least {MIN_POINTS} observations")
-    if any(s.price <= 0 or s.units <= 0 for s in sales):
+    if any(not math.isfinite(s.price) or s.price <= 0 or s.units <= 0 for s in sales):
         raise PricingError("prices and units must be positive")
     xs = [math.log(s.price) for s in sales]
     ys = [math.log(s.units) for s in sales]
@@ -74,7 +77,7 @@ def profit(curve: Curve, cost: float, price: float) -> float:
 
 
 def best_price(curve: Curve, cost: float) -> float:
-    if cost <= 0:
+    if not math.isfinite(cost) or cost <= 0:
         raise PricingError("unit cost must be positive")
     e = curve.elasticity
     raw = curve.high if e >= -1 else cost * e / (1 + e)
@@ -83,4 +86,8 @@ def best_price(curve: Curve, cost: float) -> float:
 
 def cost_plus_price(curve: Curve, cost: float, markup: float = 1.0) -> float:
     """Baseline rule of thumb: charge cost plus 100% (double the cost), kept inside the tried range."""
+    if not math.isfinite(cost) or cost <= 0:
+        raise PricingError("unit cost must be positive")
+    if not math.isfinite(markup) or markup < 0:
+        raise PricingError("markup must be non-negative and finite")
     return round(min(max(cost * (1 + markup), curve.low), curve.high), 2)

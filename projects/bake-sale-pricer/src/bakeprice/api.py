@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -16,13 +17,13 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class SaleIn(BaseModel):
-    price: float = Field(gt=0, le=1000)
+    price: float = Field(gt=0, le=1000, allow_inf_nan=False)
     units: int = Field(gt=0, le=1_000_000)
 
 
 class ItemIn(BaseModel):
-    name: str = Field(max_length=40)
-    unit_cost: float = Field(gt=0, le=1000)
+    name: str = Field(min_length=1, max_length=40)
+    unit_cost: float = Field(gt=0, le=1000, allow_inf_nan=False)
     sales: list[SaleIn] = Field(min_length=1, max_length=500)
 
 
@@ -38,12 +39,21 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+@lru_cache(maxsize=1)
+def _cached_load() -> dict[str, tuple[float, list[Sale]]]:
+    return load(DATA)
+
+
 @app.get("/sample")
 def sample() -> dict[str, Any]:
+    try:
+        data = _cached_load()
+    except PricingError as err:
+        raise HTTPException(500, str(err)) from err
     return {
         "items": [
             {"name": n, "unit_cost": cost, "sales": [{"price": s.price, "units": s.units} for s in sales]}
-            for n, (cost, sales) in load(DATA).items()
+            for n, (cost, sales) in data.items()
         ]
     }
 
@@ -79,7 +89,10 @@ def price(body: PriceIn) -> dict[str, Any]:
 
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(ROOT / "static" / "index.html")
+    html = ROOT / "static" / "index.html"
+    if not html.is_file():
+        raise HTTPException(404, "index.html not found")
+    return FileResponse(html)
 
 
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")

@@ -1,7 +1,7 @@
 [project]
 name = "bake-sale-pricer"
 version = "1.0.0"
-description = "Pick the carry-on clothes that make the most outfits within the weight limit"
+description = "Fit a constant-elasticity demand curve to bake-sale history and pick the profit-maximising price"
 requires-python = ">=3.10"
 dependencies = [
   "fastapi>=0.110",
