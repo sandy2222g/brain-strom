@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -15,12 +16,22 @@ from bagbalance.core import BagError, alternate, balance, load, over_limit
 ROOT = Path(__file__).resolve().parents[2]
 
 
+class ItemIn(BaseModel):
+    name: str = Field(min_length=1)
+    g: int = Field(gt=0, le=100_000)
+
+
 class BalanceIn(BaseModel):
-    items: list[dict[str, Any]] = Field(max_length=60)
+    items: list[ItemIn] = Field(min_length=2, max_length=60)
     bag_limit_g: int = Field(default=23000, ge=1)
 
 
 app = FastAPI(title="Bag Weight Balancer", version="1.0.0")
+
+
+@lru_cache(maxsize=1)
+def _cached_load() -> dict[str, Any]:
+    return load()
 
 
 @app.get("/health")
@@ -30,13 +41,17 @@ def health() -> dict[str, str]:
 
 @app.get("/sample")
 def sample() -> dict[str, Any]:
-    return load()
+    try:
+        return _cached_load()
+    except BagError as err:
+        raise HTTPException(500, str(err)) from err
 
 
 @app.post("/balance")
 def make_balance(body: BalanceIn) -> dict[str, Any]:
     try:
-        best, alt = balance(body.items), alternate(body.items)
+        raw_items = [item.model_dump() for item in body.items]
+        best, alt = balance(raw_items), alternate(raw_items)
         return {
             "best": best,
             "alternating": alt,
@@ -49,7 +64,10 @@ def make_balance(body: BalanceIn) -> dict[str, Any]:
 
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(ROOT / "static" / "index.html")
+    html = ROOT / "static" / "index.html"
+    if not html.is_file():
+        raise HTTPException(404, "index.html not found")
+    return FileResponse(html)
 
 
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
