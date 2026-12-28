@@ -78,3 +78,35 @@ def test_index_has_dark_scheme():
 
 def test_results_are_announced():
     assert c.get("/").text.count('role="status"') == 1
+
+
+def test_core_validation_edge_cases():
+    with pytest.raises(BagError):
+        balance([{"name": "   ", "g": 100}, {"name": "b", "g": 100}])
+    with pytest.raises(BagError):
+        balance([{"name": "a", "g": True}, {"name": "b", "g": 100}])
+    with pytest.raises(BagError):
+        over_limit(balance(ITEMS), 0)
+    with pytest.raises(BagError):
+        over_limit(balance(ITEMS), True)
+
+
+def test_balance_backpointer_accuracy():
+    items = [{"name": "a", "g": 300}, {"name": "b", "g": 200}, {"name": "c", "g": 100}]
+    res = balance(items)
+    assert res["difference"] == 0
+    assert res["weight_a"] == res["weight_b"] == 300
+
+
+def test_api_item_validation():
+    assert c.post("/balance", json={"items": [{"name": "", "g": 100}, {"name": "b", "g": 100}]}).status_code == 422
+    assert c.post("/balance", json={"items": [{"name": "a", "g": 0}, {"name": "b", "g": 100}]}).status_code == 422
+    assert c.get("/sample").status_code == 200
+
+
+def test_index_contrast_and_safety():
+    html = c.get("/").text
+    assert "--hdr" in html
+    assert "--line" in html
+    assert "esc(" in html
+    assert 'aria-live="polite"' in html

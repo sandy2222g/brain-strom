@@ -83,3 +83,28 @@ def test_index_mentions_range_limit():
 
 def test_index_has_error_text():
     assert "Could not load prices" in c.get("/").text
+
+
+def test_non_finite_and_cost_plus_validation():
+    curve = Curve(100, -2, 1, 1, 10)
+    with pytest.raises(PricingError):
+        best_price(curve, float("nan"))
+    with pytest.raises(PricingError):
+        cost_plus_price(curve, 0.0)
+    with pytest.raises(PricingError):
+        cost_plus_price(curve, 1.0, -0.5)
+    with pytest.raises(PricingError):
+        cost_plus_price(curve, 1.0, float("inf"))
+
+
+def test_api_empty_name_returns_422():
+    bad = {"items": [{"name": "", "unit_cost": 1, "sales": [{"price": 2, "units": 3}]}]}
+    assert c.post("/price", json=bad).status_code == 422
+
+
+def test_index_contrast_and_safety():
+    html = c.get("/").text
+    assert "--tot-accent" in html
+    assert "esc(" in html
+    assert "#1d7a5c" in html
+    assert "#6e4e48" in html

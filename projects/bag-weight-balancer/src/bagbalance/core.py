@@ -15,7 +15,10 @@ class BagError(ValueError):
 
 
 def load() -> dict[str, Any]:
-    return json.loads(DATA.read_text())
+    try:
+        return json.loads(DATA.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as e:
+        raise BagError(f"failed to load items: {e}") from e
 
 
 def _items(raw: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -23,10 +26,15 @@ def _items(raw: list[dict[str, Any]]) -> list[dict[str, Any]]:
         raise BagError("need at least two items")
     out = []
     for r in raw:
-        g = int(r["g"])
-        if g <= 0:
-            raise BagError(f"weight must be positive for {r['name']!r}")
-        out.append({"name": str(r["name"]), "g": g})
+        name = r.get("name")
+        if not isinstance(name, str) or not name.strip():
+            raise BagError("item name must be a non-empty string")
+        raw_g = r.get("g")
+        if isinstance(raw_g, bool) or not isinstance(raw_g, int):
+            raise BagError(f"weight must be an integer for {name!r}")
+        if raw_g <= 0:
+            raise BagError(f"weight must be positive for {name!r}")
+        out.append({"name": name, "g": raw_g})
     return out
 
 
@@ -42,16 +50,23 @@ def balance(raw: list[dict[str, Any]]) -> dict[str, Any]:
     items = _items(raw)
     units = [max(1, round(x["g"] / STEP)) for x in items]
     total = sum(units)
-    reach: dict[int, frozenset[int]] = {0: frozenset()}
+    parent: dict[int, tuple[int, int] | None] = {0: None}
     for i, u in enumerate(units):
-        for s, chosen in list(reach.items()):
-            if s + u not in reach:
-                reach[s + u] = chosen | {i}
-    target = min(reach, key=lambda s: (abs(total - 2 * s), s))
-    best = _result(items, set(reach[target]))
+        for s in list(parent.keys()):
+            ns = s + u
+            if ns not in parent:
+                parent[ns] = (s, i)
+    target = min(parent, key=lambda s: (abs(total - 2 * s), s))
+    in_a: set[int] = set()
+    cur = target
+    while parent[cur] is not None:
+        prev_s, idx = parent[cur]  # type: ignore[misc]
+        in_a.add(idx)
+        cur = prev_s
+    best = _result(items, in_a)
     # rounding may leave a tiny gap; keep the lighter bag as A for stable output
     if best["weight_a"] > best["weight_b"]:
-        best = _result(items, set(range(len(items))) - set(reach[target]))
+        best = _result(items, set(range(len(items))) - in_a)
     return best
 
 
@@ -62,4 +77,6 @@ def alternate(raw: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def over_limit(result: dict[str, Any], limit_g: int) -> list[str]:
+    if isinstance(limit_g, bool) or not isinstance(limit_g, int) or limit_g <= 0:
+        raise BagError("limit_g must be a positive integer")
     return [k for k in ("weight_a", "weight_b") if result[k] > limit_g]
