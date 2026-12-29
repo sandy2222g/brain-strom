@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from fastapi.testclient import TestClient
+
 from bezier_spline_studio.api import app
 from bezier_spline_studio.core import PRESETS, evaluate_spline
-from fastapi.testclient import TestClient
 
 client = TestClient(app)
 
@@ -40,3 +41,17 @@ def test_api_endpoints() -> None:
     r = client.post("/api/evaluate", json={"points": p["points"], "mode": p["mode"], "t": 0.5})
     assert r.status_code == 200
     assert r.json()["arc_length"] > 0.0
+
+
+def test_non_finite_t_and_tension_rejected() -> None:
+    pts = PRESETS["cubic_s"]["points"]
+    assert client.post("/api/evaluate", json={"points": pts, "t": "nan"}).status_code == 422
+    assert client.post("/api/evaluate", json={"points": pts, "tension": "inf"}).status_code == 422
+
+
+def test_index_resilience_and_a11y() -> None:
+    html = client.get("/").text
+    assert "AbortController" in html
+    assert 'aria-live="polite"' in html
+    assert "res.ok" in html
+    assert "prefers-color-scheme: dark" in html

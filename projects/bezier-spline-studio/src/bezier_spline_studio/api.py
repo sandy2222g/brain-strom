@@ -7,7 +7,7 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .core import PRESETS, evaluate_spline
 
@@ -19,8 +19,8 @@ app = FastAPI(title="Bezier Spline Studio", version="1.0.0")
 class EvaluateRequest(BaseModel):
     points: list[dict[str, float]]
     mode: str = "bezier"
-    t: float = 0.5
-    tension: float = 0.5
+    t: float = Field(default=0.5, allow_inf_nan=False)
+    tension: float = Field(default=0.5, allow_inf_nan=False)
     samples: int = 80
 
 

@@ -83,7 +83,7 @@
     </select>
     <label>t:</label>
     <input id="t-slider" type="range" min="0" max="1" step="0.01" value="0.5" />
-    <span id="spline-stats" style="font-family: ui-monospace, monospace; font-size: 0.82rem; color: var(--accent);"></span>
+    <span id="spline-stats" aria-live="polite" style="font-family: ui-monospace, monospace; font-size: 0.82rem; color: var(--accent);"></span>
   </div>
 
   <section id="view-curve" class="view active">
@@ -185,48 +185,63 @@
       ctx.stroke();
     }
 
+    let evalAc = null;
     async function evaluate() {
       const t = parseFloat(document.getElementById('t-slider').value);
       const mode = document.getElementById('mode-select').value;
-      const res = await fetch('/api/evaluate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ points, mode, t, tension: 0.5, samples: 80 })
-      });
-      const data = await res.json();
-      document.getElementById('spline-stats').textContent =
-        `t=${t.toFixed(2)} | Arc Length: ${data.arc_length}`;
-      drawCurve(data);
-      drawCurvature(data.curvature);
-      document.getElementById('geom-json').textContent = JSON.stringify({
-        points,
-        point_at_t: data.point_at_t,
-        tangent: data.tangent,
-        arc_length: data.arc_length
-      }, null, 2);
+      if (evalAc) evalAc.abort();
+      evalAc = new AbortController();
+      try {
+        const res = await fetch('/api/evaluate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ points, mode, t, tension: 0.5, samples: 80 }),
+          signal: evalAc.signal
+        });
+        if (!res.ok) throw new Error(String(res.status));
+        const data = await res.json();
+        document.getElementById('spline-stats').textContent =
+          `t=${t.toFixed(2)} | Arc Length: ${data.arc_length}`;
+        drawCurve(data);
+        drawCurvature(data.curvature);
+        document.getElementById('geom-json').textContent = JSON.stringify({
+          points,
+          point_at_t: data.point_at_t,
+          tangent: data.tangent,
+          arc_length: data.arc_length
+        }, null, 2);
+      } catch (err) {
+        if (err.name === 'AbortError') return;
+        document.getElementById('spline-stats').textContent = 'Could not evaluate spline. Try again.';
+      }
     }
 
     document.getElementById('t-slider').addEventListener('input', evaluate);
     document.getElementById('mode-select').addEventListener('change', evaluate);
 
     async function init() {
-      const res = await fetch('/api/presets');
-      const data = await res.json();
-      const sel = document.getElementById('preset-select');
-      for (const [k, v] of Object.entries(data.presets)) {
-        const opt = document.createElement('option');
-        opt.value = k;
-        opt.textContent = v.title;
-        sel.appendChild(opt);
+      try {
+        const res = await fetch('/api/presets');
+        if (!res.ok) throw new Error(String(res.status));
+        const data = await res.json();
+        const sel = document.getElementById('preset-select');
+        for (const [k, v] of Object.entries(data.presets)) {
+          const opt = document.createElement('option');
+          opt.value = k;
+          opt.textContent = v.title;
+          sel.appendChild(opt);
+        }
+        const load = (k) => {
+          const p = data.presets[k];
+          points = p.points.map(pt => ({ ...pt }));
+          document.getElementById('mode-select').value = p.mode;
+          evaluate();
+        };
+        sel.addEventListener('change', () => load(sel.value));
+        load('cubic_s');
+      } catch (err) {
+        document.getElementById('spline-stats').textContent = 'Could not load presets. Refresh to try again.';
       }
-      const load = (k) => {
-        const p = data.presets[k];
-        points = p.points.map(pt => ({ ...pt }));
-        document.getElementById('mode-select').value = p.mode;
-        evaluate();
-      };
-      sel.addEventListener('change', () => load(sel.value));
-      load('cubic_s');
     }
     init();
   </script>
