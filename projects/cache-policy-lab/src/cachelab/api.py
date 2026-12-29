@@ -1,6 +1,7 @@
 """FastAPI app for the cache policy lab."""
 from __future__ import annotations
 
+from functools import lru_cache
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query
@@ -19,17 +20,25 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+@lru_cache(maxsize=32)
+def _cached_curve(kind: str, seed: int) -> dict[str, list[float]]:
+    return curve(kind, SIZES, seed=seed)
+
+
 @app.get("/curve")
 def hit_curve(kind: str = "zipf", seed: int = Query(0, ge=0, le=10**6)) -> dict[str, object]:
     try:
-        return {"sizes": SIZES, "curves": curve(kind, SIZES, seed=seed)}
+        return {"sizes": SIZES, "curves": _cached_curve(kind, seed)}
     except CacheError as e:
         raise HTTPException(422, str(e)) from e
 
 
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(STATIC / "index.html")
+    html = STATIC / "index.html"
+    if not html.is_file():
+        raise HTTPException(404, "index.html not found")
+    return FileResponse(html)
 
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")

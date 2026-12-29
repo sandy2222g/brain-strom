@@ -10,6 +10,8 @@ class CacheError(ValueError):
 
 
 def fifo(trace: list[int], size: int) -> int:
+    if size < 1:
+        raise CacheError("size must be at least 1")
     q: deque[int] = deque()
     members: set[int] = set()
     hits = 0
@@ -25,6 +27,8 @@ def fifo(trace: list[int], size: int) -> int:
 
 
 def lru(trace: list[int], size: int) -> int:
+    if size < 1:
+        raise CacheError("size must be at least 1")
     od: OrderedDict[int, None] = OrderedDict()
     hits = 0
     for k in trace:
@@ -40,6 +44,8 @@ def lru(trace: list[int], size: int) -> int:
 
 def lfu(trace: list[int], size: int) -> int:
     """Evicts the least frequently used key (ties: least recently used)."""
+    if size < 1:
+        raise CacheError("size must be at least 1")
     freq: Counter[int] = Counter()
     last: dict[int, int] = {}
     hits = 0
@@ -56,6 +62,8 @@ def lfu(trace: list[int], size: int) -> int:
 
 def optimal(trace: list[int], size: int) -> int:
     """Belady: evict the key whose next use is furthest away. Needs the future, so it is only a bound."""
+    if size < 1:
+        raise CacheError("size must be at least 1")
     nxt: list[int] = [0] * len(trace)
     seen: dict[int, int] = {}
     for i in range(len(trace) - 1, -1, -1):
@@ -76,6 +84,8 @@ POLICIES = {"fifo": fifo, "lru": lru, "lfu": lfu, "optimal": optimal}
 
 
 def make_trace(kind: str, n: int = 5000, keys: int = 200, seed: int = 0) -> list[int]:
+    if n < 1 or keys < 1:
+        raise CacheError("n and keys must be at least 1")
     rng = random.Random(seed)
     if kind == "zipf":  # a few hot keys dominate, like popular pages
         weights = [1 / (r + 1) for r in range(keys)]
@@ -101,5 +111,7 @@ def compare(kind: str, size: int = 20, n: int = 5000, seed: int = 0) -> list[dic
 
 
 def curve(kind: str, sizes: list[int], n: int = 5000, seed: int = 0) -> dict[str, list[float]]:
+    if not sizes or any(s < 1 for s in sizes):
+        raise CacheError("sizes must be a non-empty list of positive integers")
     trace = make_trace(kind, n, seed=seed)
     return {p: [round(fn(trace, s) / len(trace), 4) for s in sizes] for p, fn in POLICIES.items()}

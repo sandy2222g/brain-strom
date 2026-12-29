@@ -99,3 +99,32 @@ def test_index_has_dark_scheme():
 
 def test_intro_does_not_say_black_line():
     assert "black line" not in c.get("/").text
+
+
+def test_policy_and_trace_validation():
+    for fn in (fifo, lru, lfu, optimal):
+        with pytest.raises(CacheError):
+            fn([1, 2], 0)
+    with pytest.raises(CacheError):
+        make_trace("zipf", n=0)
+    with pytest.raises(CacheError):
+        make_trace("zipf", keys=0)
+    with pytest.raises(CacheError):
+        curve("zipf", [])
+    with pytest.raises(CacheError):
+        curve("zipf", [0])
+
+
+def test_api_seed_bounds_and_caching():
+    assert c.get("/curve", params={"kind": "zipf", "seed": -1}).status_code == 422
+    r1 = c.get("/curve", params={"kind": "zipf", "seed": 1}).json()
+    r2 = c.get("/curve", params={"kind": "zipf", "seed": 1}).json()
+    assert r1 == r2
+
+
+def test_index_accessibility_and_dark_accent():
+    html = c.get("/").text
+    assert "--a:#b892ff" in html
+    assert "AbortController" in html
+    assert 'role="img"' in html
+    assert 'aria-live="polite"' in html
