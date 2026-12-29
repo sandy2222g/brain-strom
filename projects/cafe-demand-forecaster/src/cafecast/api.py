@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -18,11 +19,21 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class In(BaseModel):
     last_day: date
-    sold: list[float] = Field(min_length=1, max_length=730)
+    sold: list[float] = Field(min_length=21, max_length=730)
     days: int = Field(default=7, ge=1, le=28)
 
 
 app = FastAPI(title="Cafe Demand Forecaster", version="1.0.0")
+
+
+@lru_cache(maxsize=1)
+def _cached_evaluation() -> dict[str, Any]:
+    return evaluate()
+
+
+@lru_cache(maxsize=1)
+def _cached_load() -> tuple[list[date], list[float]]:
+    return load()
 
 
 @app.get("/health")
@@ -32,12 +43,12 @@ def health() -> dict[str, str]:
 
 @app.get("/evaluation")
 def evaluation() -> dict[str, Any]:
-    return evaluate()
+    return _cached_evaluation()
 
 
 @app.get("/sample")
 def sample() -> dict[str, Any]:
-    dates, y = load()
+    dates, y = _cached_load()
     return {"last_day": dates[-1].isoformat(), "sold": y}
 
 
@@ -51,7 +62,10 @@ def run(body: In) -> dict[str, Any]:
 
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(ROOT / "static" / "index.html")
+    html = ROOT / "static" / "index.html"
+    if not html.is_file():
+        raise HTTPException(404, "index.html not found")
+    return FileResponse(html)
 
 
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")

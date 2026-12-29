@@ -20,9 +20,12 @@ class ForecastError(ValueError):
 
 
 def load() -> tuple[list[date], list[float]]:
-    with DATA.open(newline="") as fh:
-        rows = list(csv.DictReader(fh))
-    return [date.fromisoformat(r["date"]) for r in rows], [float(r["sold"]) for r in rows]
+    try:
+        with DATA.open(encoding="utf-8", newline="") as fh:
+            rows = list(csv.DictReader(fh))
+        return [date.fromisoformat(r["date"]) for r in rows], [float(r["sold"]) for r in rows]
+    except (OSError, KeyError, ValueError) as e:
+        raise ForecastError(f"failed to load sales data: {e}") from e
 
 
 @dataclass
@@ -58,7 +61,7 @@ def fit(y: list[float]) -> tuple[tuple[float, float, float], State, float]:
     """Grid-search (alpha, beta, gamma) on one-step squared error; return params, final state and error sigma."""
     if len(y) < 3 * SEASON:
         raise ForecastError(f"need at least {3 * SEASON} days of history")
-    if any(v < 0 for v in y):
+    if any(not math.isfinite(v) or v < 0 for v in y):
         raise ForecastError("sales cannot be negative")
     best: tuple[float, tuple[float, float, float]] | None = None
     for a, b, g in itertools.product(GRID, repeat=3):
@@ -78,6 +81,8 @@ def forecast(state: State, h: int) -> list[float]:
 
 def seasonal_naive(y: list[float], h: int) -> list[float]:
     """Baseline: each day equals the same weekday last week."""
+    if len(y) < SEASON or h < 0:
+        raise ForecastError(f"need at least {SEASON} days and non-negative horizon")
     return [y[len(y) - SEASON + (k % SEASON)] for k in range(h)]
 
 
@@ -87,6 +92,8 @@ def mae(pred: list[float], actual: list[float]) -> float:
 
 def evaluate(holdout: int = 14) -> dict[str, object]:
     dates, y = load()
+    if holdout < 1 or len(y) - holdout < 3 * SEASON:
+        raise ForecastError(f"holdout must leave at least {3 * SEASON} training days")
     train, test = y[:-holdout], y[-holdout:]
     params, state, _ = fit(train)
     hw, naive = forecast(state, holdout), seasonal_naive(train, holdout)

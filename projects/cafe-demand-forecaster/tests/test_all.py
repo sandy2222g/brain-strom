@@ -96,3 +96,27 @@ def test_index_has_dark_scheme():
 
 def test_plan_days_are_a_list():
     assert 'role="list"' in c.get("/").text
+
+
+def test_non_finite_and_holdout_validation():
+    with pytest.raises(ForecastError):
+        fit([float("nan")] * 25)
+    with pytest.raises(ForecastError):
+        seasonal_naive([1.0, 2.0], 3)
+    with pytest.raises(ForecastError):
+        seasonal_naive([1.0] * 10, -1)
+    with pytest.raises(ForecastError):
+        evaluate(holdout=0)
+
+
+def test_api_short_sold_and_evaluation_cache():
+    assert c.post("/plan", json={"last_day": "2026-01-01", "sold": [1.0] * 20}).status_code == 422
+    assert c.get("/evaluation").json() == c.get("/evaluation").json()
+
+
+def test_index_contrast_and_accessibility():
+    html = c.get("/").text
+    assert "var(--err)" in html
+    assert "#c23a63" in html
+    assert 'role="img"' in html
+    assert 'aria-live="polite"' in html
