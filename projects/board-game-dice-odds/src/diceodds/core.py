@@ -10,6 +10,7 @@ from collections import Counter
 from fractions import Fraction
 from itertools import combinations_with_replacement
 from pathlib import Path
+from typing import cast
 
 PRESETS = Path(__file__).resolve().parents[2] / "data" / "presets.json"
 PATTERN = re.compile(r"^(\d+)d(\d+)(?:(kh|kl|dh|dl)(\d+))?([+-]\d+)?$")
@@ -86,6 +87,8 @@ def at_least(dist: dict[int, Fraction], target: int) -> Fraction:
 
 
 def monte_carlo(expr: str, trials: int = 100_000, seed: int = 7) -> dict[int, float]:
+    if trials < 1:
+        raise DiceError("trials must be positive")
     sp = parse(expr)
     rng = random.Random(seed)
     counts: Counter[int] = Counter()
@@ -110,4 +113,7 @@ def analyse(expr: str, target: int | None = None, trials: int = 50_000) -> dict[
 
 
 def presets() -> list[dict[str, object]]:
-    return json.loads(PRESETS.read_text())  # type: ignore[no-any-return]
+    try:
+        return cast(list[dict[str, object]], json.loads(PRESETS.read_text(encoding="utf-8")))
+    except (OSError, json.JSONDecodeError) as e:
+        raise DiceError(f"failed to load presets: {e}") from e

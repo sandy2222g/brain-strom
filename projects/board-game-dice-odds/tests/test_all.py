@@ -88,3 +88,24 @@ def test_index_has_light_scheme():
 
 def test_odds_expr_length_is_capped():
     assert c.get("/odds", params={"expr": "1d6+" * 20 + "1"}).status_code == 422
+
+
+def test_monte_carlo_validation():
+    with pytest.raises(DiceError):
+        monte_carlo("2d6", trials=0)
+
+
+def test_api_target_bounds():
+    assert c.get("/odds", params={"expr": "2d6", "target": 10_001}).status_code == 422
+    assert c.get("/odds", params={"expr": "2d6", "target": -10_001}).status_code == 422
+
+
+def test_index_accessibility_and_bar_colors():
+    html = c.get("/").text
+    assert 'for="e"' in html
+    assert 'for="t"' in html
+    assert 'role="img"' in html
+    assert 'aria-live="polite"' in html
+    assert "AbortController" in html
+    assert "var(--gold)" in html
+    assert "var(--bar)" in html
