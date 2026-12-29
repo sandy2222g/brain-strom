@@ -69,3 +69,19 @@ def test_index_has_error_text_live_region_and_light_scheme():
     assert "Could not solve this puzzle" in page
     assert 'id="e" role="status"' in page
     assert "prefers-color-scheme: light" in page
+
+
+def test_evaluate_syntax_and_solvable_share_validation():
+    with pytest.raises(CountdownError):
+        evaluate("1 +")
+    with pytest.raises(CountdownError):
+        evaluate("1 / 0")
+    with pytest.raises(CountdownError):
+        solvable_share(0)
+
+
+def test_index_light_button_contrast_and_abort():
+    page = c.get("/").text
+    assert "button{color:#ffffff}" in page
+    assert "AbortController" in page
+    assert "if(!pz)return" in page

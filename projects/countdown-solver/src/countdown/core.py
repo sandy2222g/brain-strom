@@ -3,6 +3,12 @@ from __future__ import annotations
 
 import random
 from itertools import combinations
+from typing import TypedDict
+
+
+class Puzzle(TypedDict):
+    numbers: list[int]
+    target: int
 
 
 class CountdownError(ValueError):
@@ -56,10 +62,13 @@ def evaluate(expr: str) -> int:
     """Safely evaluate an expression produced by `solve` (digits, + - x / and brackets only)."""
     if not expr or set(expr) - set("0123456789+-x/() "):
         raise CountdownError("unexpected characters in expression")
-    return int(eval(expr.replace("x", "*"), {"__builtins__": {}}, {}))  # noqa: S307 - input is whitelisted above
+    try:
+        return int(eval(expr.replace("x", "*"), {"__builtins__": {}}, {}))  # noqa: S307 - input is whitelisted above
+    except (SyntaxError, ZeroDivisionError, TypeError, ValueError) as e:
+        raise CountdownError("invalid expression") from e
 
 
-def random_puzzle(seed: int) -> dict[str, object]:
+def random_puzzle(seed: int) -> Puzzle:
     rng = random.Random(seed)
     large = rng.sample([25, 50, 75, 100], rng.randint(0, 2))
     small = rng.sample(list(range(1, 11)) * 2, 6 - len(large))
@@ -68,8 +77,10 @@ def random_puzzle(seed: int) -> dict[str, object]:
 
 def solvable_share(trials: int = 40) -> float:
     """Fraction of random 6-number puzzles for which the target is hit exactly."""
+    if trials < 1:
+        raise CountdownError("trials must be at least 1")
     hits = 0
     for s in range(trials):
         p = random_puzzle(s)
-        hits += bool(solve(p["numbers"], p["target"])["exact"])  # type: ignore[arg-type]
+        hits += bool(solve(p["numbers"], p["target"])["exact"])
     return hits / trials

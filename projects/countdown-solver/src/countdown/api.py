@@ -34,7 +34,10 @@ def puzzle(seed: int = Query(0, ge=0, le=10**6)) -> dict[str, object]:
 
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(STATIC / "index.html")
+    html = STATIC / "index.html"
+    if not html.is_file():
+        raise HTTPException(404, "index.html not found")
+    return FileResponse(html)
 
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
