@@ -98,7 +98,7 @@
     <label>Cutoff (Hz):</label>
     <input id="cutoff-input" type="number" value="80" style="width: 80px;" />
     <button id="btn-analyze" class="primary">Analyze</button>
-    <span id="fft-stats" style="font-family: ui-monospace, monospace; font-size: 0.82rem; color: var(--accent);"></span>
+    <span id="fft-stats" aria-live="polite" style="font-family: ui-monospace, monospace; font-size: 0.82rem; color: var(--accent);"></span>
   </div>
 
   <section id="view-time" class="view active">
@@ -189,6 +189,7 @@
       }
     }
 
+    let analyzeAc = null;
     async function analyze() {
       const p = presets[currentKey];
       const body = {
@@ -201,40 +202,54 @@
           cutoff: parseFloat(document.getElementById('cutoff-input').value) || 80
         }
       };
-      const res = await fetch('/api/analyze', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body)
-      });
-      const data = await res.json();
-      document.getElementById('fft-stats').textContent =
-        `N=${data.stats.n_samples} | Peak: ${data.stats.peak_freq} Hz (mag=${data.stats.peak_mag}) | STFT: ${data.stats.stft_frames}x${data.stats.stft_bins}`;
-      drawWaveform(data.time_signal, data.filtered_signal);
-      drawSpectrum(data.spectrum);
-      drawSpectrogram(data.spectrogram);
+      if (analyzeAc) analyzeAc.abort();
+      analyzeAc = new AbortController();
+      try {
+        const res = await fetch('/api/analyze', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+          signal: analyzeAc.signal
+        });
+        if (!res.ok) throw new Error(String(res.status));
+        const data = await res.json();
+        document.getElementById('fft-stats').textContent =
+          `N=${data.stats.n_samples} | Peak: ${data.stats.peak_freq} Hz (mag=${data.stats.peak_mag}) | STFT: ${data.stats.stft_frames}x${data.stats.stft_bins}`;
+        drawWaveform(data.time_signal, data.filtered_signal);
+        drawSpectrum(data.spectrum);
+        drawSpectrogram(data.spectrogram);
+      } catch (err) {
+        if (err.name === 'AbortError') return;
+        document.getElementById('fft-stats').textContent = 'Could not analyze signal. Try again.';
+      }
     }
 
     document.getElementById('btn-analyze').addEventListener('click', analyze);
 
     async function init() {
-      const res = await fetch('/api/presets');
-      const data = await res.json();
-      presets = data.presets;
-      const sel = document.getElementById('preset-select');
-      for (const [k, v] of Object.entries(presets)) {
-        const opt = document.createElement('option');
-        opt.value = k;
-        opt.textContent = v.title;
-        sel.appendChild(opt);
+      try {
+        const res = await fetch('/api/presets');
+        if (!res.ok) throw new Error(String(res.status));
+        const data = await res.json();
+        presets = data.presets;
+        const sel = document.getElementById('preset-select');
+        for (const [k, v] of Object.entries(presets)) {
+          const opt = document.createElement('option');
+          opt.value = k;
+          opt.textContent = v.title;
+          sel.appendChild(opt);
+        }
+        sel.addEventListener('change', () => {
+          currentKey = sel.value;
+          document.getElementById('window-select').value = presets[currentKey].window;
+          document.getElementById('filter-select').value = presets[currentKey].filter.type;
+          document.getElementById('cutoff-input').value = presets[currentKey].filter.cutoff;
+          analyze();
+        });
+        await analyze();
+      } catch (err) {
+        document.getElementById('fft-stats').textContent = 'Could not load presets. Refresh to try again.';
       }
-      sel.addEventListener('change', () => {
-        currentKey = sel.value;
-        document.getElementById('window-select').value = presets[currentKey].window;
-        document.getElementById('filter-select').value = presets[currentKey].filter.type;
-        document.getElementById('cutoff-input').value = presets[currentKey].filter.cutoff;
-        analyze();
-      });
-      await analyze();
     }
     init();
   </script>

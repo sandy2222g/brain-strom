@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 
 from fastapi.testclient import TestClient
+
 from fft_audio_synth.api import app
 from fft_audio_synth.core import analyze_signal, compute_stft, fft, ifft
 
@@ -62,3 +63,16 @@ def test_api_endpoints() -> None:
     r = client.post("/api/analyze", json=p)
     assert r.status_code == 200
     assert r.json()["stats"]["n_samples"] == 256
+
+
+def test_non_finite_duration_rejected() -> None:
+    r = client.post("/api/analyze", json={"components": [], "duration": "nan"})
+    assert r.status_code == 422
+
+
+def test_index_resilience_and_a11y() -> None:
+    html = client.get("/").text
+    assert "AbortController" in html
+    assert 'aria-live="polite"' in html
+    assert "res.ok" in html
+    assert "prefers-color-scheme: dark" in html

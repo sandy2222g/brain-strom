@@ -7,7 +7,7 @@ from typing import Any
 
 from fastapi import FastAPI
 from fastapi.responses import HTMLResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .core import PRESETS, analyze_signal
 
@@ -19,7 +19,7 @@ app = FastAPI(title="FFT Audio Synth", version="1.0.0")
 class AnalyzeRequest(BaseModel):
     components: list[dict[str, Any]]
     sample_rate: int = 512
-    duration: float = 0.5
+    duration: float = Field(default=0.5, gt=0, allow_inf_nan=False)
     window: str = "hann"
     filter: dict[str, Any] = {"type": "none"}
 
