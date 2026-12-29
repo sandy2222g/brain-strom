@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import pytest
+from fastapi.testclient import TestClient
+
 from audio_dsp_synth_rack.api import app
 from audio_dsp_synth_rack.core import (
     PatchCycleError,
@@ -10,7 +12,6 @@ from audio_dsp_synth_rack.core import (
     generate_adsr,
     render_patch,
 )
-from fastapi.testclient import TestClient
 
 client = TestClient(app)
 
@@ -43,3 +44,16 @@ def test_api_endpoints() -> None:
     r = client.post("/api/render", json={"nodes": p["nodes"], "edges": p["edges"]})
     assert r.status_code == 200
     assert r.json()["stats"]["samples"] > 0
+
+
+def test_non_finite_duration_rejected() -> None:
+    r = client.post("/api/render", json={"nodes": [], "edges": [], "duration": "nan"})
+    assert r.status_code == 422
+
+
+def test_index_resilience_and_a11y() -> None:
+    html = client.get("/").text
+    assert "AbortController" in html
+    assert 'aria-live="polite"' in html
+    assert "res.ok" in html
+    assert "prefers-color-scheme: dark" in html

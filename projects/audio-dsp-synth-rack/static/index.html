@@ -88,7 +88,7 @@
     <label>Preset:</label>
     <select id="preset-select"></select>
     <button id="btn-render" class="primary">Render Patch</button>
-    <span id="dsp-stats" style="font-family: ui-monospace, monospace; font-size: 0.82rem; color: var(--accent);"></span>
+    <span id="dsp-stats" aria-live="polite" style="font-family: ui-monospace, monospace; font-size: 0.82rem; color: var(--accent);"></span>
   </div>
 
   <section id="view-patch" class="view active">
@@ -162,6 +162,7 @@
       ctx.stroke();
     }
 
+    let renderAc = null;
     async function renderPatch() {
       const p = presets[document.getElementById('preset-select').value];
       document.getElementById('patch-nodes').innerHTML = p.nodes
@@ -169,33 +170,47 @@
         .join('');
       document.getElementById('patch-edges').textContent = p.edges.map(e => `${e.from} -> ${e.to}`).join('\n');
 
-      const res = await fetch('/api/render', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nodes: p.nodes, edges: p.edges, sample_rate: 8000, duration: 0.25 })
-      });
-      const data = await res.json();
-      document.getElementById('dsp-stats').textContent =
-        `Samples: ${data.stats.samples} | Peak Amp: ${data.stats.peak_amp}`;
-      drawWave(data.waveform, data.envelope);
-      drawBode(data.freq_response);
+      if (renderAc) renderAc.abort();
+      renderAc = new AbortController();
+      try {
+        const res = await fetch('/api/render', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ nodes: p.nodes, edges: p.edges, sample_rate: 8000, duration: 0.25 }),
+          signal: renderAc.signal
+        });
+        if (!res.ok) throw new Error(String(res.status));
+        const data = await res.json();
+        document.getElementById('dsp-stats').textContent =
+          `Samples: ${data.stats.samples} | Peak Amp: ${data.stats.peak_amp}`;
+        drawWave(data.waveform, data.envelope);
+        drawBode(data.freq_response);
+      } catch (err) {
+        if (err.name === 'AbortError') return;
+        document.getElementById('dsp-stats').textContent = 'Could not render patch. Try again.';
+      }
     }
 
     document.getElementById('btn-render').addEventListener('click', renderPatch);
 
     async function init() {
-      const res = await fetch('/api/presets');
-      const data = await res.json();
-      presets = data.presets;
-      const sel = document.getElementById('preset-select');
-      for (const [k, v] of Object.entries(presets)) {
-        const opt = document.createElement('option');
-        opt.value = k;
-        opt.textContent = v.title;
-        sel.appendChild(opt);
+      try {
+        const res = await fetch('/api/presets');
+        if (!res.ok) throw new Error(String(res.status));
+        const data = await res.json();
+        presets = data.presets;
+        const sel = document.getElementById('preset-select');
+        for (const [k, v] of Object.entries(presets)) {
+          const opt = document.createElement('option');
+          opt.value = k;
+          opt.textContent = v.title;
+          sel.appendChild(opt);
+        }
+        sel.addEventListener('change', renderPatch);
+        await renderPatch();
+      } catch (err) {
+        document.getElementById('dsp-stats').textContent = 'Could not load presets. Refresh to try again.';
       }
-      sel.addEventListener('change', renderPatch);
-      await renderPatch();
     }
     init();
   </script>

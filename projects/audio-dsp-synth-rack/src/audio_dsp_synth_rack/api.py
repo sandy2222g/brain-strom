@@ -7,7 +7,7 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .core import PRESETS, PatchCycleError, render_patch
 
@@ -20,7 +20,7 @@ class RenderRequest(BaseModel):
     nodes: list[dict[str, Any]]
     edges: list[dict[str, str]]
     sample_rate: int = 8000
-    duration: float = 0.25
+    duration: float = Field(default=0.25, gt=0, allow_inf_nan=False)
 
 
 @app.get("/", response_class=HTMLResponse)
