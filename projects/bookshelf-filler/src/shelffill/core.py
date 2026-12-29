@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 from typing import Any
 
@@ -14,23 +15,29 @@ class ShelfError(ValueError):
 
 
 def load() -> dict[str, Any]:
-    data: dict[str, Any] = json.loads(DATA.read_text())
-    return data
+    try:
+        data: dict[str, Any] = json.loads(DATA.read_text(encoding="utf-8"))
+        return data
+    except (OSError, json.JSONDecodeError) as e:
+        raise ShelfError(f"failed to load books: {e}") from e
 
 
 def _books(raw: list[dict[str, Any]], width: float) -> list[tuple[str, float, float]]:
-    if width <= 0:
+    if not math.isfinite(width) or width <= 0:
         raise ShelfError("shelf width must be positive")
     if not raw:
         raise ShelfError("no books")
     out = []
     for b in raw:
+        title = b.get("title")
+        if not isinstance(title, str) or not title.strip():
+            raise ShelfError("book title must be a non-empty string")
         t, h = float(b["thickness"]), float(b["height"])
-        if t <= 0 or h <= 0:
+        if not math.isfinite(t) or not math.isfinite(h) or t <= 0 or h <= 0:
             raise ShelfError("thickness and height must be positive")
         if t > width:
-            raise ShelfError(f"{b['title']} is thicker than the shelf")
-        out.append((str(b["title"]), t, h))
+            raise ShelfError(f"{title} is thicker than the shelf")
+        out.append((title, t, h))
     return out
 
 
@@ -40,10 +47,10 @@ def _result(books: list[tuple[str, float, float]], cuts: list[int]) -> dict[str,
         part = books[a:b]
         shelves.append({
             "books": [t for t, _, _ in part],
-            "used": sum(w for _, w, _ in part),
+            "used": round(sum(w for _, w, _ in part), 2),
             "height": max(h for _, _, h in part),
         })
-    return {"shelves": shelves, "total_height": sum(s["height"] for s in shelves), "count": len(shelves)}
+    return {"shelves": shelves, "total_height": round(sum(s["height"] for s in shelves), 2), "count": len(shelves)}
 
 
 def optimal(raw: list[dict[str, Any]], width: float) -> dict[str, Any]:
@@ -56,7 +63,7 @@ def optimal(raw: list[dict[str, Any]], width: float) -> dict[str, Any]:
         used, tall = 0.0, 0.0
         for j in range(i - 1, -1, -1):
             used += books[j][1]
-            if used > width:
+            if used > width + 1e-9:
                 break
             tall = max(tall, books[j][2])
             if best[j] + tall < best[i]:
@@ -72,7 +79,7 @@ def greedy(raw: list[dict[str, Any]], width: float) -> dict[str, Any]:
     books = _books(raw, width)
     cuts, used = [0], 0.0
     for i, (_, t, _) in enumerate(books):
-        if used + t > width:
+        if used + t > width + 1e-9:
             cuts.append(i)
             used = 0.0
         used += t
@@ -82,4 +89,4 @@ def greedy(raw: list[dict[str, Any]], width: float) -> dict[str, Any]:
 
 def compare(raw: list[dict[str, Any]], width: float) -> dict[str, Any]:
     o, g = optimal(raw, width), greedy(raw, width)
-    return {"optimal": o, "greedy": g, "height_saved": g["total_height"] - o["total_height"]}
+    return {"optimal": o, "greedy": g, "height_saved": round(g["total_height"] - o["total_height"], 2)}

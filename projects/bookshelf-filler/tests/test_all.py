@@ -84,3 +84,25 @@ def test_index_has_light_scheme():
 
 def test_shelf_width_input_is_positive():
     assert 'min="1"' in c.get("/").text
+
+
+def test_non_finite_and_float_tolerance():
+    with pytest.raises(ShelfError):
+        optimal(mk([(1, 10)]), float("nan"))
+    with pytest.raises(ShelfError):
+        optimal([{"title": "  ", "thickness": 1, "height": 10}], 10)
+    res = optimal(mk([(0.1, 10), (0.2, 10)]), 0.3)
+    assert res["count"] == 1
+
+
+def test_api_book_validation():
+    bad = {"shelf_width": 10, "books": [{"title": "", "thickness": 1, "height": 10}]}
+    assert c.post("/fill", json=bad).status_code == 422
+
+
+def test_index_accessibility_and_overflow():
+    html = c.get("/").text
+    assert 'for="w"' in html
+    assert "overflow-x:auto" in html
+    assert "AbortController" in html
+    assert "esc(" in html
