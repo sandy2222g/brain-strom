@@ -44,12 +44,20 @@ function show(){
     box.innerHTML=`<p><b>Spheres:</b> ${s.spheres}</p><p><b>Ray-Box Tests:</b> ${s.ray_box_tests}</p><p><b>Ray-Primitive Tests:</b> ${s.ray_prim_tests}</p>`;
   }
 }
+let ac=null;
 async function run(){
   const sc=PRESETS[$('preset').value];if(!sc)return;
-  const r=await fetch('/render',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scene:sc,width:80,height:60,max_bounces:2,use_bvh:$('bvh').checked})});
-  LAST=await r.json();show();
+  if(ac)ac.abort();ac=new AbortController();
+  try{
+    const r=await fetch('/render',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scene:sc,width:80,height:60,max_bounces:2,use_bvh:$('bvh').checked}),signal:ac.signal});
+    if(!r.ok)throw new Error(String(r.status));
+    LAST=await r.json();show();
+  }catch(e){
+    if(e.name==='AbortError')return;
+    $('view').textContent='Could not render scene. Try again.';
+  }
 }
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{view=b.dataset.v;document.querySelectorAll('.tab').forEach(x=>x.setAttribute('aria-selected',String(x===b)));show()});
 $('go').onclick=run;$('preset').onchange=run;$('bvh').onchange=run;
-fetch('/presets').then(r=>r.json()).then(d=>{PRESETS=d.presets;$('preset').innerHTML=Object.keys(PRESETS).map(k=>`<option value="${esc(k)}">${esc(k)}</option>`).join('');run()});
+fetch('/presets').then(r=>{if(!r.ok)throw new Error(String(r.status));return r.json()}).then(d=>{PRESETS=d.presets;$('preset').innerHTML=Object.keys(PRESETS).map(k=>`<option value="${esc(k)}">${esc(k)}</option>`).join('');run()}).catch(()=>{$('view').textContent='Could not load presets. Refresh to try again.'});
 </script></body></html>

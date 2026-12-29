@@ -1,6 +1,7 @@
+from fastapi.testclient import TestClient
+
 from bvh_raytracer_studio.api import PRESETS, app
 from bvh_raytracer_studio.core import Sphere, Vec3, render_scene
-from fastapi.testclient import TestClient
 
 c = TestClient(app)
 
@@ -19,3 +20,16 @@ def test_api_endpoints() -> None:
     presets = c.get("/presets").json()["presets"]
     r = c.post("/render", json={"scene": presets["cornell-spheres"], "width": 20, "height": 16}).json()
     assert len(r["pixels_rgb"]) == 20 * 16 and r["bvh_nodes"]
+
+
+def test_non_finite_radius_rejected() -> None:
+    bad = [{"center": [0, 0, 0], "radius": "nan", "color": [1, 0, 0], "reflect": 0.2}]
+    assert c.post("/render", json={"scene": bad}).status_code == 422
+
+
+def test_index_resilience_and_a11y() -> None:
+    html = c.get("/").text
+    assert "AbortController" in html
+    assert 'aria-live="polite"' in html
+    assert "r.ok" in html
+    assert "prefers-color-scheme: dark" in html
