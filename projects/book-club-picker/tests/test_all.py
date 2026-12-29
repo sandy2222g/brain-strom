@@ -90,3 +90,22 @@ def test_index_has_error_text():
 
 def test_group_ranking_is_labelled():
     assert 'aria-label="Group ranking, best first"' in c.get("/").text
+
+
+def test_core_empty_book_and_plurality_tie():
+    with pytest.raises(VoteError):
+        tally(["", "b"], [["", "b"]])
+    t = tally(["Zebra", "Alpha"], [["Zebra", "Alpha"], ["Alpha", "Zebra"]])
+    assert t["plurality_winner"] == "Alpha"
+
+
+def test_api_empty_voter_rejected():
+    bad = {"books": ["a", "b"], "ballots": [{"voter": "", "ranking": ["a", "b"]}]}
+    assert c.post("/tally", json=bad).status_code == 422
+
+
+def test_index_safety_and_responsive_grid():
+    html = c.get("/").text
+    assert "minmax(3.5ch,auto)" in html
+    assert "esc(" in html
+    assert 'aria-hidden="true"' in html

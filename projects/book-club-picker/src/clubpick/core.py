@@ -10,6 +10,8 @@ class VoteError(ValueError):
 def check(books: list[str], ballots: list[list[str]]) -> None:
     if len(books) < 2 or len(set(books)) != len(books):
         raise VoteError("need at least 2 distinct books")
+    if any(not isinstance(b, str) or not b.strip() for b in books):
+        raise VoteError("book titles must be non-empty strings")
     if not ballots:
         raise VoteError("need at least one ballot")
     for b in ballots:
@@ -75,11 +77,12 @@ def condorcet_winner(books: list[str], ballots: list[list[str]]) -> str | None:
 
 def tally(books: list[str], ballots: list[list[str]]) -> dict[str, object]:
     order, _ = schulze(books, ballots)
+    pl = plurality(books, ballots)
     return {
         "winner": order[0],
         "schulze_order": order,
-        "plurality": plurality(books, ballots),
+        "plurality": pl,
         "borda": borda(books, ballots),
         "condorcet_winner": condorcet_winner(books, ballots),
-        "plurality_winner": max(plurality(books, ballots).items(), key=lambda kv: (kv[1], kv[0]))[0],
+        "plurality_winner": min(pl.items(), key=lambda kv: (-kv[1], kv[0]))[0],
     }
