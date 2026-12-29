@@ -80,7 +80,7 @@
     <button id="btn-init">Reset</button>
     <button id="btn-step" class="primary">Step +1</button>
     <button id="btn-play">Auto-Run</button>
-    <span id="fluid-stats" style="font-family: ui-monospace, monospace; font-size: 0.82rem; color: var(--accent);"></span>
+    <span id="fluid-stats" aria-live="polite" style="font-family: ui-monospace, monospace; font-size: 0.82rem; color: var(--accent);"></span>
   </div>
 
   <section id="view-dye" class="view active">
@@ -164,31 +164,50 @@
       }
     }
 
+    let reqAc = null;
     async function initFluid() {
       const preset = document.getElementById('preset-select').value;
-      const res = await fetch('/api/init', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ preset, size: 24 })
-      });
-      fluidState = (await res.json()).state;
-      drawDye();
-      drawVel(null);
+      if (reqAc) reqAc.abort();
+      reqAc = new AbortController();
+      try {
+        const res = await fetch('/api/init', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ preset, size: 24 }),
+          signal: reqAc.signal
+        });
+        if (!res.ok) throw new Error(String(res.status));
+        fluidState = (await res.json()).state;
+        drawDye();
+        drawVel(null);
+      } catch (err) {
+        if (err.name === 'AbortError') return;
+        document.getElementById('fluid-stats').textContent = 'Could not initialize fluid. Try again.';
+      }
     }
 
     async function stepFluid(impulse = null) {
-      const res = await fetch('/api/step', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ state: fluidState, dt: 0.05, viscosity: 0.001, diffusion: 0.001, steps: 1, impulse })
-      });
-      const data = await res.json();
-      fluidState = data.state;
-      document.getElementById('fluid-stats').textContent =
-        `Max Div: ${data.stats.max_divergence} | KE: ${data.stats.kinetic_energy}`;
-      document.getElementById('stats-json').textContent = JSON.stringify(data.stats, null, 2);
-      drawDye();
-      drawVel(data.vorticity);
+      if (reqAc) reqAc.abort();
+      reqAc = new AbortController();
+      try {
+        const res = await fetch('/api/step', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ state: fluidState, dt: 0.05, viscosity: 0.001, diffusion: 0.001, steps: 1, impulse }),
+          signal: reqAc.signal
+        });
+        if (!res.ok) throw new Error(String(res.status));
+        const data = await res.json();
+        fluidState = data.state;
+        document.getElementById('fluid-stats').textContent =
+          `Max Div: ${data.stats.max_divergence} | KE: ${data.stats.kinetic_energy}`;
+        document.getElementById('stats-json').textContent = JSON.stringify(data.stats, null, 2);
+        drawDye();
+        drawVel(data.vorticity);
+      } catch (err) {
+        if (err.name === 'AbortError') return;
+        document.getElementById('fluid-stats').textContent = 'Could not step simulation. Try again.';
+      }
     }
 
     document.getElementById('btn-init').addEventListener('click', initFluid);
@@ -212,17 +231,22 @@
     });
 
     async function init() {
-      const res = await fetch('/api/presets');
-      const data = await res.json();
-      const sel = document.getElementById('preset-select');
-      for (const [k, v] of Object.entries(data.presets)) {
-        const opt = document.createElement('option');
-        opt.value = k;
-        opt.textContent = v.title;
-        sel.appendChild(opt);
+      try {
+        const res = await fetch('/api/presets');
+        if (!res.ok) throw new Error(String(res.status));
+        const data = await res.json();
+        const sel = document.getElementById('preset-select');
+        for (const [k, v] of Object.entries(data.presets)) {
+          const opt = document.createElement('option');
+          opt.value = k;
+          opt.textContent = v.title;
+          sel.appendChild(opt);
+        }
+        sel.addEventListener('change', initFluid);
+        await initFluid();
+      } catch (err) {
+        document.getElementById('fluid-stats').textContent = 'Could not load presets. Refresh to try again.';
       }
-      sel.addEventListener('change', initFluid);
-      await initFluid();
     }
     init();
   </script>

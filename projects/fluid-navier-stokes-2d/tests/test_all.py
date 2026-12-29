@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 
 from fastapi.testclient import TestClient
+
 from fluid_navier_stokes_2d.api import app
 from fluid_navier_stokes_2d.core import init_fluid, project_velocity, step_fluid
 
@@ -50,3 +51,18 @@ def test_api_endpoints() -> None:
     r = client.post("/api/step", json={"state": state, "steps": 1})
     assert r.status_code == 200
     assert "max_divergence" in r.json()["stats"]
+
+
+def test_non_finite_step_params_rejected() -> None:
+    state = client.post("/api/init", json={"preset": "empty", "size": 8}).json()["state"]
+    assert client.post("/api/step", json={"state": state, "dt": "nan"}).status_code == 422
+    assert client.post("/api/step", json={"state": state, "viscosity": "inf"}).status_code == 422
+    assert client.post("/api/step", json={"state": state, "diffusion": "nan"}).status_code == 422
+
+
+def test_index_resilience_and_a11y() -> None:
+    html = client.get("/").text
+    assert "AbortController" in html
+    assert 'aria-live="polite"' in html
+    assert "res.ok" in html
+    assert "prefers-color-scheme: dark" in html

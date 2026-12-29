@@ -7,7 +7,7 @@ from typing import Any
 
 from fastapi import FastAPI
 from fastapi.responses import HTMLResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .core import PRESETS, init_fluid, step_fluid
 
@@ -23,9 +23,9 @@ class InitRequest(BaseModel):
 
 class StepRequest(BaseModel):
     state: dict[str, Any]
-    dt: float = 0.05
-    viscosity: float = 0.001
-    diffusion: float = 0.001
+    dt: float = Field(default=0.05, gt=0, allow_inf_nan=False)
+    viscosity: float = Field(default=0.001, ge=0, allow_inf_nan=False)
+    diffusion: float = Field(default=0.001, ge=0, allow_inf_nan=False)
     steps: int = 1
     impulse: dict[str, float] | None = None
 
