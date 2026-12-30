@@ -63,3 +63,12 @@ def test_api():
     assert c.post("/guess", json={"text": ""}).status_code == 422
     assert len(c.get("/examples").json()["examples"]) == 5
     assert c.get("/evaluation").json()["trigram"] == 1.0 and c.get("/").status_code == 200
+
+
+def test_index_resilience_and_a11y():
+    html = c.get("/").text
+    assert "AbortController" in html
+    assert "res.ok" in html
+    assert "Could not guess language" in html
+    assert 'aria-live="polite"' in html
+    assert "--bg:#1c1c20" in html

@@ -11,20 +11,25 @@ textarea{width:100%;height:96px;font:600 20px "Helvetica Neue",Arial;border:4px 
 .top{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap}.top b{font:900 54px "Arial Black",sans-serif;color:var(--blue);line-height:1}.top span{font-weight:700;color:var(--mut)}
 .r{display:grid;grid-template-columns:90px 1fr 50px;gap:10px;align-items:center;margin:6px 0;font-weight:700}.r i{display:block;height:18px;background:var(--pink);border:2px solid #111;min-width:2px}.r:first-of-type i{background:var(--blue)}
 .m{margin-top:18px;font-size:14px;font-weight:600}.m b{background:#fff;padding:0 4px;border:2px solid #111}
-@media (prefers-color-scheme: dark){:root{color-scheme:dark}}
+@media (prefers-color-scheme: dark){:root{color-scheme:dark;--bg:#1c1c20;--ink:#f4f4f6;--pink:#ff5c97;--blue:#6b8cff;--yel:#232318;--mut:#b0b0ba}.chips button,textarea,.res,.m b{background:#1b1b1f;color:var(--ink);border-color:var(--ink);box-shadow:3px 3px 0 #000}textarea,.res{box-shadow:6px 6px 0 #000}}
 </style></head><body><main aria-live="polite">
 <h1>Which <span>language</span> is this?</h1><p class="s">Type or paste a sentence. English, Spanish, French, German or Italian.</p>
 <div class="chips" id="ch"></div><textarea id="tx" placeholder="Escribe algo, écris quelque chose, schreib etwas…"></textarea>
 <div class="res"><div class="top" id="top"></div><div id="rk"></div></div>
 <p class="m" id="ev"></p></main>
 <script>
-const $=i=>document.getElementById(i);let tm;
+const $=i=>document.getElementById(i);let tm,ac=null;
 async function go(){const t=$('tx').value;if(!t.trim()){$('top').innerHTML='<span>Waiting for text…</span>';$('rk').innerHTML='';return}
-const r=await (await fetch('/guess',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:t})})).json();
+if(ac)ac.abort();ac=new AbortController();
+try{
+const res=await fetch('/guess',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:t}),signal:ac.signal});
+if(!res.ok)throw new Error(String(res.status));
+const r=await res.json();
 $('top').innerHTML=`<b>${r.language}</b><span>${Math.round(r.confidence*100)}% sure</span>`;
-$('rk').innerHTML=r.ranking.map(x=>`<div class="r"><span>${x.language}</span><i style="width:${x.p*100}%"></i><span>${Math.round(x.p*100)}%</span></div>`).join('')}
-fetch('/examples').then(r=>r.json()).then(d=>{$('ch').innerHTML=d.examples.map(e=>`<button>${e.language} example</button>`).join('');
-$('ch').onclick=ev=>{const i=[...$('ch').children].indexOf(ev.target.closest('button'));if(i>=0){$('tx').value=d.examples[i].text;go()}};$('tx').value=d.examples[3].text;go()});
+$('rk').innerHTML=r.ranking.map(x=>`<div class="r"><span>${x.language}</span><i style="width:${x.p*100}%"></i><span>${Math.round(x.p*100)}%</span></div>`).join('');
+}catch(e){if(e.name==='AbortError')return;$('top').innerHTML='<span>Could not guess language. Try again.</span>';$('rk').innerHTML=''}}
+fetch('/examples').then(r=>{if(!r.ok)throw new Error(String(r.status));return r.json()}).then(d=>{$('ch').innerHTML=d.examples.map(e=>`<button>${e.language} example</button>`).join('');
+$('ch').onclick=ev=>{const i=[...$('ch').children].indexOf(ev.target.closest('button'));if(i>=0){$('tx').value=d.examples[i].text;go()}};$('tx').value=d.examples[3].text;go()}).catch(()=>{$('top').innerHTML='<span>Could not load examples.</span>'});
 $('tx').oninput=()=>{clearTimeout(tm);tm=setTimeout(go,150)};
-fetch('/evaluation').then(r=>r.json()).then(e=>{$('ev').innerHTML=`On ${e.test_sentences} unseen sentences: letter-triples <b>${Math.round(e.trigram*100)}%</b> right, single letters <b>${Math.round(e.unigram*100)}%</b>. On just the first 20 characters: <b>${Math.round(e.trigram_short*100)}%</b> vs <b>${Math.round(e.unigram_short*100)}%</b> (guessing: ${Math.round(e.chance*100)}%).`});
+fetch('/evaluation').then(r=>{if(!r.ok)throw new Error(String(r.status));return r.json()}).then(e=>{$('ev').innerHTML=`On ${e.test_sentences} unseen sentences: letter-triples <b>${Math.round(e.trigram*100)}%</b> right, single letters <b>${Math.round(e.unigram*100)}%</b>. On just the first 20 characters: <b>${Math.round(e.trigram_short*100)}%</b> vs <b>${Math.round(e.unigram_short*100)}%</b> (guessing: ${Math.round(e.chance*100)}%).`}).catch(()=>{$('ev').textContent='Evaluation metrics unavailable.'});
 </script></body></html>
