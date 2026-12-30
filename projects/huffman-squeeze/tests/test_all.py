@@ -59,3 +59,11 @@ def test_api():
     assert j["chars"] == 11 and j["bits_per_char"] >= j["entropy"]
     assert c.post("/analyse", json={"text": ""}).status_code == 422
     assert len(c.get("/samples").json()["samples"]) == 3 and c.get("/").status_code == 200
+
+
+def test_index_resilience_and_a11y():
+    html = c.get("/").text
+    assert "AbortController" in html
+    assert "Could not analyse text" in html
+    assert 'aria-live="polite"' in html
+    assert "--bg:#121815" in html
