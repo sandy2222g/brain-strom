@@ -65,3 +65,9 @@ def test_stat_is_a_live_region():
 
 def test_index_has_dark_colour_scheme():
     assert "prefers-color-scheme: dark" in c.get("/").text
+
+
+def test_index_has_abort_and_ok_check():
+    html = c.get("/").text
+    assert "AbortController" in html
+    assert "r.ok" in html
