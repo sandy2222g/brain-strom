@@ -7,7 +7,7 @@ from typing import Any
 
 from fastapi import FastAPI
 from fastapi.responses import HTMLResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .core import PRESETS, generate_lsystem
 
@@ -20,8 +20,8 @@ class GenerateRequest(BaseModel):
     axiom: str
     rules: dict[str, str]
     iterations: int = 3
-    angle_deg: float = 90.0
-    step_len: float = 10.0
+    angle_deg: float = Field(default=90.0, allow_inf_nan=False)
+    step_len: float = Field(default=10.0, gt=0, allow_inf_nan=False)
     max_segments: int = 10000
 
 

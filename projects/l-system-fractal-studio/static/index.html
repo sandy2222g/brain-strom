@@ -87,7 +87,7 @@
     <label>Angle:</label>
     <input id="angle-input" type="number" value="60" style="width: 75px;" />
     <button id="btn-gen" class="primary">Generate</button>
-    <span id="gen-stats" style="font-family: ui-monospace, monospace; font-size: 0.82rem; color: var(--accent);"></span>
+    <span id="gen-stats" aria-live="polite" style="font-family: ui-monospace, monospace; font-size: 0.82rem; color: var(--accent);"></span>
   </div>
 
   <section id="view-canvas" class="view active">
@@ -152,6 +152,7 @@
       });
     }
 
+    let genAc = null;
     async function generate() {
       let rules = {};
       try {
@@ -168,41 +169,55 @@
         step_len: 10.0,
         max_segments: 10000
       };
-      const res = await fetch('/api/generate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body)
-      });
-      const data = await res.json();
-      document.getElementById('gen-stats').textContent =
-        `Segments: ${data.stats.segment_count} | Max Depth: ${data.stats.max_depth} | Len: ${data.expanded_length}`;
-      document.getElementById('expanded-preview').textContent = data.expanded_preview;
-      document.getElementById('telemetry-view').textContent = JSON.stringify({ stats: data.stats, bounds: data.bounds }, null, 2);
-      drawSegments(data.segments, data.bounds);
+      if (genAc) genAc.abort();
+      genAc = new AbortController();
+      try {
+        const res = await fetch('/api/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+          signal: genAc.signal
+        });
+        if (!res.ok) throw new Error(String(res.status));
+        const data = await res.json();
+        document.getElementById('gen-stats').textContent =
+          `Segments: ${data.stats.segment_count} | Max Depth: ${data.stats.max_depth} | Len: ${data.expanded_length}`;
+        document.getElementById('expanded-preview').textContent = data.expanded_preview;
+        document.getElementById('telemetry-view').textContent = JSON.stringify({ stats: data.stats, bounds: data.bounds }, null, 2);
+        drawSegments(data.segments, data.bounds);
+      } catch (err) {
+        if (err.name === 'AbortError') return;
+        document.getElementById('gen-stats').textContent = 'Could not generate fractal. Try again.';
+      }
     }
 
     document.getElementById('btn-gen').addEventListener('click', generate);
 
     async function init() {
-      const res = await fetch('/api/presets');
-      const data = await res.json();
-      const sel = document.getElementById('preset-select');
-      for (const [k, v] of Object.entries(data.presets)) {
-        const opt = document.createElement('option');
-        opt.value = k;
-        opt.textContent = v.title;
-        sel.appendChild(opt);
+      try {
+        const res = await fetch('/api/presets');
+        if (!res.ok) throw new Error(String(res.status));
+        const data = await res.json();
+        const sel = document.getElementById('preset-select');
+        for (const [k, v] of Object.entries(data.presets)) {
+          const opt = document.createElement('option');
+          opt.value = k;
+          opt.textContent = v.title;
+          sel.appendChild(opt);
+        }
+        const loadPreset = (k) => {
+          const p = data.presets[k];
+          document.getElementById('axiom-input').value = p.axiom;
+          document.getElementById('rules-input').value = JSON.stringify(p.rules);
+          document.getElementById('iter-input').value = p.iterations;
+          document.getElementById('angle-input').value = p.angle_deg;
+          generate();
+        };
+        sel.addEventListener('change', () => loadPreset(sel.value));
+        loadPreset('koch');
+      } catch (err) {
+        document.getElementById('gen-stats').textContent = 'Could not load presets. Refresh to try again.';
       }
-      const loadPreset = (k) => {
-        const p = data.presets[k];
-        document.getElementById('axiom-input').value = p.axiom;
-        document.getElementById('rules-input').value = JSON.stringify(p.rules);
-        document.getElementById('iter-input').value = p.iterations;
-        document.getElementById('angle-input').value = p.angle_deg;
-        generate();
-      };
-      sel.addEventListener('change', () => loadPreset(sel.value));
-      loadPreset('koch');
     }
     init();
   </script>

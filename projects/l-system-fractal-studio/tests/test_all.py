@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from fastapi.testclient import TestClient
+
 from l_system_fractal_studio.api import app
 from l_system_fractal_studio.core import (
     generate_lsystem,
@@ -48,3 +49,16 @@ def test_api_endpoints() -> None:
     r = client.post("/api/generate", json=p)
     assert r.status_code == 200
     assert r.json()["stats"]["segment_count"] > 0
+
+
+def test_non_finite_params_rejected() -> None:
+    assert client.post("/api/generate", json={"axiom": "F", "rules": {}, "angle_deg": "nan"}).status_code == 422
+    assert client.post("/api/generate", json={"axiom": "F", "rules": {}, "step_len": "inf"}).status_code == 422
+
+
+def test_index_resilience_and_a11y() -> None:
+    html = client.get("/").text
+    assert "AbortController" in html
+    assert 'aria-live="polite"' in html
+    assert "res.ok" in html
+    assert "prefers-color-scheme: dark" in html
