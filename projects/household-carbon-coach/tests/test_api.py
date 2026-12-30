@@ -89,3 +89,9 @@ def test_plan_errors(client: TestClient, sample: dict[str, Any]) -> None:
 def test_metrics_endpoint(client: TestClient) -> None:
     body = client.get("/metrics").json()
     assert body["footprint_r2"] > 0.85 and "band_coverage" in body
+
+
+def test_index_has_abort_controller(client: TestClient) -> None:
+    html = client.get("/").text
+    assert "AbortController" in html
+    assert "AbortError" in html

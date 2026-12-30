@@ -423,8 +423,9 @@ function goStep(i) {
 }
 
 /* ---------- api ---------- */
-async function api(path, body) {
-  const res = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : undefined);
+async function api(path, body, signal) {
+  const opts = body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal } : (signal ? { signal } : undefined);
+  const res = await fetch(path, opts);
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const d = data.detail;
@@ -439,11 +440,14 @@ function queue() {
   timer = setTimeout(refresh, 220);
 }
 
+let refreshAc = null;
 async function refresh() {
   const my = ++seq;
+  if (refreshAc) refreshAc.abort();
+  refreshAc = new AbortController();
   const status = $("#status");
   try {
-    const [fp, lv] = await Promise.all([api("/footprint", { answers }), api("/levers", { answers })]);
+    const [fp, lv] = await Promise.all([api("/footprint", { answers }, refreshAc.signal), api("/levers", { answers }, refreshAc.signal)]);
     if (my !== seq) return;
     status.textContent = "";
     levers = lv.levers;
@@ -452,6 +456,7 @@ async function refresh() {
     renderLevers();
     await refreshPlan(my);
   } catch (e) {
+    if (e.name === "AbortError") return;
     if (my === seq) status.textContent = "Could not calculate: " + e.message;
   }
 }
