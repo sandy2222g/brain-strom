@@ -11,15 +11,23 @@ h1{margin:0 0 4px;font-size:1.7rem;line-height:40px}p{margin:0;color:var(--mute)
 ol{margin:18px 0 0;padding:0;list-style:none}li{display:flex;justify-content:space-between}
 li.late{color:var(--late);text-decoration:line-through}.t{font-size:.9rem;color:var(--mute)}li.late .t{color:var(--late)}
 .sum{margin-top:18px;font-size:.95rem}
-@media (prefers-color-scheme: dark){:root{color-scheme:dark}}
+@media (prefers-color-scheme: dark){:root{color-scheme:dark;--paper:#1e2430;--line:#2d3648;--margin:#a65c5c;--ink:#e6ecff;--mute:#9aa9c9;--late:#ff8a80}body{background:#121620}}
 </style></head><body><main>
 <h1>Homework order</h1><p>Most assignments finished on time.</p>
 <ol id="out" aria-live="polite"></ol><div class="sum" id="sum"></div></main>
 <script>
-(async()=>{
-  const s=await (await fetch("/sample")).json();
-  const r=await (await fetch("/plan",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({tasks:s.tasks})})).json();
+const ac=new AbortController();
+(async()=>{try{
+  const sr=await fetch("/sample",{signal:ac.signal});
+  if(!sr.ok)throw new Error(String(sr.status));
+  const s=await sr.json();
+  const rr=await fetch("/plan",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({tasks:s.tasks}),signal:ac.signal});
+  if(!rr.ok)throw new Error(String(rr.status));
+  const r=await rr.json();
   document.getElementById("out").innerHTML=r.plan.schedule.map((x,i)=>`<li class="${x.on_time?"":"late"}"><span>${i+1}. ${x.name}</span><span class="t">done at ${x.finish}h · due ${x.due}h</span></li>`).join("");
   document.getElementById("sum").textContent=`${r.plan.on_time_count} of ${r.plan.schedule.length} on time. Listed order: ${r.listed_on_time}. Shortest first: ${r.shortest_on_time}.`;
-})();
+}catch(e){
+  if(e.name==="AbortError")return;
+  document.getElementById("sum").textContent="Could not load the homework plan. Refresh to try again.";
+}})();
 </script></body></html>

@@ -69,3 +69,13 @@ def test_api():
     assert r["plan"]["on_time_count"] == 6 and r["listed_on_time"] == 2 and r["shortest_on_time"] == 5
     assert c.get("/").status_code == 200
     assert c.post("/plan", json={"tasks": []}).status_code == 422
+
+
+def test_index_resilience_and_a11y():
+    html = c.get("/").text
+    assert "AbortController" in html
+    assert "sr.ok" in html
+    assert "rr.ok" in html
+    assert "Could not load the homework plan" in html
+    assert 'aria-live="polite"' in html
+    assert "prefers-color-scheme: dark" in html
