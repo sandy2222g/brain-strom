@@ -77,3 +77,15 @@ def test_warning_is_a_status_region():
 
 def test_page_has_dark_colour_scheme():
     assert "prefers-color-scheme: dark" in c.get("/").text
+
+
+def test_non_finite_pace_rejected():
+    assert c.post("/estimate", json={**T, "pace_kmh": "nan"}).status_code == 422
+
+
+def test_page_has_abort_and_ok_checks():
+    html = c.get("/").text
+    assert "AbortController" in html
+    assert "sr.ok" in html
+    assert "rr.ok" in html
+    assert 'aria-live="polite"' in html

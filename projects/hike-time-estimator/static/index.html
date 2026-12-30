@@ -24,10 +24,15 @@ table{width:100%;border-collapse:collapse;margin-top:14px;font-size:.9rem}td,th{
 <div class="warn" id="warn" role="status"></div></main>
 <script>
 const hm=m=>`${Math.floor(m/60)} h ${String(Math.round(m%60)).padStart(2,"0")} min`;
+const ac=new AbortController();
 (async()=>{try{
-  const s=await (await fetch("/sample")).json();
+  const sr=await fetch("/sample",{signal:ac.signal});
+  if(!sr.ok)throw new Error(String(sr.status));
+  const s=await sr.json();
   const {note,...body}=s;
-  const r=await (await fetch("/estimate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})).json();
+  const rr=await fetch("/estimate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:ac.signal});
+  if(!rr.ok)throw new Error(String(rr.status));
+  const r=await rr.json();
   document.getElementById("sub").textContent=`Naismith's rule: ${s.pace_kmh} km/h plus ${s.ascent_min_per_100m} min for every 100 m climbed, with ${s.rest_min_per_hour} min of rest an hour. Sunset ${s.sunset}.`;
   const n=(v,l)=>`<div><b>${v}</b><span>${l}</span></div>`;
   document.getElementById("nums").innerHTML=n(hm(r.total_min),"total time")+n(r.total_km+" km","distance")+n(r.total_climb+" m","climbing")+n(r.latest_start,"latest start");
