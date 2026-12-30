@@ -92,3 +92,9 @@ def test_page_shows_error_message_when_analyse_fails():
 
 def test_page_has_dark_colour_scheme():
     assert "prefers-color-scheme: dark" in c.get("/").text
+
+
+def test_page_has_abort_and_ok_check():
+    html = c.get("/").text
+    assert "AbortController" in html
+    assert "res.ok" in html

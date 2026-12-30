@@ -21,13 +21,16 @@ table{border-collapse:separate;border-spacing:2px;min-width:640px}td.h,th{font-s
 <script>
 const $=i=>document.getElementById(i);
 const col=s=>{const a=Math.min(Math.abs(s)/10,1);const c=s>0?"255,90,110":"77,139,255";return `rgba(${c},${.08+a*.92})`};
-async function go(){try{$("tv").textContent=(+$("t").value).toFixed(1);$("rv").textContent=$("r").value;
-const d=await (await fetch(`/analyse?threshold=${$("t").value}&min_run=${$("r").value}`)).json();
+let ac=null;
+async function go(){if(ac)ac.abort();ac=new AbortController();try{$("tv").textContent=(+$("t").value).toFixed(1);$("rv").textContent=$("r").value;
+const res=await fetch(`/analyse?threshold=${$("t").value}&min_run=${$("r").value}`,{signal:ac.signal});
+if(!res.ok)throw new Error(String(res.status));
+const d=await res.json();
 const e=d.eval,n=d.naive_eval;
 $("st").innerHTML=`<div class="s"><b>${e.faults_caught}/${e.faults}</b><span>real faults caught</span></div><div class="s"><b>${e.false_alarms}</b><span>false alarms</span></div><div class="s"><b>${n.faults_caught}/${n.faults}</b><span>caught by a flat 3-sigma rule</span></div><div class="s"><b>${n.false_alarms}</b><span>its false alarms</span></div>`;
 let h="<table><tr><th></th>"+[...Array(24).keys()].map(x=>`<th>${x}</th>`).join("")+"</tr>";
 for(let day=d.first_day;day<d.first_day+14;day++){h+=`<tr><td class="h">day ${day-d.first_day+1}</td>`;for(let x=0;x<24;x++){const c=d.cells[(day-d.first_day)*24+x];h+=`<td class="c" style="background:${col(c.score)}" title="day ${day-d.first_day+1} ${x}:00 · ${c.kwh} kWh · score ${c.score}${c.fault?" · "+c.fault:""}"></td>`}h+="</tr>"}
 $("g").innerHTML=h+"</table>";
-$("al").innerHTML=d.alerts.length?d.alerts.map(a=>`<div class="alert"><b class="${a.direction}">${a.direction==="high"?"Unusually high":"Unusually low"}</b> day ${a.day-d.first_day+1}, ${String(a.start).padStart(2,"0")}:00 for ${a.hours} h (peak score ${a.peak_score})</div>`).join(""):"No alerts at these settings."}catch(e){$("st").textContent="Could not analyse the power data. Refresh to try again.";$("g").innerHTML="";$("al").innerHTML="";}}
+$("al").innerHTML=d.alerts.length?d.alerts.map(a=>`<div class="alert"><b class="${a.direction}">${a.direction==="high"?"Unusually high":"Unusually low"}</b> day ${a.day-d.first_day+1}, ${String(a.start).padStart(2,"0")}:00 for ${a.hours} h (peak score ${a.peak_score})</div>`).join(""):"No alerts at these settings."}catch(e){if(e.name==="AbortError")return;$("st").textContent="Could not analyse the power data. Refresh to try again.";$("g").innerHTML="";$("al").innerHTML="";}}
 $("t").oninput=$("r").oninput=go;go();
 </script></body></html>
