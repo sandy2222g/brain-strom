@@ -79,3 +79,10 @@ def test_service_buttons_expose_pressed_state():
 
 def test_index_has_dark_colour_scheme():
     assert "prefers-color-scheme: dark" in c.get("/").text
+
+
+def test_index_has_abort_and_ok_check():
+    html = c.get("/").text
+    assert "AbortController" in html
+    assert "r.ok" in html
+    assert 'aria-live="polite"' in html
