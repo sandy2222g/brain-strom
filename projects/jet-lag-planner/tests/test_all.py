@@ -88,3 +88,15 @@ def test_api_validation():
     bad = {"origin": "Nope/Zone", "dest": "Asia/Tokyo", "flight_day": "2026-11-20"}
     assert c.post("/plan", json=bad).status_code == 422
     assert c.post("/plan", json={"origin": "Asia/Tokyo", "dest": "Asia/Tokyo", "flight_day": "x"}).status_code == 422
+
+
+def test_non_finite_bed_rejected():
+    body = {"origin": "Asia/Kolkata", "dest": "America/New_York", "flight_day": "2026-11-20", "bed": "nan"}
+    assert c.post("/plan", json=body).status_code == 422
+
+
+def test_index_resilience():
+    html = c.get("/").text
+    assert "AbortController" in html
+    assert "Could not build plan" in html
+    assert "prefers-color-scheme: dark" in html
