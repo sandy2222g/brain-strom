@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cross-Origin Isolation Builder</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    h1 { font-size: 1.5rem; margin-bottom: 0.5rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.75rem; margin: 0.75rem 0; }
+    label { display: flex; flex-direction: column; font-size: 0.88rem; gap: 0.25rem; }
+    select { padding: 0.4rem 0.6rem; border: 1px solid #cbd5e1; border-radius: 6px; }
+    button { padding: 0.45rem 0.9rem; border: 1px solid #2563eb; background: #2563eb; color: #fff; border-radius: 6px; cursor: pointer; }
+    .badge { display: inline-block; padding: 0.15rem 0.55rem; border-radius: 999px; font-size: 0.85rem; margin-top: 0.6rem; }
+    .yes { background: #dcfce7; color: #166534; }
+    .no { background: #fef3c7; color: #92400e; }
+    pre { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 0.75rem; overflow-x: auto; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>Cross-Origin Isolation Builder</h1>
+  <div class="grid">
+    <label>COEP
+      <select id="coep">
+        <option value="require-corp" selected>require-corp</option>
+        <option value="credentialless">credentialless</option>
+        <option value="unsafe-none">unsafe-none</option>
+      </select>
+    </label>
+    <label>COOP
+      <select id="coop">
+        <option value="same-origin" selected>same-origin</option>
+        <option value="same-origin-allow-popups">same-origin-allow-popups</option>
+        <option value="unsafe-none">unsafe-none</option>
+      </select>
+    </label>
+    <label>CORP
+      <select id="corp">
+        <option value="same-origin" selected>same-origin</option>
+        <option value="same-site">same-site</option>
+        <option value="cross-origin">cross-origin</option>
+      </select>
+    </label>
+  </div>
+  <button id="buildBtn">Build Headers</button>
+  <div id="badge"></div>
+  <pre id="output"></pre>
+  <script>
+    document.getElementById("buildBtn").addEventListener("click", async () => {
+      const res = await fetch("/build", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          coep: document.getElementById("coep").value,
+          coop: document.getElementById("coop").value,
+          corp: document.getElementById("corp").value,
+        }),
+      });
+      const data = await res.json();
+      document.getElementById("badge").innerHTML = data.cross_origin_isolated
+        ? '<span class="badge yes">crossOriginIsolated: true</span>'
+        : '<span class="badge no">crossOriginIsolated: false</span>';
+      document.getElementById("output").textContent = Object.entries(data.headers).map(([k, v]) => `${k}: ${v}`).join("\n");
+    });
+  </script>
+</body>
+</html>
