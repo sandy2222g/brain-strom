@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HTTP Reporting-Endpoints Builder</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    h1 { font-size: 1.5rem; margin-bottom: 0.5rem; }
+    textarea { width: 100%; min-height: 120px; font-family: ui-monospace, monospace; padding: 0.6rem; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; }
+    button { margin-top: 0.6rem; padding: 0.45rem 0.9rem; border: 1px solid #2563eb; background: #2563eb; color: #fff; border-radius: 6px; cursor: pointer; }
+    .error { color: #b91c1c; font-size: 0.9rem; margin: 0.4rem 0; }
+    pre { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 0.75rem; overflow-x: auto; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>HTTP Reporting-Endpoints Builder</h1>
+  <textarea id="endpoints">{
+  "csp-endpoint": "https://reports.example.com/csp",
+  "default": "https://reports.example.com/default"
+}</textarea>
+  <br />
+  <button id="buildBtn">Build Header</button>
+  <div id="error" class="error"></div>
+  <pre id="output"></pre>
+  <script>
+    const errorEl = document.getElementById("error");
+    const outputEl = document.getElementById("output");
+    document.getElementById("buildBtn").addEventListener("click", async () => {
+      errorEl.textContent = "";
+      outputEl.textContent = "";
+      let endpoints;
+      try {
+        endpoints = JSON.parse(document.getElementById("endpoints").value);
+      } catch (err) {
+        errorEl.textContent = "Invalid JSON: " + err.message;
+        return;
+      }
+      const res = await fetch("/build", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ endpoints }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        errorEl.textContent = data.detail || "Build failed";
+        return;
+      }
+      outputEl.textContent = "Reporting-Endpoints: " + data.header;
+    });
+  </script>
+</body>
+</html>
