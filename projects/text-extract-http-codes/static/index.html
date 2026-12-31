@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Text Extract HTTP Codes</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --border: #334155;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f1f5f9;
+        --card: #ffffff;
+        --text: #0f172a;
+        --muted: #475569;
+        --accent: #0284c7;
+        --border: #cbd5e1;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 2rem 1rem;
+    }
+    .container { max-width: 780px; margin: 0 auto; }
+    h1 { margin: 0 0 0.25rem; font-size: 1.75rem; }
+    p.sub { margin: 0 0 1.5rem; color: var(--muted); }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.25rem;
+      margin-bottom: 1.25rem;
+    }
+    textarea {
+      width: 100%;
+      min-height: 130px;
+      padding: 0.75rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.9rem;
+    }
+    .actions { display: flex; gap: 0.6rem; align-items: center; margin-top: 0.75rem; }
+    button {
+      padding: 0.6rem 1rem;
+      border: none;
+      border-radius: 6px;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .meta { color: var(--muted); font-size: 0.9rem; margin-left: auto; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 0.6rem;
+      margin-bottom: 0.75rem;
+    }
+    .stat {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.6rem;
+      text-align: center;
+    }
+    .label { color: var(--muted); font-size: 0.8rem; }
+    .val { font-size: 1.15rem; font-weight: 700; margin-top: 0.15rem; }
+    pre {
+      margin: 0;
+      padding: 0.75rem;
+      border-radius: 6px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Text Extract HTTP Codes</h1>
+    <p class="sub">Extract valid HTTP status codes (100–599) and summarize by class.</p>
+
+    <div class="card">
+      <textarea id="text-input">GET / 200
+GET /old 301
+GET /missing 404
+POST /api 500
+bogus 999 or 499</textarea>
+      <div class="actions">
+        <button id="extract-btn" type="button">Extract</button>
+        <span id="meta" class="meta"></span>
+      </div>
+    </div>
+
+    <div id="results" class="card" hidden>
+      <div id="grid" class="grid"></div>
+      <pre id="out"></pre>
+    </div>
+  </div>
+
+  <script>
+    const inputEl = document.getElementById("text-input");
+    const btn = document.getElementById("extract-btn");
+    const metaEl = document.getElementById("meta");
+    const resultsEl = document.getElementById("results");
+    const gridEl = document.getElementById("grid");
+
+    btn.addEventListener("click", async () => {
+      const res = await fetch("/extract", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: inputEl.value }),
+      });
+      const data = await res.json();
+      metaEl.textContent = `${data.count} valid code(s)`;
+      gridEl.innerHTML = "";
+      for (const [cls, count] of Object.entries(data.by_class)) {
+        const div = document.createElement("div");
+        div.className = "stat";
+        div.innerHTML = `<div class="label">${cls}</div><div class="val">${count}</div>`;
+        gridEl.appendChild(div);
+      }
+      document.getElementById("out").textContent = data.codes.join(", ") || "(no valid codes)";
+      resultsEl.hidden = false;
+    });
+  </script>
+</body>
+</html>
