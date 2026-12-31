@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HTTP Age Header Calculator</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    h1 { font-size: 1.5rem; margin-bottom: 0.5rem; }
+    .row { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 0.75rem 0; align-items: flex-end; }
+    label { display: flex; flex-direction: column; font-size: 0.88rem; gap: 0.2rem; }
+    input { width: 9rem; padding: 0.4rem 0.6rem; border: 1px solid #cbd5e1; border-radius: 6px; }
+    button { padding: 0.45rem 0.9rem; border: 1px solid #2563eb; background: #2563eb; color: #fff; border-radius: 6px; cursor: pointer; }
+    .badge { display: inline-block; padding: 0.15rem 0.55rem; border-radius: 999px; font-size: 0.9rem; margin-top: 0.5rem; }
+    .fresh { background: #dcfce7; color: #166534; }
+    .stale { background: #fee2e2; color: #991b1b; }
+    .error { color: #b91c1c; font-size: 0.9rem; margin-top: 0.4rem; }
+  </style>
+</head>
+<body>
+  <h1>HTTP Age Header Calculator</h1>
+  <div class="row">
+    <label>Age (seconds) <input type="number" id="age" value="120" min="0" /></label>
+    <label>max-age (seconds) <input type="number" id="maxAge" value="300" min="0" /></label>
+    <button id="runBtn">Compute</button>
+  </div>
+  <div id="error" class="error"></div>
+  <div id="result"></div>
+  <script>
+    document.getElementById("runBtn").addEventListener("click", async () => {
+      const errorEl = document.getElementById("error");
+      const resultEl = document.getElementById("result");
+      errorEl.textContent = "";
+      resultEl.innerHTML = "";
+      const res = await fetch("/compute", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          age_seconds: Number(document.getElementById("age").value),
+          max_age_seconds: Number(document.getElementById("maxAge").value),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        errorEl.textContent = data.detail || "Request failed";
+        return;
+      }
+      const cls = data.fresh ? "fresh" : "stale";
+      resultEl.innerHTML = `<div class="badge ${cls}">${data.fresh ? "Fresh" : "Stale"}</div><p>Remaining: <strong>${data.remaining_seconds}s</strong> (${data.percent_used}% used)</p>`;
+    });
+  </script>
+</body>
+</html>
