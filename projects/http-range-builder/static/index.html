@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HTTP Range Builder</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    h1 { font-size: 1.5rem; margin-bottom: 0.5rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0.6rem; margin: 0.75rem 0; }
+    label { display: flex; flex-direction: column; font-size: 0.88rem; gap: 0.2rem; }
+    input { padding: 0.4rem 0.6rem; border: 1px solid #cbd5e1; border-radius: 6px; }
+    button { padding: 0.45rem 0.9rem; border: 1px solid #2563eb; background: #2563eb; color: #fff; border-radius: 6px; cursor: pointer; }
+    .error { color: #b91c1c; font-size: 0.9rem; margin: 0.4rem 0; }
+    pre { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 0.75rem; overflow-x: auto; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>HTTP Range Builder</h1>
+  <div class="grid">
+    <label>Start <input type="number" id="start" value="0" min="0" /></label>
+    <label>End <input type="number" id="end" value="499" min="0" /></label>
+    <label>Total (optional) <input type="number" id="total" value="1000" min="1" /></label>
+    <label>Unit <input type="text" id="unit" value="bytes" /></label>
+  </div>
+  <button id="buildBtn">Build</button>
+  <div id="error" class="error"></div>
+  <pre id="output"></pre>
+  <script>
+    const errorEl = document.getElementById("error");
+    const outputEl = document.getElementById("output");
+    document.getElementById("buildBtn").addEventListener("click", async () => {
+      errorEl.textContent = "";
+      outputEl.textContent = "";
+      const totalRaw = document.getElementById("total").value.trim();
+      const res = await fetch("/build", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          start: Number(document.getElementById("start").value),
+          end: Number(document.getElementById("end").value),
+          total: totalRaw === "" ? null : Number(totalRaw),
+          unit: document.getElementById("unit").value,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        errorEl.textContent = data.detail || "Build failed";
+        return;
+      }
+      outputEl.textContent = [
+        "Range: " + data.range_request,
+        "Content-Range: " + data.content_range,
+        "Content-Length: " + data.length,
+      ].join("\n");
+    });
+  </script>
+</body>
+</html>
