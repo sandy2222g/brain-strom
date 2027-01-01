@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HTTP Redirect Status Checker</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    h1 { font-size: 1.5rem; margin-bottom: 0.5rem; }
+    .row { display: flex; gap: 0.75rem; margin: 0.75rem 0; align-items: center; }
+    select { padding: 0.45rem 0.6rem; border: 1px solid #cbd5e1; border-radius: 6px; }
+    button { padding: 0.45rem 0.9rem; border: 1px solid #2563eb; background: #2563eb; color: #fff; border-radius: 6px; cursor: pointer; }
+    pre { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 0.75rem; overflow-x: auto; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>HTTP Redirect Status Checker</h1>
+  <div class="row">
+    <select id="status">
+      <option value="301">301 Moved Permanently</option>
+      <option value="302">302 Found</option>
+      <option value="303">303 See Other</option>
+      <option value="307" selected>307 Temporary Redirect</option>
+      <option value="308">308 Permanent Redirect</option>
+    </select>
+    <button id="checkBtn">Check</button>
+  </div>
+  <pre id="output"></pre>
+  <script>
+    document.getElementById("checkBtn").addEventListener("click", async () => {
+      const res = await fetch("/check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: Number(document.getElementById("status").value) }),
+      });
+      const data = await res.json();
+      document.getElementById("output").textContent = JSON.stringify(data, null, 2);
+    });
+  </script>
+</body>
+</html>
