@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>HTTP Retry Delay Calculator</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; }
+    label { display: block; margin-top: 0.75rem; font-weight: 600; }
+    input { width: 100%; padding: 0.5rem; box-sizing: border-box; font-family: monospace; }
+    button { margin-top: 1rem; padding: 0.5rem 1rem; cursor: pointer; }
+    pre { background: #f4f4f5; padding: 1rem; border-radius: 6px; overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <h1>HTTP Retry Delay Calculator</h1>
+  <label for="attempt">Attempt (>= 1)</label>
+  <input id="attempt" type="number" value="3">
+  <label for="base">Base Delay (ms)</label>
+  <input id="base" type="number" value="500">
+  <label for="cap">Cap Delay (ms)</label>
+  <input id="cap" type="number" value="30000">
+  <button id="calc">Calculate</button>
+  <pre id="out">{}</pre>
+  <script>
+    document.getElementById("calc").addEventListener("click", async () => {
+      const res = await fetch("/calc", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          attempt: Number(document.getElementById("attempt").value),
+          base_ms: Number(document.getElementById("base").value),
+          cap_ms: Number(document.getElementById("cap").value),
+        }),
+      });
+      document.getElementById("out").textContent = JSON.stringify(await res.json(), null, 2);
+    });
+  </script>
+</body>
+</html>
