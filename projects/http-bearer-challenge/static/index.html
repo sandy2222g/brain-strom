@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>HTTP Bearer Challenge Builder</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; }
+    label { display: block; margin-top: 0.75rem; font-weight: 600; }
+    input { width: 100%; padding: 0.5rem; box-sizing: border-box; font-family: monospace; }
+    button { margin-top: 1rem; padding: 0.5rem 1rem; cursor: pointer; }
+    pre { background: #f4f4f5; padding: 1rem; border-radius: 6px; overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <h1>HTTP Bearer Challenge Builder</h1>
+  <label for="realm">Realm</label>
+  <input id="realm" value="api">
+  <label for="error">Error</label>
+  <input id="error" value="invalid_token">
+  <label for="desc">Error Description</label>
+  <input id="desc" value="The access token expired">
+  <label for="scope">Scope</label>
+  <input id="scope" value="read write">
+  <button id="build">Build Header</button>
+  <pre id="out">{}</pre>
+  <script>
+    document.getElementById("build").addEventListener("click", async () => {
+      const res = await fetch("/build", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          realm: document.getElementById("realm").value,
+          error: document.getElementById("error").value,
+          error_description: document.getElementById("desc").value,
+          scope: document.getElementById("scope").value,
+        }),
+      });
+      document.getElementById("out").textContent = JSON.stringify(await res.json(), null, 2);
+    });
+  </script>
+</body>
+</html>
