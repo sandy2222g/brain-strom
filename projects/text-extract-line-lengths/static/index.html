@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Line Length Analyzer</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --border: #334155;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f1f5f9;
+        --card: #ffffff;
+        --text: #0f172a;
+        --muted: #475569;
+        --accent: #0284c7;
+        --border: #cbd5e1;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 2rem 1rem;
+    }
+    .container { max-width: 780px; margin: 0 auto; }
+    h1 { margin: 0 0 0.25rem; font-size: 1.75rem; }
+    p.sub { margin: 0 0 1.5rem; color: var(--muted); }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.25rem;
+      margin-bottom: 1.25rem;
+    }
+    textarea {
+      width: 100%;
+      min-height: 140px;
+      padding: 0.75rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.9rem;
+    }
+    button {
+      margin-top: 0.75rem;
+      padding: 0.6rem 1rem;
+      border: none;
+      border-radius: 6px;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.75rem;
+      margin-bottom: 0.75rem;
+    }
+    .stat {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.7rem;
+    }
+    .label { color: var(--muted); font-size: 0.8rem; }
+    .val { font-size: 1.15rem; font-weight: 700; margin-top: 0.15rem; }
+    pre {
+      margin: 0;
+      padding: 0.75rem;
+      border-radius: 6px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Line Length Analyzer</h1>
+    <p class="sub">Inspect min, max, average, and per-line character lengths.</p>
+
+    <div class="card">
+      <textarea id="text-input">short
+a slightly longer line
+hi</textarea>
+      <button id="analyze-btn" type="button">Analyze</button>
+    </div>
+
+    <div id="results" class="card" hidden>
+      <div class="grid">
+        <div class="stat"><div class="label">Lines</div><div id="lines" class="val"></div></div>
+        <div class="stat"><div class="label">Min</div><div id="min" class="val"></div></div>
+        <div class="stat"><div class="label">Max</div><div id="max" class="val"></div></div>
+        <div class="stat"><div class="label">Avg</div><div id="avg" class="val"></div></div>
+      </div>
+      <pre id="out"></pre>
+    </div>
+  </div>
+
+  <script>
+    const inputEl = document.getElementById("text-input");
+    const btn = document.getElementById("analyze-btn");
+    const resultsEl = document.getElementById("results");
+
+    btn.addEventListener("click", async () => {
+      const res = await fetch("/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: inputEl.value }),
+      });
+      const data = await res.json();
+      document.getElementById("lines").textContent = data.line_count;
+      document.getElementById("min").textContent = data.min_length;
+      document.getElementById("max").textContent = data.max_length;
+      document.getElementById("avg").textContent = data.avg_length;
+      document.getElementById("out").textContent = "Lengths: [" + data.lengths.join(", ") + "]";
+      resultsEl.hidden = false;
+    });
+  </script>
+</body>
+</html>
