@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HTTP If-Unmodified-Since Checker</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    h1 { font-size: 1.5rem; margin-bottom: 0.5rem; }
+    label { display: block; font-size: 0.9rem; font-weight: 600; margin-top: 0.6rem; }
+    input[type="text"] { width: 100%; padding: 0.45rem 0.6rem; font-family: ui-monospace, monospace; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; margin-top: 0.2rem; }
+    button { margin-top: 0.75rem; padding: 0.45rem 0.9rem; border: 1px solid #2563eb; background: #2563eb; color: #fff; border-radius: 6px; cursor: pointer; }
+    .error { color: #b91c1c; font-size: 0.9rem; margin-top: 0.4rem; }
+    pre { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 0.75rem; overflow-x: auto; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>HTTP If-Unmodified-Since Checker</h1>
+  <label for="lastModified">Last-Modified</label>
+  <input type="text" id="lastModified" value="Wed, 21 Oct 2015 07:28:00 GMT" />
+  <label for="ifUnmodifiedSince">If-Unmodified-Since</label>
+  <input type="text" id="ifUnmodifiedSince" value="Wed, 21 Oct 2015 08:00:00 GMT" />
+  <button id="checkBtn">Check</button>
+  <div id="error" class="error"></div>
+  <pre id="output"></pre>
+  <script>
+    const errorEl = document.getElementById("error");
+    const outputEl = document.getElementById("output");
+    document.getElementById("checkBtn").addEventListener("click", async () => {
+      errorEl.textContent = "";
+      outputEl.textContent = "";
+      const res = await fetch("/check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          last_modified: document.getElementById("lastModified").value,
+          if_unmodified_since: document.getElementById("ifUnmodifiedSince").value,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        errorEl.textContent = data.detail || "Check failed";
+        return;
+      }
+      outputEl.textContent = JSON.stringify(data, null, 2);
+    });
+  </script>
+</body>
+</html>
