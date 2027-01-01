@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HTTP Content-Length Calculator</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 740px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    h1 { font-size: 1.5rem; margin-bottom: 0.5rem; }
+    textarea { width: 100%; min-height: 130px; font-family: ui-monospace, monospace; padding: 0.6rem; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; }
+    .row { display: flex; gap: 0.75rem; align-items: center; margin: 0.75rem 0; }
+    select { padding: 0.4rem 0.6rem; border: 1px solid #cbd5e1; border-radius: 6px; }
+    button { padding: 0.45rem 0.9rem; border: 1px solid #2563eb; background: #2563eb; color: #fff; border-radius: 6px; cursor: pointer; }
+    .error { color: #b91c1c; font-size: 0.9rem; margin: 0.4rem 0; }
+    pre { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 0.75rem; overflow-x: auto; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>HTTP Content-Length Calculator</h1>
+  <textarea id="text">Hello café 🌍</textarea>
+  <div class="row">
+    <label>Encoding:
+      <select id="encoding">
+        <option value="utf-8" selected>utf-8</option>
+        <option value="ascii">ascii</option>
+        <option value="latin-1">latin-1</option>
+        <option value="utf-16">utf-16</option>
+      </select>
+    </label>
+    <button id="runBtn">Compute</button>
+  </div>
+  <div id="error" class="error"></div>
+  <pre id="output"></pre>
+  <script>
+    const errorEl = document.getElementById("error");
+    const outputEl = document.getElementById("output");
+    document.getElementById("runBtn").addEventListener("click", async () => {
+      errorEl.textContent = "";
+      outputEl.textContent = "";
+      const res = await fetch("/compute", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: document.getElementById("text").value,
+          encoding: document.getElementById("encoding").value,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        errorEl.textContent = data.detail || "Compute failed";
+        return;
+      }
+      outputEl.textContent = JSON.stringify(data, null, 2);
+    });
+  </script>
+</body>
+</html>
