@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Text Extract Markdown Tables</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --border: #334155;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f1f5f9;
+        --card: #ffffff;
+        --text: #0f172a;
+        --muted: #475569;
+        --accent: #0284c7;
+        --border: #cbd5e1;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 2rem 1rem;
+    }
+    .container { max-width: 780px; margin: 0 auto; }
+    h1 { margin: 0 0 0.25rem; font-size: 1.75rem; }
+    p.sub { margin: 0 0 1.5rem; color: var(--muted); }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.25rem;
+      margin-bottom: 1.25rem;
+    }
+    textarea {
+      width: 100%;
+      min-height: 160px;
+      padding: 0.75rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.9rem;
+    }
+    .actions { display: flex; gap: 0.6rem; align-items: center; margin-top: 0.75rem; }
+    button {
+      padding: 0.6rem 1rem;
+      border: none;
+      border-radius: 6px;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .meta { color: var(--muted); font-size: 0.9rem; margin-left: auto; }
+    pre {
+      margin: 0.5rem 0 0;
+      padding: 0.75rem;
+      border-radius: 6px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      overflow-x: auto;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Text Extract Markdown Tables</h1>
+    <p class="sub">Extract GFM pipe tables from Markdown documents.</p>
+
+    <div class="card">
+      <textarea id="md-input"># Report
+
+| Name | Score |
+| :--- | ---: |
+| Alice | 98 |
+| Bob | 91 |
+
+Some prose in between.
+
+| Key | Value |
+| --- | --- |
+| env | prod |</textarea>
+      <div class="actions">
+        <button id="extract-btn" type="button">Extract Tables</button>
+        <span id="meta" class="meta"></span>
+      </div>
+    </div>
+
+    <div id="results"></div>
+  </div>
+
+  <script>
+    const inputEl = document.getElementById("md-input");
+    const btn = document.getElementById("extract-btn");
+    const metaEl = document.getElementById("meta");
+    const resultsEl = document.getElementById("results");
+
+    btn.addEventListener("click", async () => {
+      const res = await fetch("/extract", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: inputEl.value }),
+      });
+      const data = await res.json();
+      metaEl.textContent = `${data.count} table(s)`;
+      resultsEl.innerHTML = "";
+      data.tables.forEach((tbl, idx) => {
+        const card = document.createElement("div");
+        card.className = "card";
+        const title = document.createElement("div");
+        title.style.color = "var(--muted)";
+        title.style.fontSize = "0.85rem";
+        title.textContent = `Table ${idx + 1} (${tbl.rows} data row(s), ${tbl.cols} col(s))`;
+        const pre = document.createElement("pre");
+        pre.textContent = tbl.markdown;
+        card.append(title, pre);
+        resultsEl.appendChild(card);
+      });
+    });
+  </script>
+</body>
+</html>
