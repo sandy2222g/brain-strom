@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Unified Diff Generator</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; }
+    input, textarea { width: 100%; font-family: monospace; padding: 0.5rem; margin-top: 0.25rem; }
+    textarea { height: 120px; }
+    label { display: block; margin-top: 0.75rem; }
+    button { margin-top: 0.75rem; padding: 0.5rem 1rem; cursor: pointer; }
+    pre { background: #f4f4f4; padding: 1rem; border-radius: 6px; overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <h1>Unified Diff Generator</h1>
+  <label>Left
+    <textarea id="left" placeholder="Original text..."></textarea>
+  </label>
+  <label>Right
+    <textarea id="right" placeholder="Modified text..."></textarea>
+  </label>
+  <label>Context lines (n)
+    <input id="n" type="number" min="0" value="3" />
+  </label>
+  <button id="diff">Generate Diff</button>
+  <pre id="output">Ready.</pre>
+  <script>
+    document.getElementById("diff").addEventListener("click", async () => {
+      const left = document.getElementById("left").value;
+      const right = document.getElementById("right").value;
+      const n = parseInt(document.getElementById("n").value, 10) || 0;
+      const res = await fetch("/diff", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ left, right, n })
+      });
+      const data = await res.json();
+      document.getElementById("output").textContent = data.diff || "(no changes)";
+    });
+  </script>
+</body>
+</html>
