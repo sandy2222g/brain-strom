@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>HTTP Header Counter</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; }
+    label { display: block; margin-top: 0.75rem; font-weight: 600; }
+    textarea { width: 100%; padding: 0.5rem; box-sizing: border-box; font-family: monospace; }
+    button { margin-top: 1rem; padding: 0.5rem 1rem; cursor: pointer; }
+    pre { background: #f4f4f5; padding: 1rem; border-radius: 6px; overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <h1>HTTP Header Counter</h1>
+  <label for="headers">Raw Headers</label>
+  <textarea id="headers" rows="5">HTTP/1.1 200 OK
+Host: example.com
+Set-Cookie: a=1
+Set-Cookie: b=2</textarea>
+  <button id="count">Count</button>
+  <pre id="out">{}</pre>
+  <script>
+    document.getElementById("count").addEventListener("click", async () => {
+      const res = await fetch("/count", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          raw_headers: document.getElementById("headers").value,
+        }),
+      });
+      document.getElementById("out").textContent = JSON.stringify(await res.json(), null, 2);
+    });
+  </script>
+</body>
+</html>
