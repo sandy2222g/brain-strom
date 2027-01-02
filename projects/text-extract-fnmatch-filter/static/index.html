@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Glob Line Filter</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; }
+    input[type="text"], textarea { width: 100%; font-family: monospace; padding: 0.5rem; margin-top: 0.25rem; }
+    textarea { height: 160px; }
+    label { display: block; margin-top: 0.75rem; }
+    button { margin-top: 0.75rem; padding: 0.5rem 1rem; cursor: pointer; }
+    pre { background: #f4f4f4; padding: 1rem; border-radius: 6px; overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <h1>Glob Line Filter</h1>
+  <label>Pattern
+    <input id="pattern" type="text" placeholder="*.log" />
+  </label>
+  <label>
+    <input id="invert" type="checkbox" /> Invert (exclude matches)
+  </label>
+  <label>Lines (one per line)
+    <textarea id="input" placeholder="app.py&#10;debug.log&#10;README.md"></textarea>
+  </label>
+  <button id="filter">Filter</button>
+  <pre id="output">Ready.</pre>
+  <script>
+    document.getElementById("filter").addEventListener("click", async () => {
+      const lines = document.getElementById("input").value.split(/\r?\n/);
+      const pattern = document.getElementById("pattern").value;
+      const invert = document.getElementById("invert").checked;
+      const res = await fetch("/filter", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lines, pattern, invert })
+      });
+      const data = await res.json();
+      document.getElementById("output").textContent = JSON.stringify(data, null, 2);
+    });
+  </script>
+</body>
+</html>
