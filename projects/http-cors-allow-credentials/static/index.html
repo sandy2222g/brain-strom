@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>HTTP CORS Credentials Checker</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; }
+    label { display: block; margin-top: 0.75rem; font-weight: 600; }
+    input[type="text"] { width: 100%; padding: 0.5rem; box-sizing: border-box; font-family: monospace; }
+    button { margin-top: 1rem; padding: 0.5rem 1rem; cursor: pointer; }
+    pre { background: #f4f4f5; padding: 1rem; border-radius: 6px; overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <h1>HTTP CORS Credentials Checker</h1>
+  <label for="origin">Access-Control-Allow-Origin</label>
+  <input id="origin" type="text" value="https://app.example.com">
+  <label><input id="creds" type="checkbox" checked> Allow Credentials</label>
+  <button id="check">Check</button>
+  <pre id="out">{}</pre>
+  <script>
+    document.getElementById("check").addEventListener("click", async () => {
+      const res = await fetch("/check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          allow_origin: document.getElementById("origin").value,
+          allow_credentials: document.getElementById("creds").checked,
+        }),
+      });
+      document.getElementById("out").textContent = JSON.stringify(await res.json(), null, 2);
+    });
+  </script>
+</body>
+</html>
