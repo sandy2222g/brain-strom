@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Text Shortener</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; }
+    input, textarea { width: 100%; font-family: monospace; padding: 0.5rem; margin-top: 0.25rem; }
+    textarea { height: 140px; }
+    label { display: block; margin-top: 0.75rem; }
+    button { margin-top: 0.75rem; padding: 0.5rem 1rem; cursor: pointer; }
+    pre { background: #f4f4f4; padding: 1rem; border-radius: 6px; overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <h1>Text Shortener</h1>
+  <label>Text
+    <textarea id="input" placeholder="Paste text here..."></textarea>
+  </label>
+  <label>Width
+    <input id="width" type="number" min="0" value="80" />
+  </label>
+  <label>Placeholder
+    <input id="placeholder" type="text" value="..." />
+  </label>
+  <button id="shorten">Shorten</button>
+  <pre id="output">Ready.</pre>
+  <script>
+    document.getElementById("shorten").addEventListener("click", async () => {
+      const text = document.getElementById("input").value;
+      const width = parseInt(document.getElementById("width").value, 10) || 0;
+      const placeholder = document.getElementById("placeholder").value;
+      const res = await fetch("/shorten", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, width, placeholder })
+      });
+      const data = await res.json();
+      document.getElementById("output").textContent = JSON.stringify(data, null, 2);
+    });
+  </script>
+</body>
+</html>
