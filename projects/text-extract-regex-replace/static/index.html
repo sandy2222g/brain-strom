@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Regex Replacer</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; }
+    input[type="text"], textarea { width: 100%; font-family: monospace; padding: 0.5rem; margin-top: 0.25rem; }
+    textarea { height: 160px; }
+    label { display: block; margin-top: 0.75rem; }
+    button { margin-top: 0.75rem; padding: 0.5rem 1rem; cursor: pointer; }
+    pre { background: #f4f4f4; padding: 1rem; border-radius: 6px; overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <h1>Regex Replacer</h1>
+  <label>Pattern
+    <input id="pattern" type="text" placeholder="\d+" />
+  </label>
+  <label>Replacement
+    <input id="replacement" type="text" placeholder="#" />
+  </label>
+  <label>
+    <input id="ignore_case" type="checkbox" /> Ignore case
+  </label>
+  <label>Text
+    <textarea id="input" placeholder="Paste text here..."></textarea>
+  </label>
+  <button id="replace">Replace</button>
+  <pre id="output">Ready.</pre>
+  <script>
+    document.getElementById("replace").addEventListener("click", async () => {
+      const text = document.getElementById("input").value;
+      const pattern = document.getElementById("pattern").value;
+      const replacement = document.getElementById("replacement").value;
+      const ignore_case = document.getElementById("ignore_case").checked;
+      const res = await fetch("/replace", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, pattern, replacement, ignore_case })
+      });
+      const data = await res.json();
+      document.getElementById("output").textContent = JSON.stringify(data, null, 2);
+    });
+  </script>
+</body>
+</html>
