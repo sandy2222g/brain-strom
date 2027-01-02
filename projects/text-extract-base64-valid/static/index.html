@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Base64 Validator</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; }
+    textarea { width: 100%; height: 140px; font-family: monospace; padding: 0.5rem; }
+    label { display: block; margin-top: 0.75rem; }
+    button { margin-top: 0.75rem; padding: 0.5rem 1rem; cursor: pointer; }
+    pre { background: #f4f4f4; padding: 1rem; border-radius: 6px; overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <h1>Base64 Validator</h1>
+  <textarea id="input" placeholder="aGVsbG8="></textarea>
+  <label><input id="urlsafe" type="checkbox" /> URL-safe Base64</label>
+  <button id="check">Validate</button>
+  <pre id="output">Ready.</pre>
+  <script>
+    document.getElementById("check").addEventListener("click", async () => {
+      const text = document.getElementById("input").value;
+      const urlsafe = document.getElementById("urlsafe").checked;
+      const res = await fetch("/check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, urlsafe })
+      });
+      const data = await res.json();
+      document.getElementById("output").textContent = JSON.stringify(data, null, 2);
+    });
+  </script>
+</body>
+</html>
