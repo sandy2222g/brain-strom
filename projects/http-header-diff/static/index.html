@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>HTTP Header Diff</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; }
+    label { display: block; margin-top: 0.75rem; font-weight: 600; }
+    textarea { width: 100%; padding: 0.5rem; box-sizing: border-box; font-family: monospace; }
+    button { margin-top: 1rem; padding: 0.5rem 1rem; cursor: pointer; }
+    pre { background: #f4f4f5; padding: 1rem; border-radius: 6px; overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <h1>HTTP Header Diff</h1>
+  <label for="left">Left Headers</label>
+  <textarea id="left" rows="4">Host: example.com
+Cache-Control: max-age=60</textarea>
+  <label for="right">Right Headers</label>
+  <textarea id="right" rows="4">Host: example.com
+Cache-Control: max-age=300
+X-New: 1</textarea>
+  <button id="diff">Diff</button>
+  <pre id="out">{}</pre>
+  <script>
+    document.getElementById("diff").addEventListener("click", async () => {
+      const res = await fetch("/diff", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          left: document.getElementById("left").value,
+          right: document.getElementById("right").value,
+        }),
+      });
+      document.getElementById("out").textContent = JSON.stringify(await res.json(), null, 2);
+    });
+  </script>
+</body>
+</html>
