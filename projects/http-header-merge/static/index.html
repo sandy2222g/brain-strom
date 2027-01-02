@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>HTTP Header Merger</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; }
+    label { display: block; margin-top: 0.75rem; font-weight: 600; }
+    textarea { width: 100%; padding: 0.5rem; box-sizing: border-box; font-family: monospace; }
+    button { margin-top: 1rem; padding: 0.5rem 1rem; cursor: pointer; }
+    pre { background: #f4f4f5; padding: 1rem; border-radius: 6px; overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <h1>HTTP Header Merger</h1>
+  <label for="base">Base Headers</label>
+  <textarea id="base" rows="4">Host: example.com
+Cache-Control: max-age=60</textarea>
+  <label for="override">Override Headers</label>
+  <textarea id="override" rows="4">cache-control: no-cache
+X-Added: 1</textarea>
+  <button id="merge">Merge</button>
+  <pre id="out">{}</pre>
+  <script>
+    document.getElementById("merge").addEventListener("click", async () => {
+      const res = await fetch("/merge", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          base: document.getElementById("base").value,
+          override: document.getElementById("override").value,
+        }),
+      });
+      document.getElementById("out").textContent = JSON.stringify(await res.json(), null, 2);
+    });
+  </script>
+</body>
+</html>
