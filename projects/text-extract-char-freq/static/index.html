@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Character Frequency Analyzer</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --error: #f87171;
+      --border: #334155;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f1f5f9;
+        --card: #ffffff;
+        --text: #0f172a;
+        --muted: #475569;
+        --accent: #0284c7;
+        --error: #dc2626;
+        --border: #cbd5e1;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 2rem 1rem;
+    }
+    .container { max-width: 780px; margin: 0 auto; }
+    h1 { margin: 0 0 0.25rem; font-size: 1.75rem; }
+    p.sub { margin: 0 0 1.5rem; color: var(--muted); }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.25rem;
+      margin-bottom: 1.25rem;
+    }
+    textarea {
+      width: 100%;
+      min-height: 130px;
+      padding: 0.75rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+    .actions { display: flex; gap: 0.75rem; align-items: center; margin-top: 0.75rem; flex-wrap: wrap; }
+    input[type="number"] {
+      width: 72px;
+      padding: 0.5rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+    }
+    button {
+      padding: 0.6rem 1rem;
+      border: none;
+      border-radius: 6px;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .meta { color: var(--muted); font-size: 0.9rem; margin-left: auto; }
+    .error { color: var(--error); margin-top: 0.5rem; font-size: 0.9rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td {
+      text-align: left;
+      padding: 0.45rem 0.6rem;
+      border-bottom: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Character Frequency Analyzer</h1>
+    <p class="sub">Inspect the top N most frequent characters in plain text.</p>
+
+    <div class="card">
+      <textarea id="text-input">hello world</textarea>
+      <div class="actions">
+        <label>Top N <input id="top-n" type="number" min="1" max="100" value="10" /></label>
+        <label><input id="ignore-ws" type="checkbox" checked /> Ignore whitespace</label>
+        <button id="run-btn" type="button">Analyze</button>
+        <span id="meta" class="meta"></span>
+      </div>
+      <div id="err" class="error"></div>
+    </div>
+
+    <div id="results" class="card" hidden>
+      <table>
+        <thead><tr><th>Character</th><th>Count</th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const inputEl = document.getElementById("text-input");
+    const topEl = document.getElementById("top-n");
+    const wsEl = document.getElementById("ignore-ws");
+    const btn = document.getElementById("run-btn");
+    const metaEl = document.getElementById("meta");
+    const errEl = document.getElementById("err");
+    const resultsEl = document.getElementById("results");
+    const tbodyEl = document.getElementById("tbody");
+
+    btn.addEventListener("click", async () => {
+      errEl.textContent = "";
+      resultsEl.hidden = true;
+      const res = await fetch("/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: inputEl.value,
+          top_n: Number(topEl.value),
+          ignore_whitespace: wsEl.checked,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        errEl.textContent = data.detail || "Analyze failed.";
+        return;
+      }
+      metaEl.textContent = `${data.total} total, ${data.unique} unique`;
+      tbodyEl.innerHTML = "";
+      for (const item of data.items) {
+        const tr = document.createElement("tr");
+        const tdC = document.createElement("td");
+        tdC.textContent = item.char === " " ? "(space)" : item.char;
+        const tdN = document.createElement("td");
+        tdN.textContent = item.count;
+        tr.append(tdC, tdN);
+        tbodyEl.appendChild(tr);
+      }
+      resultsEl.hidden = false;
+    });
+  </script>
+</body>
+</html>
