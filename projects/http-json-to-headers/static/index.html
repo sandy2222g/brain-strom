@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>JSON to HTTP Headers</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; }
+    label { display: block; margin-top: 0.75rem; font-weight: 600; }
+    textarea { width: 100%; padding: 0.5rem; box-sizing: border-box; font-family: monospace; }
+    button { margin-top: 1rem; padding: 0.5rem 1rem; cursor: pointer; }
+    pre { background: #f4f4f5; padding: 1rem; border-radius: 6px; overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <h1>JSON to HTTP Headers</h1>
+  <label for="json">Headers JSON</label>
+  <textarea id="json" rows="6">{
+  "Host": "example.com",
+  "Set-Cookie": ["a=1", "b=2"]
+}</textarea>
+  <button id="convert">Convert</button>
+  <pre id="out">{}</pre>
+  <script>
+    document.getElementById("convert").addEventListener("click", async () => {
+      const parsed = JSON.parse(document.getElementById("json").value);
+      const res = await fetch("/convert", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ headers: parsed }),
+      });
+      document.getElementById("out").textContent = JSON.stringify(await res.json(), null, 2);
+    });
+  </script>
+</body>
+</html>
